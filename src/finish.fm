@@ -59,27 +59,47 @@ sapphire :: Lamp{0x061831ff, 0x307bbaff, 0x77caffff}
 ruby :: Lamp{0x360406ff, 0xbb2720ff, 0xff5334ff}
 
 lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
-	shadow(x-13, y-11, 26, 26, 13, 3, 0x100401dd)
-	shade(x-14, y-14, 28, 28, 14, 0x190b04ff, 0xa67746ff)
-	shade(x-13, y-13, 26, 26, 13, 0xffedbfff, 0x744421ff)
-	shade(x-12, y-12, 24, 24, 12, 0x674221ff, 0xf6d399ff)
-	rect(x-10, y-10, 20, 20, 10, 0x160c08)
-	shade(x-9, y-9, 18, 18, 9, tint.dark, tint.glass)
-	if lit {
-		shadow(x-11, y-11, 22, 22, 11, 12, tint.glow & 0xffffff99)
-		shade(x-8, y-8, 16, 16, 8, tint.glass, tint.glow)
-		shadow(x-5, y-2, 10, 5, 2, 4, tint.glow)
+	// A radial edge keeps the brass ring circular even at small sizes.
+	stops := [8]draw.Gradient_Stop{
+		{color = draw.hex(lit ? 0xfff8d8ff : tint.glass), pos = 0},
+		{color = draw.hex(lit ? tint.glow : tint.dark), pos = 0.49},
+		{color = draw.hex(lit ? tint.glass : 0x170b09ff), pos = 0.64},
+		{color = draw.hex(0x180b05ff), pos = 0.69},
+		{color = draw.hex(0xffda96ff), pos = 0.75},
+		{color = draw.hex(0x845326ff), pos = 0.86},
+		{color = draw.hex(0x170902ff), pos = 0.92},
+		{color = draw.hex(0x17090200), pos = 1},
 	}
-	supports := [2]int{-4, 3}
-	for dx in supports {
-		shade(x+dx, y+1, 1, 6, 0, lit ? 0xfff0aaff : 0x382018ff, 0x38171066)
+	if lit { shadow(x-7, y-7, 14, 14, 7, 12, tint.glow & 0xffffff99) }
+	draw.gradient(&surface.drawing, box(x-10,y-10,20,20),
+		{kind = .Radial, center = {10,10}, radii = {10,10}, stops = stops[:]})
+	shade(x-4, y-5, 7, 4, 2, 0xffffffb0, 0xffffff00)
+	shade(x-3, y-5, 3, 1, 0, 0xfff9eaee, 0xfff9eaaa)
+}
+
+register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true) {
+	down := on || (hover && pointer_down && !dragging)
+	top := y + (down ? 4 : 1)
+	h := down ? 28 : 30
+	shadow(x+1, y+3, w-2, 32, 4, 3, 0x0b0402dc)
+	shade(x, y-1, w, 37, 4, 0x100703ff, 0x95623fff)
+	rect(x+1, y, w-2, 35, 3, 0x100805)
+	shade(x+2, top, w-4, y+34-top, 3, on ? 0xcbb084ff : 0x846042ff, on ? 0x816344ff : 0x24110aff)
+	if on {
+		shade(x+2, top, w-4, h, 3, 0xd7bf99ff, 0xfff2d5ff)
+		shade(x+3, top+1, w-6, 5, 2, 0x66391332, 0x66391300)
+	} else {
+		shade(x+2, top, w-4, h, 3, hover ? 0x735542ff : 0x503b30ff, 0x211410ff)
+		shade(x+3, top+1, w-6, 1, 0, 0xffe6bea0, 0xffe6be48, true)
+		shade(x+3, top+2, w-6, 10, 2, 0xffedcf16, 0xffedcf00)
+		shade(x+4, top+h-2, w-8, 1, 0, 0xbb916155, 0xf6d59770, true)
 	}
-	for i in 0..<8 {
-		rect(x-4+i, y+(i%2), 1, 2, 0, lit ? 0xfffee1 : 0xbd8864)
-	}
-	shade(x-6, y-7, 11, 6, 3, 0xffffffab, 0xffffff00)
-	rect(x-5, y-6, 3, 2, 1, 0xfff9eb)
-	shade(x+4, y+3, 3, 3, 1, 0xffffff11, 0xffedd488)
+	size := w < 40 ? 19 : 14
+	width := int(font.text_width(&surface.fonts, surface.face, f32(size), text))
+	tx := x+(w-width)/2
+	ty := top+(h-size)/2-1
+	label(tx, ty+1, size, on ? 0xfff9e4 : 0x120803, text)
+	label(tx, ty, size, !enabled ? 0x9f8972 : on ? ink : 0xf7dfb4, text)
 }
 
 music_sign :: proc(x, y: int, color: u32, sign: string) {

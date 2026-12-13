@@ -21,7 +21,12 @@ wine :: 0x822f35
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
 	light := a == .Menu || a == .Tempo || a == .Shift || a == .Sequence || a == .Example || a == .Back ||
 		a == .Lesson || a == .Page || a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
-	hover := inside(x, y, w, 34)
+	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
+	if !light && a != .Language && a != .Keyboard {
+		register_key(x, y, w, text, on, hover)
+		region(x, y, w, 34, a, v)
+		return
+	}
 	fg: u32 = light ? ink : paper
 	accent: u32 = light ? wine : brass
 	if on || hover { fg = accent }
@@ -41,7 +46,11 @@ button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = fal
 adjust :: proc(x, y, w: int, text: string, a: Action, delta: int) {
 	button(x, y, 32, "−", a, -delta)
 	width := int(font.text_width(&surface.fonts, surface.face, 14, text))
-	label(x+(w-width)/2, y+8, 14, y == 79 ? ink : paper, text)
+	if a == .Volume || a == .Octave {
+		shade(x+32, y+1, w-64, 34, 2, 0x160a05ff, 0xb18a57ff)
+		shade(x+33, y+2, w-66, 31, 1, 0x160e09ff, 0x39251aff)
+	}
+	label(x+(w-width)/2, y+8, 14, y == 79 ? ink : brass, text)
 	button(x+w-32, y, 32, "+", a, delta)
 }
 
@@ -55,16 +64,19 @@ short_text :: proc(text: string, limit: int) -> string {
 header :: proc(w: int) {
 	engrave(w/2-76, 11, 34, 0x120805, "I V O I R E")
 	engrave(w/2-76, 10, 34, 0xf3d9aa, "I V O I R E")
-	button(18, 16, 95, i18n.tr("Free Play"), .Free, 0, p.free)
-	button(119, 16, 112, i18n.tr("Jazz Workshop"), .Guide, 0, !p.free)
-	button(237, 16, 112, "MIDI / OSC", .Ports)
+	button(23, 15, 98, i18n.tr("Free Play"), .Free, 0, p.free)
+	button(121, 15, 132, i18n.tr("Jazz Workshop"), .Guide, 0, !p.free)
+	button(265, 15, 105, "MIDI / OSC", .Ports)
 	recording := p.mode == .Record
-	button(w-347, 16, 134, recording ? i18n.tr("Stop") : i18n.tr("Record"), .Record, 0, recording)
-	lamp(w-337, 33, ruby, recording)
+	record_x := w-336
+	button(record_x, 15, 110, recording ? i18n.tr("Stop") : i18n.tr("Record"), .Record, 0, recording)
+	lamp(record_x-18, 32, ruby, recording)
 	if p.length > 0 {
-		button(w-207, 16, 94, p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"), .Replay, 0, p.mode == .Replay)
+		button(w-226, 15, 106, p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"), .Replay, 0, p.mode == .Replay)
+	} else {
+		register_key(w-226, 15, 106, i18n.tr("Replay"), false, false, false)
 	}
-	button(w-106, 16, 85, !headless && support.registered() ? "Supporter" : i18n.tr("License"), .Licence)
+	button(w-108, 15, 85, !headless && support.registered() ? "Supporter" : i18n.tr("License"), .Licence)
 }
 
 staff :: proc(x, w: int, chord: jazz.Chord, current: bool) {
