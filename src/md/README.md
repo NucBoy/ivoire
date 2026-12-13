@@ -29,7 +29,9 @@ Amber requests a chord, blue confirms it and ruby warns of an outside note. Only
 held keys drive the feedback. Playback and sustain cannot earn a correct chord.
 A visitor can play the keys, transpose a major ii–V–I, and isolate the two inner voices.
 Keep the piano within reach on the opening screen. The same voicings drive the chord names,
-the highlighted keys and the listening exercise. Lowercase ii denotes the minor chord.
+the highlighted keys and the listening exercise. The heading names the II–V–I family.
+In the exercise, lowercase ii denotes the minor chord. Use firm, tapered serifs for chord symbols
+so the Roman numerals stay distinct at small sizes.
 The website offers the Linux preview directly. The archive contains the application and its font
 licenses, not the Nix build environment. The optional shop stays separate from the download.
 

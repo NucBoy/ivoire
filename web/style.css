@@ -1,7 +1,7 @@
 @font-face {
-  font-family: Fraunces;
-  src: url("fraunces.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: "Source Serif 4";
+  src: url("source-serif-4.woff2") format("woff2");
+  font-weight: 200 900;
   font-display: swap;
 }
 @font-face {
@@ -18,7 +18,7 @@
   --brass: #f0bc78;
   --line: #604333;
   --red: #943d2b;
-  --serif: Fraunces, Georgia, serif;
+  --serif: "Source Serif 4", Georgia, serif;
   --gutter: max(5vw, (100vw - 1200px) / 2);
   font: 500 16px/1.5 "DM Sans", sans-serif;
 }
@@ -27,9 +27,9 @@ body { margin: 0; background: var(--ebony); color: var(--ivory); }
 h1, h2, p { margin: 0; }
 h1, h2, .chords strong, .wordmark, .score {
   font-family: var(--serif);
-  font-weight: 900;
-  font-variation-settings: "SOFT" 80, "WONK" 1, "opsz" 48;
-  letter-spacing: -.045em;
+  font-weight: 750;
+  font-optical-sizing: auto;
+  letter-spacing: -.025em;
   line-height: 1;
 }
 img { display: block; max-width: 100%; height: auto; }
