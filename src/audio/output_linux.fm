@@ -212,8 +212,8 @@ play_stream :: proc() {
 	flush := transmute(Pulse_Flush) flush_address
 	free := transmute(Pulse_Free) free_address
 
-	spec := Pulse_Sample_Spec{format = 5, rate = synth.SAMPLE_RATE, channels = 1} // PA_SAMPLE_FLOAT32LE
-	block_bytes :: BLOCK_FRAMES * size_of(f32)
+	spec := Pulse_Sample_Spec{format = 5, rate = synth.SAMPLE_RATE, channels = 2} // PA_SAMPLE_FLOAT32LE
+	block_bytes :: BLOCK_FRAMES * size_of(synth.Stereo_Frame)
 	attributes := Pulse_Buffer_Attributes{
 		maxlength = 4 * block_bytes,
 		tlength = 4 * block_bytes,
@@ -228,7 +228,7 @@ play_stream :: proc() {
 	_, ready := lifecycle.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
 	if !ready do return
 	mixer: synth.Synth
-	samples: [BLOCK_FRAMES]f32
+	samples: [BLOCK_FRAMES]synth.Stereo_Frame
 	last_generation := generation.load(.Acquire)
 	for lifecycle.load(.Acquire) == .Running {
 		if apply_commands(&mixer, &last_generation) && flush(stream, nil) < 0 do return

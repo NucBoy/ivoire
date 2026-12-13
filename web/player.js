@@ -69,7 +69,16 @@ function transpose() {
 }
 
 let audio;
-let resuming;
+let bank;
+let request = 0;
+const loading = fetch('salamander.mp3')
+  .then(response => {
+    if (!response.ok) throw new Error('Piano download failed');
+    return response.arrayBuffer();
+  })
+  .then(bytes => new OfflineAudioContext(2, 1, 32000).decodeAudioData(bytes))
+  .then(buffer => { bank = buffer; })
+  .catch(() => { output.textContent = 'Could not load the piano. Reload the page to try again.'; });
 let playback;
 const held = new Map();
 const pointers = new Map();
@@ -91,12 +100,12 @@ function audioError() {
   output.textContent = 'This browser cannot play audio.';
 }
 
-function play(action) {
+async function play(action) {
   try {
     audio ??= new AudioContext();
-    if (audio.state !== 'running' && !resuming) {
-      resuming = audio.resume().catch(audioError).finally(() => { resuming = undefined; });
-    }
+    if (audio.state !== 'running') await audio.resume();
+    if (!bank) await loading;
+    if (!bank) return;
     output.textContent = '';
     action();
   } catch {
@@ -105,30 +114,25 @@ function play(action) {
 }
 
 function sound(pitch, attack) {
+  // Four seconds per recording, from C2 to F♯4 in minor thirds.
+  const index = Math.round((pitch - firstPitch) / 3);
+  const rate = 2 ** ((pitch - firstPitch - index * 3) / 12);
+  const source = audio.createBufferSource();
+  source.buffer = bank;
+  source.playbackRate.value = rate;
   const bus = audio.createGain();
-  bus.connect(audio.destination);
-  const frequency = 440 * 2 ** ((pitch - 69) / 12);
-  const end = attack + 3.1;
-  const tones = [];
-  for (const [partial, volume] of [[1, .10], [2, .042], [3, .018], [5, .006]]) {
-    const tone = audio.createOscillator();
-    const envelope = audio.createGain();
-    tone.frequency.value = frequency * partial;
-    envelope.gain.setValueAtTime(0, attack);
-    envelope.gain.linearRampToValueAtTime(volume, attack + .009);
-    envelope.gain.exponentialRampToValueAtTime(.0001, attack + 3 / Math.sqrt(partial));
-    tone.connect(envelope).connect(bus);
-    tone.start(attack);
-    tone.stop(end);
-    tones.push(tone);
-  }
-  tones[0].onended = () => { bus.disconnect(); };
+  bus.gain.value = .32;
+  source.connect(bus).connect(audio.destination);
+  source.onended = () => bus.disconnect();
+  source.start(attack, index * 4, 3.99);
   return () => {
     const now = audio.currentTime;
-    if (now >= end) return;
-    if (now <= attack) bus.gain.setValueAtTime(0, now);
-    else bus.gain.setTargetAtTime(0, now, .02);
-    for (const tone of tones) tone.stop(Math.min(end, now + .12));
+    if (now >= attack + 3.99 / rate) return;
+    if (now <= attack) source.stop();
+    else {
+      bus.gain.setTargetAtTime(0, now, .045);
+      source.stop(now + .28);
+    }
   };
 }
 
@@ -138,6 +142,7 @@ function setControl(control, active) {
 }
 
 function stopPlayback() {
+  request++;
   if (!playback) return;
   clearTimeout(playback.timer);
   for (const release of playback.voices) release();
@@ -166,16 +171,23 @@ function playStep(sequence, index, control) {
   }, hasNext ? 1100 : 3200);
 }
 
+function startPlayback(sequence, control) {
+  const id = ++request;
+  play(() => {
+    if (id === request) playStep(sequence, 0, control);
+  });
+}
+
 let voicings = transpose();
 tonic.addEventListener('change', () => { voicings = transpose(); });
 chords.forEach((button, index) => {
-  button.addEventListener('click', () => play(() => playStep([voicings[index]], 0)));
+  button.addEventListener('click', () => startPlayback([voicings[index]]));
 });
 for (const control of [cadence, guides]) {
   setControl(control, false);
   control.button.addEventListener('click', () => {
     if (playback?.control === control) stopPlayback();
-    else play(() => playStep(voicings, 0, control));
+    else startPlayback(voicings, control);
   });
 }
 
@@ -196,9 +208,11 @@ function setInput(inputs, id, pitch) {
   inputs.set(id, pitch);
   if (pitch !== undefined) {
     play(() => {
+      if (inputs.get(id) !== pitch) return;
       const note = held.get(pitch);
       if (note) note.sources++;
       else held.set(pitch, {sources: 1, release: sound(pitch, audio.currentTime)});
+      updateKeys();
     });
   }
   updateKeys();

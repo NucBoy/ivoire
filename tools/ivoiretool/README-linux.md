@@ -28,4 +28,5 @@ cd ivoire-linux-x86_64
 ./ivoire
 ```
 
-The `licenses/` directory contains the licenses for the embedded Cormorant Garamond and Bravura fonts.
+The piano uses edited recordings from Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
+See `licenses/Salamander-LICENSE.txt` for the source and edits. The same directory contains the Cormorant Garamond and Bravura font licenses.

@@ -1,0 +1,118 @@
+#module synth
+
+#import "std:math"
+
+@(private)
+PIANO_DATA :: #load("../../assets/salamander.pcm")
+
+@(private)
+PIANO_RATE :: 32000
+
+@(private)
+TAKE_FRAMES :: 7 * PIANO_RATE
+
+@(private)
+FRAME_BYTES :: 4
+
+@(private)
+TAKE_BYTES :: TAKE_FRAMES * FRAME_BYTES
+
+@(private)
+FIRST_ROOT :: 21
+
+@(private)
+ROOT_INTERVAL :: 3
+
+@(private)
+ROOT_COUNT :: 30
+
+@(private)
+LAST_ROOT :: FIRST_ROOT + (ROOT_COUNT - 1) * ROOT_INTERVAL
+
+@(private)
+LAYER_COUNT :: 3
+
+@(private)
+SOFT_VELOCITY :: 32
+
+@(private)
+LAYER_INTERVAL :: 40
+
+#assert(len(PIANO_DATA) == LAYER_COUNT * ROOT_COUNT * TAKE_BYTES)
+
+@(private)
+Piano_Playback :: struct {
+	lower, upper: []u8,
+	lower_gain, upper_gain: f32,
+	position, step: f64,
+}
+
+@(private)
+piano_playback :: proc(note, velocity: int) -> Piano_Playback {
+	root := (clamp(note, FIRST_ROOT, LAST_ROOT) - FIRST_ROOT + 1) / ROOT_INTERVAL
+	root_note := FIRST_ROOT + root * ROOT_INTERVAL
+	playback := Piano_Playback{
+		step = (f64(PIANO_RATE) / SAMPLE_RATE) * math.pow_f64(2.0, f64(note - root_note) / 12.0),
+	}
+
+	layer := clamp(f64(velocity - SOFT_VELOCITY) / LAYER_INTERVAL, 0, LAYER_COUNT - 1)
+	lower_layer := int(layer)
+	playback.lower = piano_take(root, lower_layer)
+	playback.lower_gain = 1
+	blend := layer - f64(lower_layer)
+	if blend > 0 {
+		playback.upper = piano_take(root, lower_layer + 1)
+		playback.lower_gain = f32(1 - blend)
+		playback.upper_gain = f32(blend)
+	}
+	return playback
+}
+
+@(private)
+piano_take :: proc(root, layer: int) -> []u8 {
+	start := (layer * ROOT_COUNT + root) * TAKE_BYTES
+	return PIANO_DATA[start:start + TAKE_BYTES]
+}
+
+@(private)
+pcm_sample :: proc(take: []u8, offset: int) -> f32 {
+	bits := u16(take[offset]) | (u16(take[offset + 1]) << 8)
+	return f32(transmute(i16) bits) * (1.0 / 32768.0)
+}
+
+@(private)
+interpolate_take :: proc(take: []u8, offset: int, fraction: f32) -> Stereo_Frame {
+	left := pcm_sample(take, offset)
+	right := pcm_sample(take, offset + 2)
+	next_left := pcm_sample(take, offset + FRAME_BYTES)
+	next_right := pcm_sample(take, offset + FRAME_BYTES + 2)
+	return {
+		left + (next_left - left) * fraction,
+		right + (next_right - right) * fraction,
+	}
+}
+
+@(private)
+read_piano :: proc(playback: ^Piano_Playback) -> Stereo_Frame {
+	// Stop before interpolation can read the attack of the next take.
+	if playback.position >= TAKE_FRAMES - 1 do return {}
+
+	index := int(playback.position)
+	fraction := f32(playback.position - f64(index))
+	offset := index * FRAME_BYTES
+	wave := interpolate_take(playback.lower, offset, fraction)
+	wave.left *= playback.lower_gain
+	wave.right *= playback.lower_gain
+	if playback.upper_gain > 0 {
+		upper := interpolate_take(playback.upper, offset, fraction)
+		wave.left += upper.left * playback.upper_gain
+		wave.right += upper.right * playback.upper_gain
+	}
+
+	// A short fade also covers takes pitched up enough to skip the final frame.
+	tail := f32(min(1.0, (TAKE_FRAMES - 1 - playback.position) / (0.004 * PIANO_RATE)))
+	wave.left *= tail
+	wave.right *= tail
+	playback.position += playback.step
+	return wave
+}

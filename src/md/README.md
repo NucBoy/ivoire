@@ -8,6 +8,12 @@ Space and the sustain switch operate the same latch. Ignore repeats and releases
 visible after key release, separate from held notes so it cannot change the workshop's verdict.
 Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
+Use recorded stereo attacks for the acoustic piano. The hammer changes the spectrum, not just the level.
+Keep three dynamic layers and blend adjacent strikes. Sample every minor third so ordinary keys need
+at most one semitone of pitch shifting. Store fixed-length PCM frames to keep decoding, file access and
+allocation out of the mixer. Align the attacks across layers before mixing them. Their fundamentals
+are correlated, so a linear blend avoids a volume bump between layers. The website uses a compact
+middle layer from the same recording.
 
 Jazz practice pairs a chord symbol with a playable voicing, a function and a next chord.
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.

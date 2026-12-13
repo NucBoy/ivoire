@@ -70,6 +70,7 @@ package_linux :: proc(trame: string) -> bool {
 	if !execute({"install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory)}) { return false }
+	if !execute({"install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory)}) { return false }
 	if !execute({"tar", "-czf", temporary_archive, "-C", stage, name}) { return false }
 	if err := os.rename(temporary_archive, archive); err != .None {
 		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, err))
@@ -89,6 +90,7 @@ site :: proc(trame: string) -> bool {
 	if !execute({ "cc", "-no-pie", shop_object, "-lm", "-ldl", "-lpthread", "-o", shop_program }) { return false }
 	if !execute({ "mkdir", "-p", output }) { return false }
 	if !execute({ "cp", "-R", "web/.", "build/ivoire-linux-x86_64.tar.gz", output }) { return false }
+	if !execute({"cp", "src/assets/Salamander-LICENSE.txt", output}) { return false }
 	return execute({shop_program, "site", "build", "site", output})
 }
 

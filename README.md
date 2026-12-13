@@ -79,3 +79,6 @@ The cabinet uses a tinted crop of [American Walnut Veneer](https://polyhaven.com
 The display typeface is Cormorant Garamond, under the [SIL Open Font License](src/assets/OFL.txt).
 The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.
 The website uses [Source Serif 4](web/source-serif-4-OFL.txt) and [DM Sans](web/dm-sans-OFL.txt).
+The piano uses [Salamander Grand Piano v3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm.
+See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
+Each recorded key has three stereo strikes. Play lower on a key or increase MIDI velocity for a harder attack.
