@@ -60,21 +60,26 @@ layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1) -> Layout {
 			max(MINIMUM_SIZE.y, int(f32(pixels.y) / scale))}, scale}
 }
 
-render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool) {
+render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
+		maximized: bool = false, title_pressed: Maybe(platform.Caption_Button) = nil) {
 	defer memory.free_all(context.temp_allocator)
 	render.resize(&surface.renderer, pixels)
 	draw.begin_frame(&surface.drawing, {f32(pixels.x), f32(pixels.y)})
 	render.frame_begin(&surface.renderer, {0, 0, 0, 1})
 	draw.push_scale(&surface.drawing, {}, layout.scale)
 	frame(layout.size.x, layout.size.y)
+	paint_title_buttons(layout.size.x, maximized, title_pressed)
 	draw.pop_xform(&surface.drawing)
 	draw.end_frame(&surface.drawing)
 	render.frame_end(&surface.renderer, vsync)
 }
 
 window_loop :: proc(window: ^platform.Window) {
+	chrome_layout := layout_for(window.size, window.dpi_scale)
+	set_title_regions(window, chrome_layout)
 	platform.show_window(window)
 	left_down := false
+	title_pressed: Maybe(platform.Caption_Button)
 	focused := window.focused
 	last_size: [2]int
 	next_frame := now_ms()
@@ -83,6 +88,10 @@ window_loop :: proc(window: ^platform.Window) {
 		pixels := window.size
 		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
 		layout := layout_for(pixels, window.dpi_scale)
+		if layout.size != chrome_layout.size || layout.scale != chrome_layout.scale {
+			set_title_regions(window, layout)
+			chrome_layout = layout
+		}
 		for event in events {
 			#partial switch event.kind {
 			case .Key_Press, .Key_Release:
@@ -93,16 +102,39 @@ window_loop :: proc(window: ^platform.Window) {
 				if count > 0 { search_text(string(bytes[:count])) }
 			case .Mouse_Press, .Mouse_Release:
 				if event.button != .Left { continue }
+				pos := event.pos / layout.scale
+				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
+				button := title_button_at(layout.size.x, pos)
+				if event.kind == .Mouse_Press && button != nil {
+					title_pressed = button
+					pointer(x, y, false)
+					continue
+				}
+				if pressed, ok := title_pressed.?; ok && event.kind == .Mouse_Release {
+					title_pressed = nil
+					if released, same := button.?; same && pressed == released {
+						activate_title_button(window, pressed)
+					}
+					pointer(x, y, false)
+					continue
+				}
 				left_down = event.kind == .Mouse_Press
-				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
+				pointer(x, y, left_down)
 			case .Mouse_Move:
 				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
 			case .Mouse_Leave:
 				pointer(-1, -1, left_down)
+			case .Frame_Press:
+				if event.button == .Left {
+					left_down = false
+					title_pressed = nil
+					pointer(-1, -1, false)
+				}
 			}
 		}
 		if focused && !window.focused {
 			left_down = false
+			title_pressed = nil
 			blur()
 		}
 		focused = window.focused
@@ -124,7 +156,8 @@ window_loop :: proc(window: ^platform.Window) {
 		repaint := platform.take_paint_request(window)
 		if repaint || now >= next_frame {
 			if window.size.x > 0 && window.size.y > 0 && !platform.is_minimized(window) {
-				render_piano(window.size, layout_for(window.size, window.dpi_scale), true)
+				render_piano(window.size, layout_for(window.size, window.dpi_scale), true,
+					platform.is_maximized(window), title_pressed)
 			}
 			next_frame = now + FRAME_INTERVAL_MS
 		}
@@ -207,6 +240,7 @@ run :: proc(options: Options) -> bool {
 			_ = os.write_standard_error("Ivoire: cannot open the window.\n")
 			return false
 		}
+		platform.set_integrated_title(window, true)
 		ok = render.init_window(&surface.renderer, window, window.size)
 	}
 	if !ok {

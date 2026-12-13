@@ -12,7 +12,7 @@
 Mode :: enum { Idle, Record, Replay, Example, Sequence }
 Piano :: struct {
 	lesson, step, shift, octave, instrument, volume, tempo: int,
-	free, pedal, space, matched, licence, menu, full: bool,
+	free, pedal, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting: bool,
 	in_french, azerty: bool,
@@ -113,7 +113,7 @@ refresh :: proc(note, velocity: int) {
 		midi.send(note, velocity)
 		p.sent[note] = true
 	}
-	if !local && !p.space && !p.pedal { end_output(note) }
+	if !local && !p.pedal { end_output(note) }
 	down := local || p.external[note] != 0
 	if p.held[note] == down { return }
 	p.held[note] = down
@@ -127,7 +127,7 @@ refresh :: proc(note, velocity: int) {
 		remember(note, velocity)
 		if !p.free { p.matched = jazz.matches(target(), p.held) }
 	} else {
-		if !p.space && !p.pedal && p.sustained[note] == 0 { damp(note) }
+		if !p.pedal && p.sustained[note] == 0 { damp(note) }
 		if !p.free && !p.matched { p.matched = jazz.matches(target(), p.held) }
 		if p.matched {
 			for held in p.held{ if held { return } }
@@ -138,7 +138,7 @@ refresh :: proc(note, velocity: int) {
 }
 
 release_pedal :: proc() {
-	if p.pedal || p.space { return }
+	if p.pedal { return }
 	for i in 0..<128 {
 		if !p.computer[i] && p.mouse != i { end_output(i) }
 		if !p.held[i] && p.sustained[i] == 0 { damp(i) }
@@ -158,7 +158,6 @@ clear_notes :: proc() {
 	p.computer = {}
 	p.automatic = {}
 	p.mouse = 0
-	p.space = false
 	p.matched = false
 }
 
@@ -169,6 +168,7 @@ halt :: proc() {
 }
 
 blur :: proc() {
+	p.pedal = false
 	halt()
 	dragging = false
 	pointer_down = false
@@ -183,7 +183,6 @@ key :: proc(code: int, down: bool) {
 		p.menu = false
 		p.licence = false
 		p.ports = false
-		p.pedal = false
 		blur()
 		return
 	}
@@ -193,8 +192,7 @@ key :: proc(code: int, down: bool) {
 	}
 	if p.licence || p.ports { return }
 	if code == 57 {
-		p.space = down
-		release_pedal()
+		if down { activate(.Pedal, 0) }
 		return
 	}
 	for c, i in codes {

@@ -86,6 +86,9 @@ paint_keys :: proc(c: jazz.Chord) {
 				shade(x + 1, y, w - 2, h - 13, 3, (light << 8) | 16, (light << 8) | (black ?144: 194))
 				rect(mid - 5, y + h - 65, 10, 10, 5, black ?0xffedc4: 0x62411e)
 			}
+			if p.ringing[n] && !active {
+				shade(mid-9, y+h-52, 18, 3, 1, 0x43688eff, 0x87bce8ff)
+			}
 			if idx >= 0 && idx < len(letters) {
 				label(mid - 5, y + h - 42, 16, fg, key_name(idx))
 			}

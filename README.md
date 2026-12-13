@@ -17,7 +17,8 @@ Select **Free Play**. Use the mouse or the letters on the keys.
 Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
 On QWERTY, play the white keys with **A S D F G H J K L M**.
 On AZERTY, play the white keys with **Q S D F G H J K L M**.
-Press **Space** to sustain notes. Press **Escape** to stop all sound.
+Press **Space** or click **Sustain** to toggle the pedal. A blue line marks each sustained key after release.
+Press **Escape** to stop all sound and release the pedal.
 Click lower on a key to play louder.
 
 Select **Jazz Workshop**. Start with **Dm7**: press **S F H K** together.

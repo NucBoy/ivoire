@@ -32,11 +32,13 @@ test_piano :: proc() -> bool {
 	for n in c.notes { key(codes[n - 60], false) }
 	if p.step != 1 { return false }
 	transport(.Record)
-	key(57, true)
+	space := piano_key_code(.Space)
+	key(space, true)
+	key(space, false)
 	key(30, true)
 	key(30, false)
-	if !p.ringing[60] || p.length != 1 { return false }
-	key(57, false)
+	if !p.pedal || p.held[60] || !p.ringing[60] || p.length != 1 { return false }
+	activate(.Pedal, 0)
 	if p.ringing[60] || p.length != 2 { return false }
 	halt()
 	take[1].at = 350
@@ -46,6 +48,19 @@ test_piano :: proc() -> bool {
 	if !p.automatic[60] || p.held[60] { return false }
 	tick(p.started + 450)
 	if p.mode != .Idle || p.automatic[60] { return false }
+	activate(.Pedal, 0)
+	key(30, true)
+	key(30, false)
+	key(31, true)
+	key(space, true)
+	key(space, false)
+	if p.pedal || p.ringing[60] || !p.ringing[62] { return false }
+	key(31, false)
+	if p.ringing[62] { return false }
+	key(space, true)
+	key(space, false)
+	blur()
+	if p.pedal { return false }
 	transport(.Record)
 	receive(0, 0, 60, 101)
 	receive(16, 15, 60, 78)

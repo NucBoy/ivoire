@@ -2,6 +2,10 @@
 
 The keyboard is the main surface. A shared key layout keeps pointer hits and painted keys aligned.
 Computer keys and pointer gestures can hold the same pitch. Release it only after the last source lets go.
+The walnut header is the window title bar. The center moves the window; instrument controls must
+never begin a window drag. Use the same layout for pointer coordinates and window controls at every scale.
+Space and the sustain switch operate the same latch. Ignore repeats and releases. Keep pedal resonance
+visible after key release, separate from held notes so it cannot change the workshop's verdict.
 Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
 

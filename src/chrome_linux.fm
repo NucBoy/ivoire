@@ -1,0 +1,84 @@
+#+build linux
+#module main
+
+#import "std:collections"
+#import "trame:draw"
+#import "trame:platform"
+
+HEADER_CONTROL_Y :: 15
+HEADER_CONTROL_HEIGHT :: 34
+HEADER_PORTS_RIGHT :: 370
+HEADER_RECORD_INSET :: 370
+TITLE_BUTTON_WIDTH :: 32
+TITLE_BUTTON_INSET :: 14
+
+title_button_box :: proc(w: int, button: platform.Caption_Button) -> platform.Region {
+	x := w - TITLE_BUTTON_INSET - (3 - int(button)) * TITLE_BUTTON_WIDTH
+	return {{f32(x), f32(HEADER_CONTROL_Y)},
+		{f32(x + TITLE_BUTTON_WIDTH), f32(HEADER_CONTROL_Y + HEADER_CONTROL_HEIGHT)}}
+}
+
+title_button_at :: proc(w: int, pos: [2]f32) -> Maybe(platform.Caption_Button) {
+	for button in platform.Caption_Button {
+		if platform.region_contains(title_button_box(w, button), pos) { return button }
+	}
+	return nil
+}
+
+set_title_regions :: proc(window: ^platform.Window, layout: Layout) {
+	regions: platform.Chrome_Regions
+	defer platform.chrome_regions_destroy(&regions)
+	w := layout.size.x
+	s := layout.scale
+	// Stop the caption before the recording lamp so the full control groups stay in the client.
+	right := w - HEADER_RECORD_INSET - 24
+	collections.append(&regions.caption, platform.Region{{f32(HEADER_PORTS_RIGHT) * s, 0}, {f32(right) * s, 59 * s}})
+	for button in platform.Caption_Button {
+		bounds := title_button_box(w, button)
+		regions.buttons[button] = {bounds.min * s, bounds.max * s}
+	}
+	platform.set_chrome_regions(window, &regions)
+}
+
+activate_title_button :: proc(window: ^platform.Window, button: platform.Caption_Button) {
+	switch button {
+	case .Minimize: platform.minimize(window)
+	case .Maximize: platform.toggle_maximize(window)
+	case .Close: platform.request_close(window)
+	}
+}
+
+paint_title_buttons :: proc(w: int, maximized: bool, pressed: Maybe(platform.Caption_Button)) {
+	for button in platform.Caption_Button {
+		bounds := title_button_box(w, button)
+		x, y := int(bounds.min.x), int(bounds.min.y)
+		hover := inside(x, y, TITLE_BUTTON_WIDTH, HEADER_CONTROL_HEIGHT)
+		if hover {
+			fill: u32 = button == .Close ? 0x75392e : 0x50372b
+			if down, ok := pressed.?; ok && down == button {
+				fill = button == .Close ? 0x53261f : 0x2d1f17
+			}
+			rect(x+1, y+1, TITLE_BUTTON_WIDTH-2, HEADER_CONTROL_HEIGHT-2, 4, fill)
+		}
+		glyph := draw.hex(hover ? 0xffe6c6ff : 0xdfbb8bff)
+		cx, cy := f32(x + TITLE_BUTTON_WIDTH/2), f32(y + HEADER_CONTROL_HEIGHT/2)
+		dc := &surface.drawing
+		switch button {
+		case .Minimize:
+			draw.rect(dc, {{cx-5, cy+3}, {cx+5, cy+4}}, glyph)
+		case .Maximize:
+			if maximized {
+				draw.line(dc, {cx-2, cy-5}, {cx+5, cy-5}, 1, glyph)
+				draw.line(dc, {cx-2, cy-5}, {cx-2, cy-2}, 1, glyph)
+				draw.line(dc, {cx+5, cy-5}, {cx+5, cy+2}, 1, glyph)
+				draw.line(dc, {cx+2, cy+2}, {cx+5, cy+2}, 1, glyph)
+				draw.rect(dc, {{cx-5, cy-2}, {cx+2, cy+5}}, glyph, 0, 1)
+			} else {
+				draw.rect(dc, {{cx-5, cy-5}, {cx+5, cy+5}}, glyph, 0, 1)
+			}
+		case .Close:
+			draw.line(dc, {cx-4, cy-4}, {cx+4, cy+4}, 1, glyph)
+			draw.line(dc, {cx+4, cy-4}, {cx-4, cy+4}, 1, glyph)
+		}
+	}
+}
