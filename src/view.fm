@@ -47,10 +47,10 @@ adjust :: proc(x, y, w: int, text: string, a: Action, delta: int) {
 	button(x, y, 32, "−", a, -delta)
 	width := int(font.text_width(&surface.fonts, surface.face, 14, text))
 	if a == .Volume || a == .Octave {
-		shade(x+32, y+1, w-64, 34, 2, 0x160a05ff, 0xb18a57ff)
-		shade(x+33, y+2, w-66, 31, 1, 0x160e09ff, 0x39251aff)
+		rect(x+32, y+1, w-64, 34, 0, 0x211912)
+		shade(x+32, y+1, w-64, 6, 0, 0x10080599, 0x10080500)
 	}
-	label(x+(w-width)/2, y+8, 14, y == 79 ? ink : brass, text)
+	label(x+(w-width)/2, y+8, 14, y == 79 ? ink : paper, text)
 	button(x+w-32, y, 32, "+", a, delta)
 }
 

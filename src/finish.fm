@@ -79,27 +79,19 @@ lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
 
 register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true) {
 	down := on || (hover && pointer_down && !dragging)
-	top := y + (down ? 4 : 1)
-	h := down ? 28 : 30
-	shadow(x+1, y+3, w-2, 32, 4, 3, 0x0b0402dc)
-	shade(x, y-1, w, 37, 4, 0x100703ff, 0x95623fff)
-	rect(x+1, y, w-2, 35, 3, 0x100805)
-	shade(x+2, top, w-4, y+34-top, 3, on ? 0xcbb084ff : 0x846042ff, on ? 0x816344ff : 0x24110aff)
-	if on {
-		shade(x+2, top, w-4, h, 3, 0xd7bf99ff, 0xfff2d5ff)
-		shade(x+3, top+1, w-6, 5, 2, 0x66391332, 0x66391300)
-	} else {
-		shade(x+2, top, w-4, h, 3, hover ? 0x735542ff : 0x503b30ff, 0x211410ff)
-		shade(x+3, top+1, w-6, 1, 0, 0xffe6bea0, 0xffe6be48, true)
-		shade(x+3, top+2, w-6, 10, 2, 0xffedcf16, 0xffedcf00)
-		shade(x+4, top+h-2, w-8, 1, 0, 0xbb916155, 0xf6d59770, true)
-	}
+	top := y + (down ? 5 : 2)
+	h := 28
+	shadow(x+1, y+4, w-2, 30, 3, 4, 0x100803b0)
+	rect(x, y+1, w, 34, 3, 0x160e09)
+	rect(x+1, top, w-2, y+34-top, 3, on ? 0xa89475 : 0x231b17)
+	face: u32 = on ? 0xeee2ca : hover ? 0x54473e : 0x39312c
+	rect(x+1, top, w-2, h, 3, face)
+	if down { shade(x+1, top, w-2, 5, 2, 0x26150632, 0x26150600) }
 	size := w < 40 ? 19 : 14
 	width := int(font.text_width(&surface.fonts, surface.face, f32(size), text))
 	tx := x+(w-width)/2
 	ty := top+(h-size)/2-1
-	label(tx, ty+1, size, on ? 0xfff9e4 : 0x120803, text)
-	label(tx, ty, size, !enabled ? 0x9f8972 : on ? ink : 0xf7dfb4, text)
+	label(tx, ty, size, !enabled ? 0xa89b8b : on ? ink : paper, text)
 }
 
 music_sign :: proc(x, y: int, color: u32, sign: string) {

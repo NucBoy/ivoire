@@ -22,7 +22,8 @@ The cabinet uses walnut grain, brass details, raised keys and a felt rail. A war
 the dark control panel. Burgundy ink marks the current chord. Each staff shows the actual practice
 voicing. The heads show pitches, not durations. The site opens with a concert photograph.
 Its walnut keyboard highlights each sounding pitch. Recessed register switches distinguish the cabinet
-controls from the printed score. A selected switch sits lower and exposes ivory. Small glass lenses
+controls from the printed score. Matte faces leave reflections to the glass and piano keys.
+The lower edge shows the travel of each switch. A selected switch sits lower and exposes ivory. Small glass lenses
 show the key colors without drawing a filament at a scale where it looks like a symbol.
 Amber requests a chord, blue confirms it and ruby warns of an outside note. Only the player's
 held keys drive the feedback. Playback and sustain cannot earn a correct chord.
