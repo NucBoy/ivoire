@@ -1,0 +1,165 @@
+#module library
+
+#import "../jazz"
+#import "std:collections"
+#import "std:memory"
+#import "std:strings"
+
+@(private)
+OCTAVE :: 12
+
+@(private)
+Voicings :: [OCTAVE]jazz.Chord
+
+@(private)
+PITCH_NAMES :: [OCTAVE]string{"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"}
+
+@(private)
+NATURAL_PITCHES :: [7]int{9, 11, 0, 2, 4, 5, 7}
+
+@(private)
+pitch_class :: proc "contextless" (value: int) -> int {
+	return (value % OCTAVE + OCTAVE) % OCTAVE
+}
+
+@(private)
+note_pitch :: proc "contextless" (note: string) -> int {
+	pitch := NATURAL_PITCHES[note[0] - 'A']
+	if len(note) > 1 {
+		if note[1] == '#' do pitch += 1
+		if note[1] == 'b' do pitch -= 1
+	}
+	return pitch_class(pitch)
+}
+
+// Keep the third and seventh in a four-note voicing when an extension
+// displaces the fifth. The spelling still identifies the full written chord.
+@(private)
+chord_intervals :: proc "contextless" (quality: string) -> [4]int {
+	q := quality
+	third, fifth, seventh := 4, 7, -1
+	minor := strings.has_prefix(q, "-") || strings.has_prefix(q, "min") ||
+	(strings.has_prefix(q, "m") && !strings.has_prefix(q, "maj"))
+	major_seventh := strings.contains_byte(q, '^') || strings.has_prefix(q, "maj")
+	diminished := strings.has_prefix(q, "o") || strings.has_prefix(q, "h") || strings.has_prefix(q, "dim")
+	suspended := strings.contains(q, "sus")
+	if minor || diminished do third = 3
+	if q == "2" || strings.contains(q, "sus2") do third = 2
+	if suspended && !strings.contains(q, "sus2") do third = 5
+	if q == "5" do return { 0, 7, -1, -1 }
+
+	if strings.contains_byte(q, '7') || strings.contains_byte(q, '9') ||
+	strings.contains(q, "11") || strings.contains(q, "13") || strings.contains(q, "alt") {
+		seventh = 10
+	}
+	if strings.contains(q, "add") && !strings.contains_byte(q, '7') do seventh = -1
+	if strings.contains_byte(q, '^') || (major_seventh && seventh >= 0) do seventh = 11
+	if strings.has_prefix(q, "h") do seventh = 10
+	if strings.has_prefix(q, "o7") || strings.has_prefix(q, "dim7") do seventh = 9
+	if q == "6" || q == "69" || q == "-6" || q == "-69" do seventh = 9
+	if diminished || strings.contains(q, "b5") do fifth = 6
+	if strings.contains_byte(q, '+') || strings.has_prefix(q, "aug") || strings.contains(q, "#5") || strings.contains(q, "alt") {
+		fifth = 8
+	}
+	if q == "-b6" do fifth = 8
+	if strings.contains(q, "susadd3") do return { 0, 5, seventh, 4 }
+
+	extra := fifth
+	if fifth == 7 {
+		switch {
+		case strings.contains(q, "#11"): extra = 6
+		case strings.contains(q, "b9"): extra = 1
+		case strings.contains(q, "#9"): extra = 3
+		case strings.contains(q, "b13"): extra = 8
+		case strings.contains(q, "13"): extra = 9
+		case strings.contains(q, "9"): extra = 2
+		case strings.contains(q, "11"), strings.contains(q, "add4"): extra = 5
+		}
+	}
+	if seventh < 0 && extra != fifth do return { 0, third, fifth, extra }
+	return {0, third, seventh, extra}
+}
+
+@(private)
+voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
+	bass := root
+	if slash >= 0 do bass = slash
+	notes: [4]int
+	occupied: [OCTAVE]bool
+	occupied[bass] = true
+	count := 1
+	for interval in intervals {
+		if interval < 0 do continue
+		pitch := (root + interval) % OCTAVE
+		if occupied[pitch] do continue
+		occupied[pitch] = true
+		count += 1
+		if count == len(notes) do break
+	}
+	if slash < 0 {
+		for selected, pitch in occupied {
+			if selected {
+				bass = pitch
+				break
+			}
+		}
+	}
+	notes[0] = 60 + bass
+	index := 1
+	for distance in 1..<OCTAVE {
+		if occupied[(bass + distance) % OCTAVE] {
+			notes[index] = notes[0] + distance
+			index += 1
+		}
+	}
+	// Lower a high slash inversion so its top fits near the computer keys.
+	if notes[index - 1] > 76 {
+		for i in 0..<index {
+			notes[i] -= OCTAVE
+		}
+	}
+	return notes
+}
+
+@(private)
+symbol_text :: proc(root, quality, bass: string, allocator: Allocator) -> (string, bool) {
+	slash := ""
+	if bass != "" do slash = "/"
+	parts := [4]string{root, quality, slash, bass}
+	text, err := strings.concatenate(parts[:], allocator)
+	return text, err == .None
+}
+
+@(private)
+chord_voicings :: proc(
+	harmony: Harmony, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator,
+) -> ^Voicings{
+	key, ok := symbol_text(harmony.root, harmony.quality, harmony.bass, scratch)
+	if !ok do return nil
+	if cached, found := collections.map_get(cache, key); found do return cached
+	variants, alloc_err := memory.new(Voicings, allocator)
+	if alloc_err != .None do return nil
+	root := note_pitch(harmony.root)
+	intervals := chord_intervals(harmony.quality)
+	bass := -1
+	if harmony.bass != "" do bass = note_pitch(harmony.bass)
+	for shift in 0..<OCTAVE {
+		shifted_root := (root + shift) % OCTAVE
+		root_name := PITCH_NAMES[shifted_root]
+		shifted_bass := -1
+		bass_name := ""
+		if bass >= 0 {
+			shifted_bass = (bass + shift) % OCTAVE
+			bass_name = PITCH_NAMES[shifted_bass]
+		}
+		if shift == 0 {
+			root_name = harmony.root
+			bass_name = harmony.bass
+		}
+		symbol, made := symbol_text(root_name, harmony.quality, bass_name, allocator)
+		if !made do return nil
+		variants[shift] = {symbol, "", "Voicing d’étude · quatre notes au plus", voice(shifted_root, shifted_bass, intervals)}
+	}
+	if collections.map_set(cache, variants[0].symbol, variants) != .None do return nil
+	return variants
+}

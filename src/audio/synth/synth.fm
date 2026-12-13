@@ -1,0 +1,185 @@
+#module synth
+
+#import "std:math"
+
+SAMPLE_RATE :: 48000
+
+MIDI_NOTES :: 128
+
+@(private)
+VOICE_COUNT :: 64
+
+@(private)
+PARTIAL_COUNT :: 6
+
+@(private)
+Partial_Spec :: struct {
+	ratio, level, brightness, decay_seconds: f64,
+}
+
+@(private)
+Timbre :: struct {
+	attack_seconds, release_seconds, stretch: f64,
+	partials: [PARTIAL_COUNT]Partial_Spec,
+}
+
+@(private)
+TIMBRES :: [3]Timbre{
+	// Two fundamentals beat together. Upper string modes decay faster after the hammer strike.
+	{0.003, 0.095, 0.00032, {
+			{1.000, 0.58, 0.00, 1.65},
+			{1.002, 0.26, 0.00, 1.38},
+			{2.000, 0.23, 0.17, 0.95},
+			{3.000, 0.11, 0.22, 0.58},
+			{4.000, 0.05, 0.24, 0.32},
+			{6.000, 0.02, 0.21, 0.15},
+		}},
+	// A soft tine tone retains its fundamental while a hard strike brings out the bell modes.
+	{0.005, 0.135, 0.0, {
+			{1.000, 0.88, 0.00, 2.00},
+			{2.000, 0.07, 0.12, 0.95},
+			{3.000, 0.02, 0.08, 0.58},
+			{4.021, 0.03, 0.28, 0.31},
+			{7.090, 0.01, 0.14, 0.12},
+			{},
+		}},
+	// These drawbar ratios keep their level as long as the key stays down.
+	{0.009, 0.060, 0.0, {
+			{0.5, 0.27, 0.0, 0.0},
+			{1.0, 0.55, 0.0, 0.0},
+			{1.5, 0.16, 0.0, 0.0},
+			{2.0, 0.23, 0.0, 0.0},
+			{3.0, 0.12, 0.0, 0.0},
+			{4.0, 0.08, 0.0, 0.0},
+		}},
+}
+
+@(private)
+Partial :: struct {
+	sine, cosine, step_sine, step_cosine: f64,
+	level, decay: f64,
+}
+
+@(private)
+Voice :: struct {
+	active, released: bool,
+	note: int,
+	attack, attack_step: f64,
+	level, release, release_decay: f64,
+	partial_count: int,
+	partials: [PARTIAL_COUNT]Partial,
+}
+
+Synth :: struct {
+	voices: [VOICE_COUNT]Voice,
+	volume: f64,
+}
+
+@(private)
+note_frequency :: proc(note: int) -> f64 {
+	return 440.0 * math.pow_f64(2.0, f64(note - 69) / 12.0)
+}
+
+start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
+	voice: ^Voice
+	quietest := f64(2)
+	for &candidate in synth.voices {
+		if !candidate.active {
+			voice = &candidate
+			quietest = -1
+			continue
+		}
+		if candidate.note == note && !candidate.released {
+			candidate.released = true
+			candidate.release_decay = 0.995
+		}
+		strength := candidate.level * candidate.release * candidate.partials[0].level
+		if strength < quietest {
+			voice = &candidate
+			quietest = strength
+		}
+	}
+
+	timbre := &TIMBRES[instrument]
+	frequency := note_frequency(note)
+	force := f64(velocity) / 127.0
+	voice^ = Voice{
+		active = true,
+		note = note,
+		attack_step = 1.0 / (timbre.attack_seconds * SAMPLE_RATE),
+		level = force * (0.32 + 0.68 * force),
+		release = 1,
+		release_decay = math.exp_f64(-5.0 / (timbre.release_seconds * SAMPLE_RATE)),
+	}
+
+	pitch_decay := clamp(math.square_root_f64(440.0 / frequency), 0.4, 2.2)
+	for spec in timbre.partials {
+		ratio := spec.ratio * math.square_root_f64(1.0 + timbre.stretch * (spec.ratio * spec.ratio - 1.0))
+		partial_frequency := frequency * ratio
+		if partial_frequency <= 0 || partial_frequency >= SAMPLE_RATE * 0.48 do continue
+		sine, cosine := math.sincos_f64(6.283185307179586 * partial_frequency / SAMPLE_RATE)
+		decay := 1.0
+		if spec.decay_seconds > 0 {
+			decay = math.exp_f64(-1.0 / (SAMPLE_RATE * spec.decay_seconds * pitch_decay))
+		}
+		voice.partials[voice.partial_count] = Partial{
+			cosine = 1,
+			step_sine = sine,
+			step_cosine = cosine,
+			level = spec.level + spec.brightness * force * force,
+			decay = decay,
+		}
+		voice.partial_count += 1
+	}
+}
+
+release_voice :: proc(synth: ^Synth, note: int) {
+	for &voice in synth.voices {
+		if voice.active && voice.note == note do voice.released = true
+	}
+}
+
+clear_voices :: proc(synth: ^Synth) {
+	for &voice in synth.voices {
+		voice.active = false
+	}
+}
+
+render :: proc(synth: ^Synth, output: []f32, volume: int) {
+	for &sample in output {
+		sample = 0
+	}
+	for &voice in synth.voices {
+		if !voice.active do continue
+		for &sample in output {
+			wave := f64(0)
+			for index in 0..<voice.partial_count {
+				partial := &voice.partials[index]
+				wave += partial.sine * partial.level
+				sine := partial.sine * partial.step_cosine + partial.cosine * partial.step_sine
+				partial.cosine = partial.cosine * partial.step_cosine - partial.sine * partial.step_sine
+				partial.sine = sine
+				partial.level *= partial.decay
+			}
+			sample += f32(wave * voice.level * voice.attack * voice.release)
+			voice.attack = min(1.0, voice.attack + voice.attack_step)
+			if voice.released do voice.release *= voice.release_decay
+		}
+		if voice.level * voice.release * voice.partials[0].level < 0.00001 {
+			voice.active = false
+		}
+	}
+
+	// Leave room for chords. Compress only peaks near full scale.
+	target := f64(volume) * 0.0025
+	for &sample in output {
+		synth.volume += (target - synth.volume) * 0.004
+		scaled := sample * f32(synth.volume)
+		magnitude := abs(scaled)
+		if magnitude > 0.75 {
+			excess := magnitude - 0.75
+			scaled *= (0.75 + excess / (1 + 4 * excess)) / magnitude
+		}
+		sample = scaled
+	}
+}

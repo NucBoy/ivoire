@@ -1,0 +1,138 @@
+#module takefile
+
+#import "std:format"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+#import "std:temporal"
+#import "std:threads"
+
+EventNote :: struct { at, pitch, velocity: int }
+
+@(private)
+State :: enum u32 { Idle, Saving, Saved, Failed }
+
+@(private)
+Job :: struct {
+	events: []EventNote,
+	duration: int,
+}
+
+@(private)
+worker: ^threads.Thread
+@(private)
+state: Atomic(State)
+@(private)
+stopping: Atomic(bool)
+@(private)
+job: Job
+@(private)
+saved_path: string
+
+// The interface owns the public API. The worker borrows each take until it publishes a result.
+start :: proc() {
+	if worker != nil do return
+	stopping.store(false, .Relaxed)
+	state.store(.Idle, .Relaxed)
+	worker = threads.create_and_start(save_worker, name = "ivoire-takefile")
+	if worker == nil do state.store(.Failed, .Release)
+}
+
+stop :: proc() {
+	stopping.store(true, .Release)
+	threads.destroy(worker)
+	worker = nil
+	state.store(.Idle, .Release)
+}
+
+// Return true when the worker accepted the take. Keep events unchanged while busy.
+// Events must be in time order. Their timestamps and the duration are in milliseconds.
+save :: proc(events: []EventNote, duration: int) -> bool {
+	if worker == nil || busy() do return false
+	job = {events, duration}
+	state.store(.Saving, .Release)
+	return true
+}
+
+busy :: proc() -> bool {
+	return state.load(.Acquire) == .Saving
+}
+
+failed :: proc() -> bool {
+	return state.load(.Acquire) == .Failed
+}
+
+// The returned path remains valid until the next accepted save or stop.
+path :: proc() -> string {
+	if state.load(.Acquire) != .Saved do return ""
+	return saved_path
+}
+
+@(private)
+save_worker :: proc() {
+	defer {
+		if saved_path != "" do memory.free(saved_path, os.heap_allocator())
+		saved_path = ""
+	}
+	for {
+		done := stopping.load(.Acquire)
+		if state.load(.Acquire) == .Saving {
+			if saved_path != "" do memory.free(saved_path, os.heap_allocator())
+			saved_path = write_take(job)
+			state.store(.Saved if saved_path != "" else .Failed, .Release)
+		} else if done {
+			return
+		} else {
+			// Poll on the worker so submitting a take needs no kernel wake.
+			threads.sleep(16 * temporal.Millisecond)
+		}
+	}
+}
+
+@(private)
+write_take :: proc(take: Job) -> string {
+	scratch := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&scratch)
+	push_context(temp_allocator = memory.growing_arena_allocator(&scratch)) {
+		return write_take_with_scratch(take)
+	}
+}
+
+@(private)
+write_take_with_scratch :: proc(take: Job) -> string {
+	midi := encode_midi(take)
+	if len(midi) == 0 do return ""
+	home, home_err := os.user_home_dir(context.temp_allocator)
+	if home_err != .None do return ""
+	directory := format.temp("{}/Music/Ivoire", home)
+	if os.make_directory_all(directory) != .None do return ""
+
+	stamp := temporal.instant_to_unix_nanoseconds(temporal.instant_now())
+	pid := os.pid()
+	for suffix in 0..<256 {
+		candidate := format.temp("{}/Ivoire-{}-{}-{}.mid", directory, stamp, pid, suffix)
+		file, open_err := os.open(candidate, {.Write, .Create, .Excl})
+		if open_err == .Already_Exists do continue
+		if open_err != .None do return ""
+
+		written := write_midi(file, midi)
+		closed := os.close(file) == .None
+		if written && closed {
+			result, err := strings.clone(candidate, os.heap_allocator())
+			if err == .None do return result
+		}
+		_ = os.remove(candidate)
+		return ""
+	}
+	return ""
+}
+
+@(private)
+write_midi :: proc(file: os.File, midi: []u8) -> bool {
+	for offset := 0; offset < len(midi); {
+		count, err := os.write(file, midi[offset:])
+		if err != .None || count <= 0 do return false
+		offset += count
+	}
+	return true
+}

@@ -1,0 +1,100 @@
+#module jazz_test
+
+jazz :: #import ".."
+#import "std:testing"
+
+@(test)
+test_lesson_progressions :: proc(t: ^testing.T) {
+	expected := [7][8]string{
+		{"Dm7", "G7", "Cmaj7"},
+		{"Dm7b5", "G7", "Cm7"},
+		{"Cm7", "F7", "Bbmaj7", "Ebmaj7", "Am7b5", "D7", "Gm7"},
+		{"Cm7", "Fm7", "Dm7b5", "G7", "Cm7"},
+		{"Cmaj7", "E7", "A7", "Dm7"},
+		{"Dm7", "G7", "Dm7", "G7", "Em7", "A7", "Em7", "A7"},
+		{"C6", "D7(#11)", "Dm7", "G7", "C6"},
+	}
+	testing.expect_value(t, jazz.lesson_count(), len(expected))
+	for row, lesson in expected {
+		testing.expect(t, len(jazz.title(lesson)) > 0, "lesson title")
+		steps := 0
+		duration := 0
+		for symbol, step in row {
+			if symbol == "" do break
+			chord := jazz.chord(lesson, step, 0)
+			testing.expect_value(t, chord.symbol, symbol)
+			testing.expect(t, len(chord.function) > 0 && len(chord.tip) > 0, "chord explanation")
+			steps += 1
+			duration += jazz.beats(lesson,step)
+		}
+		testing.expect_value(t, jazz.count(lesson), steps)
+		testing.expect_value(t, duration, lesson < 2 || lesson == 5 ? 16 : 32)
+	}
+}
+
+@(test)
+test_transposed_voicings :: proc(t: ^testing.T) {
+	for lesson in 0..<jazz.lesson_count() {
+		for step in 0..<jazz.count(lesson) {
+			original := jazz.chord(lesson, step, 0)
+			for shift in 0..<12 {
+				chord := jazz.chord(lesson, step, shift)
+				testing.expect_value(t, chord.symbol, jazz.chord(lesson, step, shift - 12).symbol)
+				held: [128]bool
+				for note, voice in chord.notes {
+					testing.expectf(t, note >= 60 && note <= 76, "MIDI note {} fits the keyboard", note)
+					if voice > 0 do testing.expect(t, chord.notes[voice - 1] < note, "voices rise without duplicates")
+					held[note] = true
+				}
+				for note in original.notes {
+					testing.expect(t, jazz.contains(chord, note + shift), "pitch class transposes")
+				}
+				testing.expect(t, chord.notes[3] - chord.notes[0] < 12, "voicing stays in one octave")
+				testing.expect(t, jazz.matches(chord, held), "suggested voicing matches")
+			}
+		}
+	}
+	testing.expect_value(t, jazz.chord(0, 0, -1).symbol, "Dbm7")
+	testing.expect_value(t, jazz.chord(0, 0, 2).symbol, "Em7")
+}
+
+@(test)
+test_held_notes :: proc(t: ^testing.T) {
+	chord := jazz.chord(0, 2, 0)
+	held: [128]bool
+	held[64] = true
+	held[67] = true
+	held[71] = true
+	held[72] = true
+	testing.expect(t, jazz.matches(chord, held), "an inversion matches")
+	testing.expect(t, jazz.contains(chord, 84), "a chord tone matches in another octave")
+	held[60] = true
+	testing.expect(t, !jazz.matches(chord, held), "an octave doubling is an extra note")
+	held[60] = false
+	held[65] = true
+	testing.expect(t, !jazz.matches(chord, held), "an extra pitch class does not match")
+	held[65] = false
+	held[67] = false
+	testing.expect(t, !jazz.matches(chord, held), "an incomplete chord does not match")
+}
+
+@(test)
+test_invalid_index :: proc(t: ^testing.T) {
+	testing.expect_value(t, jazz.title(-1), "")
+	testing.expect_value(t, jazz.count(jazz.lesson_count()), 0)
+	testing.expect_value(t, jazz.chord(0, jazz.count(0), 0).symbol, "")
+	testing.expect(t, !jazz.contains(jazz.chord(-1, 0, 0), 60), "an invalid chord contains no notes")
+}
+
+@(test)
+test_triad :: proc(t: ^testing.T) {
+	chord := jazz.Chord{notes = {62, 65, 69, 0}}
+	held: [128]bool
+	held[65] = true
+	held[69] = true
+	held[74] = true
+	testing.expect(t, jazz.matches(chord, held), "an imported triad accepts three notes")
+	testing.expect(t, !jazz.contains(chord, 60), "padding does not add a C")
+	held[60] = true
+	testing.expect(t, !jazz.matches(chord, held), "padding does not count as a fourth note")
+}

@@ -1,0 +1,15 @@
+#+build !linux
+
+#module midi
+
+start :: proc() {}
+
+stop :: proc() {}
+
+available :: proc() -> bool { return false }
+
+read :: proc() -> (event: Event, ok: bool) { return {}, false }
+
+send :: proc(_: int, _: int) {}
+
+silence :: proc() {}

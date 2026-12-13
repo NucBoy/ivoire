@@ -1,0 +1,158 @@
+#module osc
+
+#import "packet"
+net :: #import "std:net/address"
+#import "std:net/socket"
+#import "std:sync"
+#import "std:temporal"
+#import "std:threads"
+
+// Note -1 is the pedal, -2 resets one channel, and -3 requests a reset of all inputs.
+Event :: packet.Event
+
+@(private)
+QUEUE_CAPACITY :: 256
+
+@(private)
+CHECK_INTERVAL :: 20 * temporal.Millisecond
+
+@(private)
+Queued_Event :: struct {
+	request: u64,
+	event: Event,
+}
+
+@(private)
+worker: ^threads.Thread
+
+@(private)
+stopping: Atomic(bool)
+
+// Each toggle gets a new request. An odd request enables a fresh socket.
+@(private)
+request: Atomic(u64)
+
+// The worker publishes the request with one extra bit: 1 for ready, 0 for failed.
+@(private)
+result: Atomic(u64)
+
+@(private)
+storage: [QUEUE_CAPACITY]Queued_Event
+
+@(private)
+queue: sync.Spsc_Ring(Queued_Event)
+
+@(private)
+overflow: Atomic(bool)
+
+@(private)
+observed_request: u64
+
+@(private)
+observed_failure: bool
+
+// The caller owns the public API. The worker owns the socket.
+start :: proc() {
+	if worker != nil do return
+	stopping.store(false, .Relaxed)
+	request.store(0, .Relaxed)
+	result.store(0, .Relaxed)
+	overflow.store(false, .Relaxed)
+	observed_request = 0
+	observed_failure = false
+	queue, _ = sync.spsc_make(storage[:])
+	worker = threads.create_and_start(receive_worker, name = "ivoire-osc")
+}
+
+stop :: proc() {
+	enable(false)
+	stopping.store(true, .Release)
+	threads.destroy(worker)
+	worker = nil
+}
+
+enable :: proc(value: bool) {
+	current := request.load(.Relaxed)
+	if (current & 1 != 0) != value do request.store(current + 1, .Release)
+}
+
+available :: proc() -> bool {
+	current := request.load(.Acquire)
+	return current & 1 != 0 && result.load(.Acquire) == ((current << 1) | 1)
+}
+
+failed :: proc() -> bool {
+	current := request.load(.Acquire)
+	return current & 1 != 0 && (worker == nil || result.load(.Acquire) == current << 1)
+}
+
+read :: proc() -> (event: Event, ok: bool) {
+	current := request.load(.Acquire)
+	failure := failed()
+	reset := (current >= 2 && current != observed_request) || (failure && !observed_failure)
+	observed_request = current
+	observed_failure = failure
+
+	if overflow.load(.Acquire) {
+		// A dropped release can leave a note sounding. Return a reset before new notes.
+		for _ in 0..<QUEUE_CAPACITY {
+			_, received := sync.spsc_try_pop(&queue)
+			if !received do break
+		}
+		overflow.store(false, .Release)
+		reset = true
+	}
+	if reset do return { note = -3 }, true
+
+	for _ in 0..<QUEUE_CAPACITY {
+		queued, received := sync.spsc_try_pop(&queue)
+		if !received do break
+		if queued.request == current && available() do return queued.event, true
+	}
+	return {}, false
+}
+
+@(private)
+receive_worker :: proc() {
+	handled: u64
+	for !stopping.load(.Acquire) {
+		current := request.load(.Acquire)
+		if current & 1 != 0 && current != handled {
+			handled = current
+			receive(current)
+		} else {
+			threads.sleep(CHECK_INTERVAL)
+		}
+	}
+}
+
+@(private)
+receive :: proc(current: u64) {
+	listener, bind_error := socket.udp_bind({address = net.IP4_LOOPBACK, port = 9000})
+	if bind_error != .None {
+		result.store(current << 1, .Release)
+		return
+	}
+	defer socket.udp_close(&listener)
+	if socket.udp_set_option_duration(listener, .Receive_Timeout, CHECK_INTERVAL) != .None {
+		result.store(current << 1, .Release)
+		return
+	}
+	result.store((current << 1) | 1, .Release)
+
+	// Fit every IPv4 UDP payload so truncation cannot hide trailing bytes.
+	data: [65507]u8
+	for !stopping.load(.Acquire) && request.load(.Acquire) == current {
+		length, _, receive_error := socket.udp_recv_from(listener, data[:])
+		if receive_error == .Timed_Out || receive_error == .Would_Block do continue
+		if receive_error != .None {
+			result.store(current << 1, .Release)
+			return
+		}
+		if overflow.load(.Acquire) do continue
+		event, valid := packet.decode(data[:length])
+		if valid && !sync.spsc_try_push(&queue, { current, event }) {
+			overflow.store(true, .Release)
+		}
+	}
+}

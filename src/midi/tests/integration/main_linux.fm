@@ -1,0 +1,145 @@
+#module midi_integration
+
+#import "../.."
+#import "../../alsa"
+#import "std:format"
+#import "std:os"
+#import "std:sys/linux"
+#import "std:temporal"
+#import "std:testing"
+#import "std:threads"
+
+main :: proc() -> int {
+	return testing.run_tests({{name = "virtual duplex", run = test_virtual_duplex}})
+}
+
+test_virtual_duplex :: proc(t: ^testing.T) {
+	peer, opened := alsa.open("MIDI Test Fixture")
+	testing.expect(t, opened, "The ALSA sequencer is accessible.")
+	if !opened do return
+	defer alsa.close(&peer)
+	peer_port := peer.create_port(peer.handle, "duplex", alsa.READ_SUBSCRIBERS | alsa.WRITE_SUBSCRIBERS, alsa.PORT_TYPE)
+	testing.expect(t, peer_port >= 0, "The test fixture creates a virtual port.")
+	if peer_port < 0 do return
+	peer_address := format.temp("{}:{}", peer.client, peer_port)
+	midi.start()
+	defer midi.stop()
+	ready := wait_ready()
+	testing.expect(t, ready, "The MIDI worker opens both ports.")
+	if !ready do return
+
+	connected := patchbay({"aconnect", peer_address, "Ivoire:0"}) &&
+	patchbay({"aconnect", "Ivoire:1", peer_address}) &&
+	patchbay({"aconnect", "Ivoire:1", "Ivoire:0"})
+	testing.expect(t, connected, "The patchbay connects both fixture directions and a loopback.")
+	if !connected do return
+
+	midi.send(61, 93)
+	out, got_output := receive_packet(&peer)
+	testing.expect(t, got_output && out.kind == .Note_On && out.bytes[0] == 0 &&
+		out.bytes[1] == 61 && out.bytes[2] == 93, "The virtual peer receives a note-on on channel one.")
+	midi.send(61, 0)
+	out, got_output = receive_packet(&peer)
+	testing.expect(t, got_output && out.kind == .Note_Off && out.bytes[1] == 61, "Velocity zero sends a note-off.")
+
+	input := alsa.note_packet(u8(peer_port), alsa.SUBSCRIBERS, 67, 83)
+	input.bytes[0] = 12
+	testing.expect(t, peer.output(peer.handle, &input) >= 0, "The fixture sends a note.")
+	event, received := receive_event()
+	testing.expect(t, received && event.channel == 12 && event.note == 67 && event.velocity == 83,
+		"The worker receives the fixture's note and ignores its own loopback.")
+
+	pedal := alsa.control_packet(u8(peer_port), alsa.SUBSCRIBERS, 12, 64, 127)
+	testing.expect(t, peer.output(peer.handle, &pedal) >= 0, "The fixture sends a pedal event.")
+	event, received = receive_event()
+	testing.expect(t, received && event.channel == 12 && event.note == -1 && event.velocity == 127, "The worker receives the pedal value.")
+
+	midi.silence()
+	expect_panic(t, &peer)
+
+	testing.expect(t, patchbay({"aconnect", "-d", peer_address, "Ivoire:0"}), "The patchbay disconnects the input.")
+	event, received = receive_event()
+	testing.expect(t, received && event.note == -3, "The worker resets input on disconnect.")
+
+	midi.stop()
+	midi.start()
+	expect_panic(t, &peer)
+	event, received = receive_event()
+	testing.expect(t, received && event.note == -3, "Stopping the worker resets any held input.")
+	ready = wait_ready()
+	testing.expect(t, ready, "An immediate restart opens fresh ports.")
+	if !ready do return
+	connected = patchbay({"aconnect", peer_address, "Ivoire:0"})
+	testing.expect(t, connected, "The patchbay reconnects the input.")
+	if !connected do return
+
+	for _ in 0..<1024 {
+		_ = peer.output(peer.handle, &input)
+	}
+	start := temporal.monotonic_now()
+	for temporal.monotonic_since(start) < 2 * temporal.Second {
+		event, received = midi.read()
+		if received && event.note == -3 do return
+		if !received do threads.yield()
+	}
+	testing.expect(t, false, "The worker resets input on overflow.")
+}
+
+patchbay :: proc(command: []string) -> bool {
+	child, err := os.process_start({command = command, stdout = os.stdout, stderr = os.stderr})
+	if err != .None do return false
+	defer os.process_close(&child)
+	result, wait_err := os.process_wait(&child, 2 * temporal.Second)
+	if wait_err == .Timeout {
+		_ = os.process_kill(&child)
+		_, _ = os.process_wait(&child, os.TIMEOUT_INFINITE)
+	}
+	ok := wait_err == .None && result.exited && result.exit_code == 0
+	if !ok do _ = os.write_standard_error(format.temp("aconnect arguments: {}\n", command))
+	return ok
+}
+
+wait_ready :: proc() -> bool {
+	start := temporal.monotonic_now()
+	for temporal.monotonic_since(start) < 2 * temporal.Second {
+		if midi.available() do return true
+		threads.yield()
+	}
+	return false
+}
+
+receive_event :: proc() -> (event: midi.Event, ok: bool) {
+	start := temporal.monotonic_now()
+	for temporal.monotonic_since(start) < 2 * temporal.Second {
+		event, ok = midi.read()
+		if ok do return event, true
+		threads.yield()
+	}
+	return {}, false
+}
+
+receive_packet :: proc(seq: ^alsa.Sequencer) -> (packet: alsa.Packet, ok: bool) {
+	start := temporal.monotonic_now()
+	for temporal.monotonic_since(start) < 2 * temporal.Second {
+		event: ^alsa.Packet
+		status := seq.input(seq.handle, &event)
+		if status == -i32(linux.Errno.EAGAIN) {
+			_, _ = linux.poll(seq.poll[:], 4)
+			continue
+		}
+		if status < 0 || event == nil do return {}, false
+		if event.source.client == 0 do continue
+		return event^, true
+	}
+	return {}, false
+}
+
+expect_panic :: proc(t: ^testing.T, peer: ^alsa.Sequencer) {
+	controls := [3]u32{120, 64, 123}
+	for control in controls {
+		packet, ok := receive_packet(peer)
+		testing.expect(t, ok && packet.kind == .Controller && packet.bytes[0] == 0 &&
+			packet.parameter == control && packet.value == 0, "Panic sends the expected channel-one controller.")
+		if !ok do return
+	}
+}

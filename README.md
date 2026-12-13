@@ -1,0 +1,74 @@
+# Ivoire
+
+Play piano, practise jazz changes and record a take.
+
+## Run
+
+Ivoire uses Formula and Trame on x86-64 Linux. It needs Vulkan and a PulseAudio server or PipeWire with PulseAudio support.
+
+```sh
+nix run .
+nix run . -- "/path/to/playlist.html"
+```
+
+## Play
+
+Select **Jeu libre**. Use the mouse or the letters on the keys.
+On AZERTY, play the white keys with **Q S D F G H J K L M**.
+Press **Space** to sustain notes. Press **Escape** to stop all sound.
+Click lower on a key to play louder.
+
+Select **Atelier jazz**. Start with **Dm7**: press **S F H K** together.
+When the notes turn blue, release the chord to advance.
+Ivoire accepts inversions. Play each pitch class once.
+Select **Écouter l’accord** to hear one chord or **Boucle** to hear the sequence.
+
+**Répertoire** includes two cadences and passages from five standards.
+To add charts for this session, launch Ivoire with one local iReal Pro HTML export.
+Type a title in **Répertoire**. Use the up and down arrows to change pages.
+Imported sequences use four beats per chord and follow written order.
+See [import limits](src/library/README.md) for repeats and chord reductions.
+
+## MIDI and OSC
+
+Open **MIDI / OSC**. To use a MIDI keyboard, connect its ALSA output to the Ivoire input.
+Use a patch bay or run `aconnect -l` to find the client and port numbers.
+Run `aconnect sender:port receiver:port` with those numbers.
+Ivoire handles note velocity and sustain (CC64) on all 16 channels.
+Enable MIDI output to send local playing, examples and replay to an external instrument.
+Ivoire does not forward incoming notes to the MIDI output.
+
+Enable OSC to receive UDP messages on `127.0.0.1:9000`.
+Use integer arguments. Channels start at 0. Notes, velocities and pedal values range from 0 to 127.
+
+| Address | Types | Arguments |
+| --- | --- | --- |
+| `/note` | `,iii` | Channel, note, velocity. Use zero velocity to release. |
+| `/pedal` | `,ii` | Channel, value. Values of 64 or more sustain notes. |
+| `/panic` | `,` | Release OSC notes and pedals. |
+
+Select **Enregistrer** to start a new take. This replaces the previous take in memory.
+Select **Arrêter**, then **Réécouter** to listen.
+Before closing Ivoire, select **MIDI / OSC → Enregistrer en MIDI** to save the take under `~/Music/Ivoire/`.
+The MIDI file stores performance events, not audio.
+
+## Supporter
+
+The optional Supporter licence uses offline verification. All playing features work without a licence.
+The website is the only planned sales channel. Checkout and production licence verification await the shop configuration and public key.
+
+## Development
+
+```sh
+nix develop
+./build.sh test
+./build/ivoiretool screenshot
+./build/ivoiretool site
+nix flake check
+```
+
+The tests render offscreen. The screenshot goes to `build/ivoire.png`. The website goes to `build/site/`.
+
+The cabinet uses a tinted crop of [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) from Poly Haven (CC0).
+The display typeface is Cormorant Garamond, under the [SIL Open Font License](src/assets/OFL.txt).
+The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.

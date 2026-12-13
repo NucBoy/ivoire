@@ -1,0 +1,110 @@
+#module loopback_test
+
+#import ".."
+net :: #import "std:net/address"
+#import "std:net/socket"
+#import "std:os"
+#import "std:temporal"
+#import "std:testing"
+#import "std:threads"
+
+@(private)
+TIMEOUT :: i64(2 * temporal.Second)
+
+@(private)
+ENDPOINT :: net.Socket_Address{address = net.IP4_LOOPBACK, port = 9000}
+
+@(private)
+NOTE_MESSAGE :: "/note\x00\x00\x00,iii\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x3c\x00\x00\x00\x7f"
+
+@(private)
+PEDAL_MESSAGE :: "/pedal\x00\x00,ii\x00\x00\x00\x00\x0f\x00\x00\x00\x00"
+
+@(private)
+PANIC_MESSAGE :: "/panic\x00\x00,\x00\x00\x00"
+
+@(test)
+test_loopback :: proc(t: ^testing.T) {
+	osc.start()
+	defer osc.stop()
+	testing.expect(t, !osc.available() && !osc.failed(), "start with OSC disabled")
+
+	blocker, bind_error := socket.udp_bind(ENDPOINT)
+	if !testing.expect(t, bind_error == .None, "the port is free while OSC is disabled") do return
+	defer socket.udp_close(&blocker)
+	osc.enable(true)
+	if !testing.expect(t, await_state(osc.failed), "report a bind failure") do return
+	testing.expect(t, !osc.available(), "a failed listener is unavailable")
+	osc.enable(false)
+	socket.udp_close(&blocker)
+	osc.enable(true)
+	if !testing.expect(t, await_state(osc.available), "bind again after a toggle") do return
+	expect_event(t, {note = -3})
+
+	sender, sender_error := socket.udp_bind({address = net.IP4_LOOPBACK})
+	if !testing.expect(t, sender_error == .None, "bind the loopback sender") do return
+	defer socket.udp_close(&sender)
+	if !send(t, sender, NOTE_MESSAGE + "\x00") || !send(t, sender, NOTE_MESSAGE) do return
+	expect_event(t, {2, 60, 127})
+	if !send(t, sender, PEDAL_MESSAGE) do return
+	expect_event(t, {15, -1, 0})
+	if !send(t, sender, PANIC_MESSAGE) do return
+	expect_event(t, {note = -3})
+
+	if !send(t, sender, NOTE_MESSAGE) do return
+	osc.enable(false)
+	osc.enable(true)
+	if !testing.expect(t, await_state(osc.available), "replace the listener after a rapid toggle") do return
+	expect_event(t, {note = -3})
+	if !send(t, sender, PEDAL_MESSAGE) do return
+	expect_event(t, {15, -1, 0})
+
+	for _ in 0..<4096 {
+		if !send(t, sender, NOTE_MESSAGE) do return
+	}
+	deadline := os.monotonic_nanoseconds() + TIMEOUT
+	reset := false
+	for os.monotonic_nanoseconds() < deadline {
+		event, ok := osc.read()
+		if ok && event.note == -3 {
+			reset = true
+			break
+		}
+		if !ok do threads.yield()
+	}
+	if !testing.expect(t, reset, "reset all OSC channels on queue overflow") do return
+
+	osc.stop()
+	testing.expect(t, !osc.available() && !osc.failed(), "stop disables OSC")
+	blocker, bind_error = socket.udp_bind(ENDPOINT)
+	testing.expect(t, bind_error == .None, "stop closes the listener")
+}
+
+@(private)
+await_state :: proc(condition: proc() -> bool) -> bool {
+	deadline := os.monotonic_nanoseconds() + TIMEOUT
+	for !condition() && os.monotonic_nanoseconds() < deadline {
+		threads.yield()
+	}
+	return condition()
+}
+
+@(private)
+expect_event :: proc(t: ^testing.T, expected: osc.Event) {
+	deadline := os.monotonic_nanoseconds() + TIMEOUT
+	for os.monotonic_nanoseconds() < deadline {
+		event, ok := osc.read()
+		if ok {
+			testing.expect(t, event == expected, "receive the expected OSC event")
+			return
+		}
+		threads.yield()
+	}
+	testing.expect(t, false, "receive an OSC event before the deadline")
+}
+
+@(private)
+send :: proc(t: ^testing.T, sender: socket.Udp_Socket, wire: string) -> bool {
+	length, err := socket.udp_send_to(sender, transmute([]u8) wire, ENDPOINT)
+	return testing.expect(t, err == .None && length == len(wire), "send one loopback datagram")
+}

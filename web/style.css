@@ -1,0 +1,235 @@
+@font-face {
+  font-family: "Cormorant Garamond";
+  src: url("cormorant-garamond.woff2") format("woff2");
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --ebony: #110e0c;
+  --ivory: #f3eadc;
+  --muted: #cabbab;
+  --brass: #d3ae7b;
+  --line: #524337;
+  --serif: "Cormorant Garamond", "Palatino Linotype", Georgia, serif;
+  --gutter: clamp(24px, 6vw, 104px);
+  font: 16px/1.6 system-ui, sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--ebony); color: var(--ivory); }
+a { color: inherit; text-underline-offset: .3em; }
+a:hover { color: var(--brass); }
+button { font: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 5px; }
+h1, h2, p, figure { margin: 0; }
+h1, h2 { font-family: var(--serif); font-weight: 600; }
+img { display: block; max-width: 100%; }
+
+.spread { width: min(100% - 2 * var(--gutter), 1280px); margin-inline: auto; }
+.masthead {
+  position: absolute;
+  top: 0;
+  left: var(--gutter);
+  right: var(--gutter);
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding-block: 21px;
+  border-bottom: 1px solid #d3ae7b4d;
+}
+
+.masthead-home { justify-content: flex-end; }
+.wordmark {
+  font: 600 1.75rem/1 var(--serif);
+  text-decoration: none;
+}
+
+.masthead nav, .footer nav { display: flex; flex-wrap: wrap; column-gap: clamp(16px, 3vw, 46px); row-gap: 8px; }
+.masthead nav a, .footer { font-size: .79rem; }
+.masthead nav a, .footer a { text-decoration: none; }
+.masthead nav span { margin-left: .3em; color: var(--brass); }
+
+.cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  min-height: clamp(620px, 87svh, 1100px);
+  padding: 120px var(--gutter) 86px;
+  box-shadow: inset 0 -1px var(--line);
+}
+
+.cover-photo, .cover::after { position: absolute; z-index: -1; inset: 0; }
+.cover-photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 63%; }
+.cover::after {
+  content: "";
+  background:
+    linear-gradient(0deg, #110e0c 0%, #110e0c00 22%, #110e0c00 76%, #100c0ad9 100%),
+    linear-gradient(90deg, #130e0ce8 0%, #130e0cb8 25%, #120e0b48 57%, #120e0b0d 100%);
+}
+
+.cover-content { padding-left: clamp(0px, 2.5vw, 44px); }
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  color: var(--brass);
+  font-size: .69rem;
+  font-weight: 600;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.eyebrow span { width: 26px; height: 1px; background: currentColor; flex: none; }
+.cover h1 {
+  font-size: clamp(64px, 10.5vw, 180px);
+  font-weight: 700;
+  line-height: .92;
+  letter-spacing: .105em;
+  text-transform: uppercase;
+  margin: 0 0 .14em -.045em;
+}
+
+.engraved-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.45em;
+  min-height: 46px;
+  padding: .3em .05em;
+  border-bottom: 1px solid var(--brass);
+  color: var(--ivory);
+  font-size: .83rem;
+  text-decoration: none;
+}
+
+.engraved-link span { color: var(--brass); font-size: 1.1em; }
+.cover .engraved-link { margin-top: 23px; }
+.photo-credit {
+  position: absolute;
+  right: var(--gutter);
+  bottom: 21px;
+  color: var(--muted);
+  font-size: .65rem;
+  text-decoration: none;
+}
+
+.photo-credit:hover, figcaption a:hover { text-decoration: underline; }
+
+.cadence {
+  display: grid;
+  grid-template-columns: minmax(0, .48fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(30px, 5vw, 82px);
+  padding-block: clamp(56px, 8vw, 120px);
+}
+
+.cadence h2, .atelier h2 {
+  margin-block: 8px 0;
+  font-size: clamp(50px, 6vw, 90px);
+  line-height: .95;
+  letter-spacing: -.045em;
+}
+
+.instrument {
+  position: relative;
+  padding: 15px 15px 17px;
+  border: 1px solid #876244;
+  border-radius: 5px;
+  /* American Walnut Veneer, Poly Haven (CC0): https://polyhaven.com/a/american_walnut_veneer */
+  background:
+    linear-gradient(170deg, #b97848, #573420 64%, #29190f),
+    url("noyer.webp") center / 100% auto;
+  background-blend-mode: multiply;
+  background-color: #3c2618;
+  box-shadow: inset 0 0 0 2px #241811, inset 0 2px 6px #b48b5e, 0 16px 38px #0008;
+}
+
+.chords { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: #655041; }
+.chords button {
+  position: relative;
+  border: 0;
+  border-top: 1px solid #9a7550;
+  padding: 9px 5px 13px;
+  color: var(--ivory);
+  background: linear-gradient(#2c2119, #19120f);
+  cursor: pointer;
+  font: 600 clamp(26px, 3.15vw, 48px)/1 var(--serif);
+}
+
+.chords small {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--brass);
+  font: 500 .65rem/1.4 system-ui, sans-serif;
+  letter-spacing: .05em;
+}
+
+.chords button:hover, .chords button.playing { background: linear-gradient(#5b3e28, #3b271b); }
+.chords button.playing { box-shadow: inset 0 0 0 1px var(--brass); }
+.chords button:focus-visible { z-index: 1; outline-offset: -3px; }
+.keybed {
+  padding: 4px 2px 2px;
+  border-top: 3px solid #61342d;
+  background: #100c0b;
+}
+
+.keybed svg { display: block; width: 100%; height: clamp(67px, 10vw, 145px); }
+.keybed .sounding { fill: url("#brass"); }
+.instrument output:not(:empty), .instrument noscript { display: block; padding: 9px 3px 0; font-size: .8rem; }
+
+.atelier {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: stretch;
+  background: #e7dcc9;
+  color: #281d15;
+  border-block: 1px solid var(--line);
+}
+
+.atelier figure { position: relative; min-height: 360px; }
+.atelier figure img { width: 100%; height: 100%; position: absolute; object-fit: cover; object-position: center 60%; }
+.atelier figcaption {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 28px var(--gutter) 12px;
+  background: linear-gradient(transparent, #100c0acc);
+  color: var(--ivory);
+  font-size: .65rem;
+}
+
+figcaption a { text-decoration: none; }
+.atelier-copy { align-self: center; padding: clamp(38px, 7vw, 110px) var(--gutter); }
+.atelier-copy p { margin-top: 16px; }
+.footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  padding-block: 24px 33px;
+  color: var(--muted);
+}
+
+@media (max-width: 800px) {
+  .cadence, .atelier { grid-template-columns: 1fr; }
+  .atelier figure { min-height: clamp(220px, 53vw, 420px); }
+}
+
+@media (max-width: 640px) {
+  .masthead { padding-block: 17px; }
+  .masthead nav { justify-content: end; }
+  .cover { min-height: max(580px, 84svh); align-items: end; padding-bottom: 74px; }
+  .cover-photo img { height: 85%; object-position: 48% center; }
+  .cover::after {
+    background: linear-gradient(0deg, #110e0c 15%, #110e0ce8 22%, #130e0c91 45%, #110e0c12 72%, #100c0acf 100%);
+  }
+  .cover h1 { font-size: clamp(58px, 18vw, 110px); letter-spacing: .075em; }
+  .cover .engraved-link { margin-top: 21px; }
+  .photo-credit { bottom: 14px; }
+  .instrument { padding: 9px 9px 10px; }
+}

@@ -1,0 +1,271 @@
+#module library
+
+#import "std:collections"
+#import "std:memory"
+#import "std:net/address"
+#import "std:os"
+#import "std:strings"
+#import "std:text/strconv"
+#import "std:text/utf8"
+
+@(private)
+MUSIC_PREFIX :: "1r34LbKcu7"
+
+@(private)
+read_export :: proc(path: string, allocator: Allocator) -> (string, bool) {
+	file, open_err := os.open(path, {.Read, .Non_Blocking})
+	if open_err != .None do return "", false
+	defer _ = os.close(file)
+	info, info_err := os.fstat(file, allocator)
+	if info_err != .None || info.type != .Regular || info.size <= 0 || info.size > 16 * 1024 * 1024 {
+		return "", false
+	}
+	data, alloc_err := memory.allocate_bytes_non_zeroed(int(info.size), 1, allocator)
+	if alloc_err != .None do return "", false
+	done := 0
+	for done < len(data) {
+		n, read_err := os.read(file, data[done:])
+		done += n
+		if read_err == .EOF do break
+		if read_err != .None || n == 0 do return "", false
+	}
+	return string(data[:done]), true
+}
+
+@(private)
+skip_space :: proc "contextless" (html: string, start: int) -> int {
+	at := start
+	for at < len(html) && strings.is_ascii_space(html[at]) {
+		at += 1
+	}
+	return at
+}
+
+@(private)
+tag_name_end :: proc "contextless" (html: string, start: int) -> int {
+	at := start
+	for at < len(html) && !strings.is_ascii_space(html[at]) && html[at] != '=' && html[at] != '>' && html[at] != '/' {
+		at += 1
+	}
+	return at
+}
+
+@(private)
+attribute_value :: proc "contextless" (html: string, start: int) -> (value: string, next: int) {
+	if start >= len(html) do return "", len(html)
+	quote := html[start]
+	if quote == '"' || quote == '\'' {
+		end := strings.index_byte(html[start + 1:], quote)
+		if end < 0 do return "", len(html)
+		return html[start + 1:start + 1 + end], start + 2 + end
+	}
+	end := start
+	for end < len(html) && !strings.is_ascii_space(html[end]) && html[end] != '>' {
+		end += 1
+	}
+	return html[start:end], end
+}
+
+@(private)
+read_tag :: proc "contextless" (html: string, start: int) -> (name, href: string, next: int) {
+	at := tag_name_end(html, start)
+	name = html[start:at]
+	for at < len(html) {
+		at = skip_space(html, at)
+		if at == len(html) do break
+		if html[at] == '>' do return name, href, at + 1
+		key_end := tag_name_end(html, at)
+		if key_end == at {
+			at += 1
+			continue
+		}
+		key := html[at:key_end]
+		at = skip_space(html, key_end)
+		if at == len(html) || html[at] != '=' do continue
+		value: string
+		value, at = attribute_value(html, skip_space(html, at + 1))
+		if href == "" && strings.ascii_equal_fold(key, "href") do href = value
+	}
+	return "", "", len(html)
+}
+
+@(private)
+skip_raw_text :: proc "contextless" (html, name: string, start: int) -> int {
+	at := start
+	for at + len(name) + 2 < len(html) {
+		if html[at] == '<' && html[at + 1] == '/' &&
+		strings.ascii_equal_fold(html[at + 2:at + 2 + len(name)], name) {
+			end := skip_space(html, at + 2 + len(name))
+			if end < len(html) && html[end] == '>' do return end + 1
+		}
+		at += 1
+	}
+	return len(html)
+}
+
+@(private)
+html_entity :: proc "contextless" (name: string) -> (rune, bool) {
+	switch name {
+	case "amp": return '&', true
+	case "quot": return '"', true
+	case "apos": return '\'', true
+	case "lt": return '<', true
+	case "gt": return '>', true
+	}
+	if !strings.has_prefix(name, "#") do return 0, false
+	digits := name[1:]
+	base := 10
+	if strings.has_prefix(digits, "x") || strings.has_prefix(digits, "X") {
+		digits = digits[1:]
+		base = 16
+	}
+	code, ok := strconv.parse_int(digits, base)
+	if !ok || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) do return 0, false
+	return rune(code), true
+}
+
+@(private)
+decode_html_attribute :: proc(value: string, allocator: Allocator) -> string {
+	if !strings.contains_byte(value, '&') do return value
+	buffer, err := memory.allocate_bytes_non_zeroed(len(value), 1, allocator)
+	if err != .None do return ""
+	written := 0
+	at := 0
+	for at < len(value) {
+		if value[at] == '&' {
+			entity := value[at + 1:min(at + 12, len(value))]
+			end := strings.index_byte(entity, ';')
+			if end >= 0 {
+				code, ok := html_entity(entity[:end])
+				if ok {
+					width, _ := utf8.encode_rune_into(buffer[written:], u32(code))
+					written += width
+					at += end + 2
+					continue
+				}
+			}
+		}
+		buffer[written] = value[at]
+		written += 1
+		at += 1
+	}
+	return string(buffer[:written])
+}
+
+@(private)
+import_html :: proc(html: string, allocator, scratch: Allocator) -> []Song {
+	catalog := collections.array_make(Song, allocator = allocator)
+	cache := collections.map_make(string, ^Voicings, allocator = scratch)
+	chart_arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&chart_arena)
+	at := 0
+	for at < len(html) {
+		tag := strings.index_byte(html[at:], '<')
+		if tag < 0 do break
+		at += tag + 1
+		if strings.has_prefix(html[at:], "!--") {
+			end := strings.index_string(html[at + 3:], "-->")
+			if end < 0 do break
+			at += end + 6
+			continue
+		}
+		name, href, next := read_tag(html, at)
+		at = next
+		if strings.ascii_equal_fold(name, "script") || strings.ascii_equal_fold(name, "style") {
+			at = skip_raw_text(html, name, at)
+		} else if strings.ascii_equal_fold(name, "a") && href != "" {
+			import_link(href, &catalog, &cache, &chart_arena, allocator, scratch)
+		}
+	}
+	return catalog.data[:catalog.count]
+}
+
+@(private)
+import_link :: proc(
+	href: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
+	chart_arena: ^memory.Growing_Arena,
+	allocator, scratch: Allocator,
+) {
+	href := strings.trim_space(decode_html_attribute(href, scratch))
+	scheme, payload, found := strings.cut(href, "://")
+	if !found || !(strings.ascii_equal_fold(scheme, "irealb") || strings.ascii_equal_fold(scheme, "irealbook")) do return
+	decoded, ok := address.percent_decode_alloc(payload, scratch)
+	if !ok do return
+
+	// A playlist ends in its name; an individual link has only a song.
+	part, remaining, more := strings.cut(decoded, "===")
+	import_song(part, catalog, cache, chart_arena, allocator)
+	for more {
+		part, remaining, more = strings.cut(remaining, "===")
+		if more do import_song(part, catalog, cache, chart_arena, allocator)
+	}
+}
+
+@(private)
+split_song :: proc(text: string) -> (title, music: string, scrambled: bool) {
+	fields: [16]string
+	part, rest, more := strings.cut_byte(text, '=')
+	field_count := 0
+	for field_count < len(fields) {
+		fields[field_count] = part
+		field_count += 1
+		if !more do break
+		part, rest, more = strings.cut_byte(rest, '=')
+	}
+	title = strings.trim_space(fields[0])
+	if title == "" || field_count < 6 do return "", "", false
+	for field in fields[4:field_count] {
+		if strings.has_prefix(field, MUSIC_PREFIX) {
+			return title, field[len(MUSIC_PREFIX):], true
+		}
+	}
+	if field_count == 6 {
+		meter, ok := strconv.parse_int(fields[4], 10)
+		if fields[4] == "n" || (ok && meter > 0) do return title, fields[5], false
+	}
+	return "", "", false
+}
+
+@(private)
+mirror_position :: proc "contextless" (index: int) -> int {
+	if index < 5 || index >= 45 || (index >= 10 && index < 24) || (index >= 26 && index < 40) {
+		return 49 - index
+	}
+	return index
+}
+
+@(private)
+unscramble :: proc(music: string, allocator: Allocator) -> string {
+	if len(music) < 52 do return music
+	raw, err := memory.allocate_bytes_non_zeroed(len(music), 1, allocator)
+	if err != .None do return ""
+	at := 0
+	written := 0
+	// Chart positions count UTF-8 characters, but the result keeps their bytes.
+	for len(music) - at >= 52 {
+		start := at
+		offsets: [51]int
+		for i in 0..<50 {
+			offsets[i] = at
+			_, width := utf8.decode_rune(music[at:])
+			at += width
+			if at >= len(music) do break
+		}
+		if at >= len(music) {
+			at = start
+			break
+		}
+		offsets[50] = at
+		_, next_width := utf8.decode_rune(music[at:])
+		if at + next_width == len(music) {
+			at = start
+			break
+		}
+		for i in 0..<50 {
+			from := mirror_position(i)
+			written += copy(raw[written:], music[offsets[from]:offsets[from + 1]])
+		}
+	}
+	_ = copy(raw[written:], music[at:])
+	return string(raw)
+}

@@ -9,6 +9,26 @@ Jazz practice pairs a chord symbol with a playable voicing, a function and a nex
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.
 Advance once per gesture. Distinguish the suggested keys from the player's correct notes and mistakes.
 Short, labelled study passages keep harmonic changes visible without scrolling a score.
+The demonstration respects the beat counts of the study passages. Imported charts use a uniform practice pulse.
+
+Like Tower, Ivoire sells a Supporter licence only on its website. The program remains fully playable without one.
+Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
+
+The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
+on a worker. A search returns a small page of stable identifiers. Teach playable reductions of extended symbols
+and preserve their original meaning in the chart. The practice sequence is not an accompaniment arrangement.
+
+The cabinet uses walnut grain, brass details, raised keys and a felt rail. A warm ivory score replaces
+the dark control panel. Burgundy ink marks the current chord. Each staff shows the actual practice
+voicing. The heads show pitches, not durations. The site opens with a concert photograph.
+Its walnut keyboard highlights each sounding pitch.
+A visitor can hear and compare a ii–V–I before installing anything.
+The website links to the shop and states when a release or checkout is unavailable.
+
+MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
+so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.
+Device discovery, protocol parsing and file export belong on workers. OSC is opt-in and limited to loopback.
+Use standard MIDI files for portable takes. Preserve the final duration even if recording ends with keys down.
 
 ## File Index
 

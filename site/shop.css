@@ -1,0 +1,46 @@
+@import url("style.css");
+
+.closed-cover { min-height: max(580px, 79svh); }
+.closed-cover h1 {
+  max-width: 13ch;
+  margin: .15em 0;
+  font-size: clamp(55px, 8.5vw, 126px);
+  font-weight: 600;
+  letter-spacing: -.035em;
+  overflow-wrap: normal;
+  text-transform: none;
+}
+
+.closed-description {
+  max-width: 39ch;
+  color: var(--muted);
+}
+
+.closed-description:empty { display: none; }
+
+.shop-page {
+  --text: var(--ivory);
+  --soft: var(--muted);
+  --accent: var(--brass);
+  --accent-ink: var(--ebony);
+  --surface: #2b1d15;
+  --surface-2: #3a281c;
+  background: radial-gradient(ellipse at 50% 0, #2e2018 0%, var(--ebony) 640px);
+}
+
+.shop-page .shop-top .shop-wrap,
+.shop-page .shop-foot .shop-wrap {
+  width: min(100% - 2 * var(--gutter), 1280px);
+  max-width: none;
+  padding-inline: 0;
+}
+
+.shop-page .shop-top .shop-wrap { min-height: 67px; }
+.shop-page .shop-brand { font: 600 1.75rem/1 var(--serif); }
+.shop-page .shop-hero::before { content: none; }
+.shop-page .shop-doc { max-width: 740px; padding: 48px var(--gutter) 0; }
+.shop-page .shop-doc h1 { font-size: clamp(2.6rem, 6vw, 4.5rem); line-height: 1.1; }
+.shop-page .shop-doc h2 { font-size: 1.65rem; }
+.shop-page .shop-doc > p + p { margin-top: .75em; }
+.shop-page .shop-foot a { text-decoration: none; }
+.shop-page .shop-foot a:hover { color: var(--brass); text-decoration: underline; }

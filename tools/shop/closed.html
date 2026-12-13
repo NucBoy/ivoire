@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#110e0c">
+  <meta name="robots" content="noindex">
+  <title>{{title}} · Ivoire</title>
+  <link rel="stylesheet" href="../shop.css">
+</head>
+<body>
+  <header class="masthead">
+    <a class="wordmark" href="../">Ivoire</a>
+    <nav aria-label="Navigation principale"><a href="../#atelier">L’atelier</a></nav>
+  </header>
+  <main>
+    <section class="cover closed-cover" aria-labelledby="titre">
+      <picture class="cover-photo">
+        <source media="(max-width: 640px)" srcset="../concert-mobile.webp">
+        <img src="../concert.webp" alt="" width="2160" height="1440" fetchpriority="high">
+      </picture>
+      <div class="cover-content">
+        <p class="eyebrow"><span aria-hidden="true"></span> Boutique en préparation</p>
+        <h1 id="titre">{{title}}</h1>
+        <p class="closed-description">{{description}}</p>
+        {{link}}
+      </div>
+      <a class="photo-credit" href="https://unsplash.com/photos/FjElUqGfbAw">Dolo Iglesias · Unsplash</a>
+    </section>
+  </main>
+  <footer class="footer spread">
+    <a href="{{seller_url}}">Froment Software</a>
+    <nav aria-label="Informations légales et assistance">
+      <a href="../terms/">Conditions de licence</a>
+      <a href="../refunds/">Remboursements</a>
+      <a href="../privacy/">Confidentialité</a>
+      <a href="../imprint/">Mentions légales</a>
+    </nav>
+  </footer>
+</body>
+</html>

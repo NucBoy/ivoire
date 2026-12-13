@@ -1,0 +1,99 @@
+#module ivoiretool
+
+fmt :: #import "std:format"
+#import "std:os"
+time :: #import "std:temporal"
+
+PROGRAM :: "build/ivoire"
+OBJECT :: "build/ivoire.o"
+SCREENSHOT :: "build/ivoire.png"
+
+execute :: proc(command: []string, timeout: time.Duration = os.TIMEOUT_INFINITE) -> bool {
+	child := os.process_start({ command = command, stdin = os.stdin, stdout = os.stdout, stderr = os.stderr }) or err {
+		_ = os.write_standard_error(fmt.temp("{} : démarrage impossible ({}).\n", command[0], err))
+		return false
+	}
+	defer os.process_close(&child)
+	result, err := os.process_wait(&child, timeout)
+	if err == .Timeout {
+		_ = os.process_kill(&child)
+		_, _ = os.process_wait(&child, os.TIMEOUT_INFINITE)
+		_ = os.write_standard_error(fmt.temp("{} : délai dépassé.\n", command[0]))
+	}
+	return err == .None && result.exited && result.exit_code == 0
+}
+
+compile_object :: proc(trame, source, object: string) -> bool {
+	return execute({"formula", "build", "--emit", "obj", "--collection", fmt.temp("trame={}/src", trame),
+			"--collection", fmt.temp("vendor={}/vendor", trame), source, "-o", object})
+}
+
+build :: proc(trame: string) -> bool {
+	native := fmt.temp("{}/build/native/libtrame_native.a", trame)
+	if prebuilt := os.get_env("TRAME_NATIVE_PREBUILT", context.temp_allocator); prebuilt != "" {
+		native = fmt.temp("{}/lib/libtrame_native.a", prebuilt)
+	}
+	if !os.exists(native) {
+		_ = os.write_standard_error(fmt.temp("Archive native Trame absente : {}.\n", native))
+		return false
+	}
+	if !compile_object(trame, "src", OBJECT) { return false }
+	defer os.remove(OBJECT)
+	return execute({"cc", "-no-pie", "-Wl,--allow-multiple-definition", "-Wl,--gc-sections",
+			OBJECT, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", PROGRAM})
+}
+
+site :: proc(trame: string) -> bool {
+	shop_object :: "build/ivoireshop.o"
+	shop_program :: "build/ivoireshop"
+	output :: "build/site"
+	if !compile_object(trame, "tools/shop", shop_object) { return false }
+	defer os.remove(shop_object)
+	if !execute({ "cc", "-no-pie", shop_object, "-lm", "-ldl", "-lpthread", "-o", shop_program }) { return false }
+	if !execute({ "mkdir", "-p", output }) { return false }
+	if !execute({ "cp", "-R", "web/.", output }) { return false }
+	return execute({shop_program, "site", "build", "site", output})
+}
+
+offscreen :: proc(path: string = "") -> bool {
+	driver := os.get_env("TRAME_TEST_LAVAPIPE", context.temp_allocator)
+	if driver != "" {
+		env := fmt.temp("VK_DRIVER_FILES={}", driver)
+		if path == "" { return execute({ "env", env, PROGRAM, "--test" }, 30 * time.Second) }
+		return execute({"env", env, PROGRAM, "--screenshot", path}, 30 * time.Second)
+	}
+	if path == "" { return execute({ PROGRAM, "--test" }, 30 * time.Second) }
+	return execute({PROGRAM, "--screenshot", path}, 30 * time.Second)
+}
+
+test :: proc() -> bool {
+	tests := []string{"src/jazz/tests", "src/audio/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+	for path in tests {
+		if !execute({ "formula", "test", path, "--mode", "debug" }) { return false }
+	}
+	return offscreen()
+}
+
+main :: proc() {
+	args := os.args[1:]
+	if len(args) == 0 { args = { "build" } }
+	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
+	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site") {
+		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site\n")
+		os.exit(2)
+	}
+	trame := os.get_env("TRAME", context.temp_allocator)
+	if trame == "" { trame = "../trame" }
+	if args[0] == "site" {
+		if !site(trame) { os.exit(1) }
+		return
+	}
+	if !build(trame) { os.exit(1) }
+	switch args[0] {
+	case "test":
+		if !test() { os.exit(1) }
+	case "screenshot":
+		path := len(args) == 2 ?args[1]: SCREENSHOT
+		if !offscreen(path) { os.exit(1) }
+	}
+}

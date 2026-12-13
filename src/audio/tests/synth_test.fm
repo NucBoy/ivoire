@@ -1,0 +1,121 @@
+#module audio_tests
+
+#import "std:math"
+#import "std:testing"
+#import "../synth"
+
+@(test)
+test_velocity_and_pitch :: proc(t: ^testing.T) {
+	soft, hard: synth.Synth
+	synth.start_voice(&soft, 69, 28, 0)
+	synth.start_voice(&hard, 69, 116, 0)
+	soft_wave, hard_wave: [4800]f32
+	synth.render(&soft, soft_wave[:], 100)
+	synth.render(&hard, hard_wave[:], 100)
+	testing.expect(t, energy(hard_wave[:]) > 25 * energy(soft_wave[:]), "Velocity changes the amplitude.")
+	testing.expect(t, spectral_amplitude(hard_wave[:], 440) > 5 * spectral_amplitude(hard_wave[:], 400), "MIDI 69 sounds at 440 Hz.")
+	soft_brightness := spectral_amplitude(soft_wave[:], 1320) / spectral_amplitude(soft_wave[:], 440)
+	hard_brightness := spectral_amplitude(hard_wave[:], 1320) / spectral_amplitude(hard_wave[:], 440)
+	testing.expect(t, hard_brightness > 1.6 * soft_brightness, "Hard strikes increase the level of upper partials.")
+}
+
+@(test)
+test_polyphony_and_release :: proc(t: ^testing.T) {
+	mixer: synth.Synth
+	synth.start_voice(&mixer, 57, 110, 2)
+	synth.start_voice(&mixer, 64, 110, 2)
+	notes: [4800]f32
+	synth.render(&mixer, notes[:], 100)
+	high :: 329.62755691287
+	testing.expect(t, spectral_amplitude(notes[:], 220) > 30, "The lower note is present.")
+	testing.expect(t, spectral_amplitude(notes[:], high) > 30, "The higher note is present.")
+
+	synth.release_voice(&mixer, 57)
+	synth.render(&mixer, notes[:], 100)
+	synth.render(&mixer, notes[:], 100)
+	testing.expect(t, spectral_amplitude(notes[:], 220) < 3, "The lower note has decayed.")
+	testing.expect(t, spectral_amplitude(notes[:], high) > 30, "The higher note is still held.")
+
+	synth.clear_voices(&mixer)
+	synth.render(&mixer, notes[:], 100)
+	testing.expect_value(t, energy(notes[:]), 0.0)
+}
+
+@(test)
+test_timbres_and_volume :: proc(t: ^testing.T) {
+	wave: [3][4800]f32
+	for instrument in 0..<len(wave) {
+		mixer: synth.Synth
+		synth.start_voice(&mixer, 69, 106, instrument)
+		synth.render(&mixer, wave[instrument][:], 100)
+	}
+
+	piano_harmonic := spectral_amplitude(wave[0][:], 1320)
+	rhodes_harmonic := spectral_amplitude(wave[1][:], 1320)
+	testing.expect(t, piano_harmonic > 1.5 * rhodes_harmonic, "The piano has a stronger third partial than the Rhodes.")
+	organ_subharmonic := spectral_amplitude(wave[2][:], 220)
+	testing.expect(t, organ_subharmonic > 10 * spectral_amplitude(wave[0][:], 220), "The organ has a suboctave drawbar.")
+
+	mixer: synth.Synth
+	synth.start_voice(&mixer, 69, 106, 2)
+	synth.render(&mixer, wave[0][:], 100)
+	synth.render(&mixer, wave[1][:], 50)
+	synth.render(&mixer, wave[2][:], 0)
+	testing.expect(t, energy(wave[1][2000:]) < 0.28 * energy(wave[0][2000:]), "Half volume halves the amplitude.")
+	testing.expect(t, energy(wave[2][2000:]) < 0.00001, "Muted volume decays to silence.")
+}
+
+@(test)
+test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
+	piano, organ: synth.Synth
+	synth.start_voice(&piano, 72, 112, 0)
+	synth.start_voice(&organ, 72, 112, 2)
+	piano_wave, organ_wave: [4800]f32
+	synth.render(&piano, piano_wave[:], 100)
+	synth.render(&organ, organ_wave[:], 100)
+
+	piano_attack := energy(piano_wave[1200:])
+	organ_attack := energy(organ_wave[1200:])
+	for _ in 0..<10 {
+		synth.render(&piano, piano_wave[:], 100)
+		synth.render(&organ, organ_wave[:], 100)
+	}
+	testing.expect(t, energy(piano_wave[1200:]) < 0.4 * piano_attack, "A piano note decays while held.")
+	testing.expect(t, energy(organ_wave[1200:]) > 0.9 * organ_attack, "An organ note sustains while held.")
+}
+
+@(test)
+test_dense_chord_stays_in_range :: proc(t: ^testing.T) {
+	mixer: synth.Synth
+	for note in 0..<synth.MIDI_NOTES {
+		synth.start_voice(&mixer, note, 127, 2)
+	}
+	wave: [480]f32
+	synth.render(&mixer, wave[:], 100)
+	for sample in wave {
+		testing.expect(t, sample >= -1 && sample <= 1, "Mixed samples stay inside full scale.")
+	}
+}
+
+@(private)
+energy :: proc(wave: []f32) -> f64 {
+	result := f64(0)
+	for sample in wave {
+		result += f64(sample) * f64(sample)
+	}
+	return result
+}
+
+@(private)
+spectral_amplitude :: proc(wave: []f32, frequency: f64) -> f64 {
+	sine, cosine := f64(0), f64(0)
+	for sample, index in wave {
+		position := f64(index) / f64(len(wave))
+		weight := 4 * min(position, 1 - position)
+		phase := 6.283185307179586 * frequency * f64(index) / synth.SAMPLE_RATE
+		phase_sine, phase_cosine := math.sincos_f64(phase)
+		sine += f64(sample) * weight * phase_sine
+		cosine += f64(sample) * weight * phase_cosine
+	}
+	return math.square_root_f64(sine * sine + cosine * cosine)
+}

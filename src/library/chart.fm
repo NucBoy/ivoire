@@ -1,0 +1,200 @@
+#module library
+
+#import "std:collections"
+#import "std:memory"
+#import "std:slice"
+#import "std:strings"
+
+@(private)
+Song :: struct {
+	title, search_title: string,
+	steps: []^Voicings,
+}
+
+@(private)
+Harmony :: struct {
+	root, quality, bass: string,
+}
+
+@(private)
+Measure :: struct {
+	first, end: int,
+	last: Harmony,
+}
+
+@(private)
+Chart :: struct {
+	steps: collections.Array(^Voicings),
+	measures: collections.Array(Measure),
+	first: int,
+	previous: Harmony,
+	occupied: bool,
+	ok: bool,
+}
+
+@(private)
+end_measure :: proc(chart: ^Chart) {
+	if !chart.occupied do return
+	measure := Measure{chart.first, chart.steps.count, chart.previous}
+	chart.ok = collections.append(&chart.measures, measure) == .None
+	chart.first = chart.steps.count
+	chart.occupied = false
+}
+
+@(private)
+repeat_measures :: proc(chart: ^Chart, count: int) {
+	if chart.measures.count < count || chart.occupied do return
+	start := chart.measures.count - count
+	for index in start..<start + count {
+		source := chart.measures.data[index]
+		steps := chart.steps.data[source.first:source.end]
+		if collections.append_slice(&chart.steps, steps) != .None {
+			chart.ok = false
+			return
+		}
+		chart.previous = source.last
+		chart.occupied = true
+		end_measure(chart)
+		if !chart.ok do return
+	}
+}
+
+@(private)
+is_root :: proc "contextless" (byte: u8) -> bool {
+	return byte >= 'A' && byte <= 'G'
+}
+
+@(private)
+note_width :: proc "contextless" (text: string) -> int {
+	if len(text) > 1 && (text[1] == '#' || text[1] == 'b') do return 2
+	return 1
+}
+
+@(private)
+QUALITY_WORDS :: [8]string{"sus", "add", "alt", "min", "maj", "dim", "aug", "m"}
+
+@(private)
+quality_width :: proc "contextless" (text: string) -> int {
+	if strings.contains_byte("+-^ho#b0123456789", text[0]) do return 1
+	for word in QUALITY_WORDS {
+		if strings.has_prefix(text, word) do return len(word)
+	}
+	return 0
+}
+
+@(private)
+read_harmony :: proc "contextless" (text: string, previous: Harmony) -> (Harmony, int) {
+	root_width := note_width(text)
+	root := text[:root_width]
+	end := root_width
+	for end < len(text) {
+		width := quality_width(text[end:])
+		if width == 0 do break
+		end += width
+	}
+	if strings.has_prefix(text[end:], "(add") {
+		close := strings.index_byte(text[end:], ')')
+		if close >= 0 do end += close + 1
+	}
+	quality := text[root_width:end]
+	bass := ""
+	if end + 1 < len(text) && text[end] == '/' && is_root(text[end + 1]) {
+		bass_width := note_width(text[end + 1:])
+		bass = text[end + 1:end + 1 + bass_width]
+		end += 1 + bass_width
+	}
+	if root == "W" {
+		root = previous.root
+		if quality == "" do quality = previous.quality
+		// With no new bass or quality, W only hides the previous harmony.
+		if text[:end] == "W" do return {}, end
+	}
+	return {root, quality, bass}, end
+}
+
+@(private)
+skip_annotation :: proc "contextless" (text: string, terminator: u8) -> int {
+	end := strings.index_byte(text, terminator)
+	if end < 0 do return len(text)
+	return end + 1
+}
+
+@(private)
+parse_chart :: proc(
+	body: string, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator,
+) -> []^Voicings{
+	music := body
+	chart := Chart{
+		steps = collections.array_make(^Voicings, allocator = scratch),
+		measures = collections.array_make(Measure, allocator = scratch),
+		ok = true,
+	}
+	for len(music) > 0 && chart.ok {
+		if strings.has_prefix(music, "XyQ") {
+			music = music[3:]
+			continue
+		}
+		if strings.has_prefix(music, "Kcl") {
+			end_measure(&chart)
+			if chart.ok do repeat_measures(&chart, 1)
+			music = music[3:]
+			continue
+		}
+		if strings.has_prefix(music, "LZ") {
+			end_measure(&chart)
+			music = music[2:]
+			continue
+		}
+
+		byte := music[0]
+		if is_root(byte) || byte == 'W' {
+			harmony, width := read_harmony(music, chart.previous)
+			if harmony.root != "" {
+				voicings := chord_voicings(harmony, cache, allocator, scratch)
+				chart.ok = voicings != nil && collections.append(&chart.steps, voicings) == .None
+				chart.previous = harmony
+				chart.occupied = true
+			}
+			music = music[width:]
+			continue
+		}
+
+		width := 1
+		switch byte {
+		case '<': width = skip_annotation(music, '>')
+		case '(': width = skip_annotation(music, ')')
+		case '*': width = min(2, len(music))
+		case '|', '{', '}', '[', ']', 'Z': end_measure(&chart)
+		case 'n':
+			chart.occupied = true
+			chart.previous = {}
+		case 'x': repeat_measures(&chart, 1)
+		case 'r':
+			repeat_measures(&chart, 2)
+			if strings.has_prefix(music, "r|XyQ") do width = 5
+		}
+		music = music[width:]
+	}
+	if !chart.ok do return nil
+	return chart.steps.data[:chart.steps.count]
+}
+
+@(private)
+import_song :: proc(
+	part: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
+	chart_arena: ^memory.Growing_Arena, allocator: Allocator,
+) {
+	song_title, music, scrambled := split_song(part)
+	if music == "" do return
+	scratch := memory.growing_arena_allocator(chart_arena)
+	defer memory.growing_arena_clear(chart_arena)
+	if scrambled do music = unscramble(music, scratch)
+	steps := parse_chart(music, cache, allocator, scratch)
+	if len(steps) == 0 do return
+
+	name, name_err := strings.clone(song_title, allocator)
+	search_title, search_err := strings.to_lower(song_title, allocator)
+	saved_steps, steps_err := slice.clone(steps, allocator)
+	if name_err != .None || search_err != .None || steps_err != .None do return
+	_ = collections.append(catalog, Song{name, search_title, saved_steps})
+}

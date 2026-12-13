@@ -1,0 +1,58 @@
+#module main
+
+#import "trame:draw"
+#import "trame:render"
+#import "trame:font"
+
+walnut: render.Texture
+serif: font.Font_Id
+music: font.Font_Id
+grain :: #load("assets/walnut.rgba")
+typeface :: #load("assets/CormorantGaramond.ttf")
+
+load_finish :: proc() -> bool {
+	ok: bool
+	serif, ok = font.load_embedded(&surface.fonts, typeface)
+	if !ok { return false }
+	music, ok = font.load_embedded(&surface.fonts, #load("assets/Bravura.otf"))
+	if !ok { return false }
+	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
+	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
+	return true
+}
+
+box :: proc(x, y, w, h: int) -> draw.Rect {
+	return {{f32(x), f32(y)}, {f32(x + w), f32(y + h)}}
+}
+
+shade :: proc(x, y, w, h, r: int, from, to: u32, across: bool = false) {
+	a, b := draw.hex(from), draw.hex(to)
+	rad := f32(r)
+	colors := [4]draw.Color{a, b, a, b}
+	if across{ colors = { a, a, b, b } }
+	draw.rect_corners(&surface.drawing, box(x, y, w, h), colors, {rad, rad, rad, rad}, 0, 0)
+}
+
+shadow :: proc(x, y, w, h, r: int, blur: f32, color: u32) {
+	rad := f32(r)
+	draw.box_shadow(&surface.drawing, box(x, y, w, h), {rad, rad, rad, rad}, blur, draw.hex(color))
+}
+
+engrave :: proc(x, y, size: int, color: u32, text: string) {
+	baseline := f32(y) + font.metrics(&surface.fonts, serif, f32(size)).ascent
+	_ = draw.text(&surface.drawing, serif, f32(size), {f32(x), baseline}, draw.hex((color << 8) | 255), text)
+}
+
+cabinet :: proc(w, h: int) {
+	draw.image(&surface.drawing, walnut, box(0, 0, w, h))
+	shade(0, 0, w, h, 0, 0x240a0888, 0x350f0866, true)
+	shade(0, 0, w, 64, 0, 0x240d0c77, 0x200905a0)
+	shade(0, 0, w, 3, 0, 0xf5c78b88, 0x00000000)
+	shade(0, h - 41, w, 41, 0, 0x050302e0, 0x190b0560)
+	shade(0, 0, 17, h, 0, 0x080302bd, 0x10080400, true)
+	shade(w - 17, 0, 17, h, 0, 0x10080400, 0x080302bd, true)
+}
+
+music_sign :: proc(x, y: int, color: u32, sign: string) {
+	_ = draw.text(&surface.drawing, music, 32, {f32(x), f32(y)}, draw.hex((color << 8) | 255), sign)
+}

@@ -1,0 +1,187 @@
+#module main
+
+#import "audio"
+#import "support"
+#import "jazz"
+#import "library"
+#import "std:strings"
+#import "osc"
+#import "takefile"
+
+Action :: enum {
+	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, Page,
+	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
+	Ports, Output, Listen, Export,
+}
+Hit :: struct {
+	x, y, w, h: int,
+	action: Action,
+	value: int,
+}
+hits: [96]Hit
+hit_count, hover_x, hover_y, screen_w, screen_h: int
+dragging, pointer_down: bool
+
+inside :: proc(x, y, w, h: int) -> bool {
+	return hover_x >= x && hover_x < x + w && hover_y >= y && hover_y < y + h
+}
+
+region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
+	hits[hit_count] = {x, y, w, h, action, value}
+	hit_count += 1
+}
+
+activate :: proc(a: Action, v: int) {
+	switch a {
+	case .Free, .Guide:
+		halt()
+		p.free = a == .Free
+		p.octave = 0
+	case .Voice:
+		p.instrument = (p.instrument + 1) % 3
+		audio.configure(p.instrument, p.volume)
+	case .Volume:
+		p.volume = clamp(p.volume + v, 0, 100)
+		audio.configure(p.instrument, p.volume)
+	case .Pedal:
+		p.pedal = !p.pedal
+		release_pedal()
+	case .Octave:
+		halt()
+		p.octave = clamp(p.octave + v, -3, 3)
+	case .Record: transport(.Record)
+	case .Replay: transport(.Replay)
+	case .Menu:
+		halt()
+		p.menu = true
+		query_len = 0
+		filter_songs()
+	case .Lesson:
+		halt()
+		p.menu = false
+		p.lesson = v
+		p.step = 0
+		p.shift = 0
+	case .Page: row_start = clamp(row_start + v, 0, max(0, (found() - 1) / ROWS * ROWS))
+	case .Shift:
+		halt()
+		p.shift = (p.shift + v + 18) % 12 - 6
+	case .Tempo: p.tempo = clamp(p.tempo + v, 40, 220)
+	case .Step:
+		halt()
+		p.step = v
+	case .Back:
+		halt()
+		advance(v)
+	case .Example: transport(.Example)
+	case .Sequence: transport(.Sequence)
+	case .Licence:
+		halt()
+		p.licence = true
+	case .Site: support.open_site()
+	case .Ports:
+		halt()
+		p.ports = true
+	case .Output:
+		halt()
+		p.output = !p.output
+	case .Listen:
+		p.listen = !p.listen
+		osc.enable(p.listen)
+		reset_channels(0xffff0000, true)
+	case .Export:
+		if p.length > 0 && !takefile.busy() {
+			p.exporting = takefile.save(take[:p.length], p.duration)
+		}
+	case .Close:
+		p.ports = false
+		p.licence = false
+		p.menu = false
+	}
+}
+
+pointer :: proc(x, y: int, down: bool) {
+	hover_x = x
+	hover_y = y
+	pressed := down && !pointer_down
+	pointer_down = down
+	if pressed {
+		for i in 0..<hit_count {
+			h := hits[i]
+			if inside(h.x, h.y, h.w, h.h) {
+				activate(h.action, h.value)
+				hit_count = 0
+				return
+			}
+		}
+		dragging = !p.menu && !p.licence && !p.ports && hit_key(x, y) != 0
+		if dragging { interrupt() }
+	}
+	if !dragging { return }
+	prev := p.mouse
+	p.mouse = down ?hit_key(x, y): 0
+	if !down { dragging = false }
+	if prev != p.mouse {
+		if prev != 0 { refresh(prev, 0) }
+		velocity := 44 + 83 * max(0, y - key_top()) / max(1, key_height())
+		if p.mouse != 0 { refresh(p.mouse, min(127, velocity)) }
+	}
+}
+
+ROWS :: 8
+query: [48]u8
+query_len, builtin_count, row_start: int
+builtin_ids: [256]int
+
+filter_songs :: proc() {
+	row_start = 0
+	text := string(query[:query_len])
+	builtin_count = 0
+	for i in 0..<jazz.lesson_count() {
+		lower, _ := strings.to_lower(jazz.title(i), context.temp_allocator)
+		if query_len == 0 || strings.contains(lower, text) {
+			builtin_ids[builtin_count] = i
+			builtin_count += 1
+		}
+	}
+	if !headless { library.search(text) }
+}
+
+found :: proc() -> int {
+	if headless { return builtin_count }
+	return builtin_count + library.results()
+}
+
+result_id :: proc(index: int) -> int {
+	if index < builtin_count { return builtin_ids[index] }
+	id := library.result(index - builtin_count)
+	if id < 0 { return -1 }
+	return jazz.lesson_count() + id
+}
+
+search_key :: proc(code: int) {
+	if code == 103 || code == 108 {
+		activate(.Page, code == 103 ? - ROWS: ROWS)
+		return
+	}
+	if code == 28 && row_start < found() {
+		id := result_id(row_start)
+		if id >= 0 { activate(.Lesson, id) }
+		return
+	}
+	if code == 14 {
+		query_len = max(0, query_len - 1)
+		for query_len > 0 && (query[query_len] & 0xc0) == 0x80 { query_len -= 1 }
+		filter_songs()
+		return
+	}
+}
+
+search_text :: proc(text: string) {
+	if !p.menu || len(text) == 0 || text[0] < 32 { return }
+	lower, _ := strings.to_lower(text, context.temp_allocator)
+	if query_len + len(lower) > len(query) { return }
+	for i in 0..<len(lower) { query[query_len + i] = lower[i] }
+	query_len += len(lower)
+	filter_songs()
+}

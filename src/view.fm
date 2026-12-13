@@ -1,0 +1,232 @@
+#module main
+
+fmt :: #import "std:format"
+#import "audio"
+#import "jazz"
+#import "support"
+#import "library"
+#import "trame:font"
+
+ink :: 0x211810
+paper :: 0xf7edd7
+quiet :: 0x63533f
+brass :: 0xeec986
+muted :: 0xd1bfa4
+voices :: [3]string{"Piano", "Rhodes", "Orgue"}
+
+wine :: 0x822f35
+
+button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
+	light := a == .Menu || a == .Tempo || a == .Shift || a == .Sequence || a == .Example || a == .Back ||
+		a == .Lesson || a == .Page || a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
+	hover := inside(x, y, w, 34)
+	fg: u32 = light ? ink : paper
+	accent: u32 = light ? wine : brass
+	if on || hover { fg = accent }
+	size := w <= 34 ? 20 : 15
+	width := int(font.text_width(&surface.fonts, surface.face, f32(size), text))
+	pad := a == .Lesson ? 14 : max(3, (w - width) / 2)
+	if a == .Lesson {
+		if hover || on { rect(x, y, w, 34, 2, 0xead8c1) }
+		rect(x, y+36, w, 1, 0, 0xd5c4ad)
+	} else if on || hover {
+		rect(x+pad, y+31, width, 1, 0, accent)
+	}
+	label(x+pad, y+(32-size)/2, size, fg, text)
+	region(x, y, w, 34, a, v)
+}
+
+adjust :: proc(x, y, w: int, text: string, a: Action, delta: int) {
+	button(x, y, 32, "−", a, -delta)
+	width := int(font.text_width(&surface.fonts, surface.face, 14, text))
+	label(x+(w-width)/2, y+8, 14, y == 79 ? ink : paper, text)
+	button(x+w-32, y, 32, "+", a, delta)
+}
+
+short_text :: proc(text: string, limit: int) -> string {
+	if len(text) <= limit { return text }
+	end := limit
+	for end > 0 && (text[end] & 0xc0) == 0x80 { end -= 1 }
+	return fmt.temp("{}…", text[:end])
+}
+
+header :: proc(w: int) {
+	engrave(w/2-76, 11, 34, 0x120805, "I V O I R E")
+	engrave(w/2-76, 10, 34, 0xf3d9aa, "I V O I R E")
+	button(18, 16, 95, "Jeu libre", .Free, 0, p.free)
+	button(119, 16, 112, "Atelier jazz", .Guide, 0, !p.free)
+	button(237, 16, 112, "MIDI / OSC", .Ports)
+	recording := p.mode == .Record
+	button(w-347, 16, 134, recording ? "Arrêter" : "Enregistrer", .Record, 0, recording)
+	shade(w-340, 28, 9, 9, 4, 0xe7a399ff, 0xa82f24ff)
+	if p.length > 0 {
+		button(w-207, 16, 94, p.mode == .Replay ? "Arrêter" : "Réécouter", .Replay, 0, p.mode == .Replay)
+	}
+	button(w-106, 16, 85, !headless && support.registered() ? "Supporter" : "Licence", .Licence)
+}
+
+staff :: proc(x, w: int, chord: jazz.Chord, current: bool) {
+	color: u32 = current ? wine : ink
+	for line in 0..<5 { rect(x, 236 + line*8, w, 1, 0, 0xbfae98) }
+	rect(x, 236, 1, 33, 0, 0x957e68)
+	// SMuFL glyph origins sit on the staff line. C4 needs one ledger line.
+	positions := [12]int{0,1,1,2,2,3,4,4,5,5,6,6}
+	center := x+w/2
+	last := -10
+	displaced := false
+	accidentals := 0
+	for n in chord.notes {
+		if n == 0 { continue }
+		step := (n/12-5)*7 + positions[n%12]
+		y := 276 - 4*step
+		displaced = step-last <= 1 && !displaced
+		head := center-6 + (displaced ? 11 : 0)
+		for ledger := 0; ledger >= step; ledger -= 2 {
+			rect(head-4, 276-4*ledger, 21, 1, 0, color)
+		}
+		if n%12 == 1 || n%12 == 3 || n%12 == 6 || n%12 == 8 || n%12 == 10 {
+			music_sign(center-17-accidentals*8, y, color, "")
+			accidentals += 1
+		}
+		music_sign(head, y, color, "")
+		last = step
+	}
+}
+
+workshop :: proc(w: int, c: jazz.Chord) {
+	shadow(23, 69, w-46, 232, 2, 6, 0x1e0a04bb)
+	rect(23, 65, w-46, 234, 2, 0xc6a881)
+	shade(23, 63, w-46, 233, 2, 0xfff9efff, 0xf4e8d6ff)
+	shade(24, 64, w-48, 10, 1, 0x6031131a, 0x60311300)
+	button(34, 79, 125, "Répertoire  ›", .Menu)
+	rect(165, 84, 1, 22, 0, 0xcfbaa4)
+	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-669)/13))
+	unit := p.shift >= -1 && p.shift <= 1 ? "demi-ton" : "demi-tons"
+	adjust(w-463, 79, 168, fmt.temp("{} {}", p.shift, unit), .Shift, 1)
+	adjust(w-283, 79, 154, fmt.temp("{} bpm", p.tempo), .Tempo, 5)
+	button(w-119, 79, 87, p.mode == .Sequence ? "Stop" : "Boucle", .Sequence, 0, p.mode == .Sequence)
+	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
+	engrave(48, 132, 22, wine, short_text(c.function == "" ? c.symbol : c.function, 25))
+	button(w-201, 130, 157, p.mode == .Example ? "Arrêter" : "Écouter l’accord", .Example, 0, p.mode == .Example)
+	limit := (w-435)/9
+	if len(c.tip) <= limit {
+		engrave(48, 161, 21, ink, c.tip)
+	} else {
+		split := limit
+		for split > 0 && c.tip[split] != 32 { split -= 1 }
+		engrave(48, 158, 18, ink, c.tip[:split])
+		engrave(48, 177, 18, ink, short_text(c.tip[split+1:], limit))
+	}
+	notes := ""
+	for n in c.notes {
+		if n != 0 { notes = fmt.temp("{}{}    ", notes, names[n%12]) }
+	}
+	label(304, 137, 15, quiet, p.matched ? "Juste ! Relâche pour avancer." : notes)
+	n := steps()
+	cells := min(n, (w-212)/108)
+	start := min(p.step/cells*cells, max(0,n-cells))
+	label(w-151, 169, 13, quiet, fmt.temp("{}  /  {}", p.step+1,n))
+	button(34, 231, 34, "‹", .Back, -1)
+	button(w-68, 231, 34, "›", .Back, 1)
+	for line in 0..<5 { rect(77, 236+line*8, 49, 1, 0, 0xbfae98) }
+	music_sign(86, 260, ink, "")
+	for i in 0..<cells {
+		idx := start+i
+		x := 126+i*(w-205)/cells
+		cw := 126+(i+1)*(w-205)/cells-x
+		current := idx == p.step
+		ch := chart(idx)
+		if current || inside(x, 201, cw, 86) {
+			shade(x, 201, cw, 86, 0, current ? 0x9a3e2d17 : 0xa5814715, 0xb06c4c06)
+			rect(x, 200, cw, 2, 0, current ? wine : 0xbda280)
+		}
+		size := len(ch.symbol) > 6 && cw < 145 ? 19 : 26
+		text := short_text(ch.symbol, max(8,(cw-8)/11))
+		width := int(font.text_width(&surface.fonts,serif,f32(size),text))
+		engrave(x+(cw-width)/2, 202, size, current ? wine : ink, text)
+		staff(x,cw,ch,current)
+		region(x,201,cw,86,.Step,idx)
+	}
+	rect(w-82,236,1,33,0,quiet)
+	rect(w-79,236,3,33,0,quiet)
+}
+
+toolbar :: proc(w: int) {
+	y := key_top() - 58
+	button(22, y, 111, fmt.temp("{}  ›", voices[p.instrument]), .Voice)
+	adjust(146, y, 164, fmt.temp("Vol. {} %", p.volume), .Volume, 4)
+	button(324, y, 161, "Sustain   ·   Espace", .Pedal, 0, p.space || p.pedal || p.pedals != 0)
+	if p.free { adjust(w - 191, y, 169, fmt.temp("Octave {}", p.octave), .Octave, 1) }
+	else {
+		rect(w - 332, y + 12, 10, 10, 5, brass)
+		label(w - 314, y + 7, 14, paper, "À jouer")
+		rect(w - 238, y + 12, 10, 10, 5, 0x84b7e5)
+		label(w - 220, y + 7, 14, paper, "Juste")
+		rect(w - 149, y + 12, 10, 10, 5, 0xff8a66)
+		label(w - 131, y + 7, 14, paper, "Hors accord")
+	}
+}
+
+overlay :: proc(w, h: int) {
+	hit_count = 0
+	x := (w - 704) / 2
+	y := (h - 554) / 2
+	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
+	shadow(x - 5, y, 714, 564, 10, 14, 0x000000cc)
+	shade(x - 4, y - 4, 712, 562, 10, 0xecd29aff, 0x74512aff)
+	shade(x, y, 704, 554, 7, 0xfffaebff, 0xe3d5bbff)
+	button(x + 594, y + 17, 88, "Fermer", .Close)
+	if p.ports { port_panel(x, y); return }
+	if p.licence {
+		engrave(x + 26, y + 16, 32, ink, "Licence Supporter")
+		label(x + 26, y + 100, 19, ink, !headless && support.registered() ?"Licence activée": "Ivoire reste utilisable sans licence.")
+		label(x + 26, y + 153, 16, quiet, "L’achat se fait exclusivement sur le site d’Ivoire.")
+		label(x + 26, y + 190, 16, quiet, "Pour activer la licence, ouvre le fichier .ivoirelicence avec Ivoire.")
+		if !headless && support.failed() { label(x + 26, y + 238, 16, 0xab4430, "Impossible de valider la licence.") }
+		button(x + 26, y + 312, 197, "Voir le site d’Ivoire", .Site, 0, true)
+		return
+	}
+	engrave(x + 24, y + 16, 32, ink, "Répertoire")
+	rect(x + 22, y + 67, 660, 43, 9, 0xffffff)
+	label(x + 34, y + 77, 17, quiet, query_len == 0 ?"Saisis un titre…": string(query[:query_len]))
+	total := found()
+	for i in 0..<ROWS {
+		index := row_start + i
+		if index >= total { break }
+		id := result_id(index)
+		if id < 0 { continue }
+		button(x + 22, y + 122 + i * 40, 660, short_text(song(id), 66), .Lesson, id, id == p.lesson)
+	}
+	if total == 0 { label(x + 34, y + 143, 17, quiet, "Aucun titre trouvé") }
+	label(x + 24, y + 461, 15, ink, fmt.temp("{}–{} / {}", min(row_start + 1, total), min(total, row_start + ROWS), total))
+	button(x + 472, y + 452, 107, "Précédent", .Page, -ROWS)
+	button(x + 585, y + 452, 97, "Suivant", .Page, ROWS)
+	info := "Pour importer une playlist, ouvre son fichier HTML iReal Pro avec Ivoire."
+	if !headless && library.failed() { info = "Import impossible. Vérifie le fichier HTML iReal Pro." }
+	label(x + 24, y + 508, 14, quiet, info)
+}
+
+frame :: proc(width, height: int) {
+	screen_w = max(960, width)
+	screen_h = max(660, height)
+	w, h := screen_w, screen_h
+	at := now_ms()
+	hit_count = 0
+	cabinet(w, h)
+	header(w)
+	c := target()
+	if !p.free { workshop(w, c) }
+	toolbar(w)
+	paint_keys(c)
+	status := "AZERTY    ·    Maintiens plusieurs touches pour jouer un accord."
+	if p.full { status = "Prise pleine. L’enregistrement est arrêté." }
+	if p.mode == .Record || p.mode == .Replay {
+		seconds := (at - p.started) / 1000
+		if p.mode == .Record && p.length == 0 { seconds = 0 }
+		status = fmt.temp("{}    {} min {} s", p.mode == .Record ?"Enregistrement": "Lecture", seconds / 60, seconds % 60)
+	}
+	if !headless && at - p.boot > 2000 && !audio.available() { status = "Sortie audio indisponible" }
+	label(24, h - 29, 13, muted, status)
+	label(w - 178, h - 29, 13, muted, "Échap   ·   Tout arrêter")
+	if p.menu || p.licence || p.ports { overlay(w, h) }
+}

@@ -1,0 +1,218 @@
+#module midi
+
+#import "alsa"
+#import "internal"
+#import "std:sync"
+#import "std:sys/linux"
+
+@(private)
+libc :: #foreign "system:c"
+
+@(private)
+#foreign libc {
+	pthread_create :: proc(thread: ^uint, attributes: rawptr, entry: proc "c" (rawptr) -> rawptr, argument: rawptr) -> i32 ---
+	pthread_detach :: proc(thread: uint) -> i32 ---
+	pthread_self :: proc() -> uint ---
+}
+
+@(private)
+State :: enum u32 {
+	Idle,
+	Starting,
+	Running,
+	Stopping,
+	Restarting,
+}
+
+@(private)
+Command :: struct {
+	generation: u64,
+	note, velocity: u8,
+}
+
+@(private)
+state: Atomic(State)
+
+@(private)
+initialized: bool
+
+@(private)
+inbox: internal.Inbox
+
+@(private)
+output_generation: Atomic(u64)
+
+@(private)
+output_storage: [internal.QUEUE_SIZE]Command
+
+@(private)
+output: sync.Spsc_Ring(Command)
+
+// The interface owns these calls. The worker owns the ALSA handle and both ports.
+start :: proc() {
+	for {
+		switch state.load(.Acquire) {
+		case .Idle:
+			if !initialized {
+				internal.init(&inbox)
+				output, _ = sync.spsc_make(output_storage[:])
+				initialized = true
+			}
+			state.store(.Starting, .Release)
+			thread: uint
+			if pthread_create(&thread, nil, worker_entry, nil) != 0 {
+				state.store(.Idle, .Release)
+			}
+			return
+		case .Stopping:
+			_, changed := state.compare_exchange(.Stopping, .Restarting, .Acq_Rel, .Acquire)
+			if changed do return
+		case:
+			return
+		}
+	}
+}
+
+stop :: proc() {
+	for {
+		current := state.load(.Acquire)
+		if current == .Idle || current == .Stopping do return
+		_, changed := state.compare_exchange(current, .Stopping, .Acq_Rel, .Acquire)
+		if changed do return
+	}
+}
+
+available :: proc() -> bool {
+	return state.load(.Acquire) == .Running
+}
+
+read :: proc() -> (event: Event, ok: bool) {
+	return internal.read(&inbox)
+}
+
+send :: proc(note, velocity: int) {
+	if note < 0 || note > 127 || velocity < 0 || velocity > 127 || !available() do return
+	command := Command{output_generation.load(.Relaxed), u8(note), u8(velocity)}
+	if !sync.spsc_try_push(&output, command) do silence()
+}
+
+silence :: proc() {
+	// A full queue must not prevent a panic when it drops a note-off.
+	_ = output_generation.add(1, .Acq_Rel)
+}
+
+@(private)
+worker_entry :: proc "c" (_: rawptr) -> rawptr {
+	push_context () {
+		_ = pthread_detach(pthread_self())
+		for {
+			if state.load(.Acquire) == .Starting do run()
+			for {
+				current := state.load(.Acquire)
+				next := State.Starting if current == .Restarting else State.Idle
+				_, changed := state.compare_exchange(current, next, .Acq_Rel, .Acquire)
+				if !changed do continue
+				if next == .Idle do return nil
+				break
+			}
+		}
+	}
+}
+
+@(private)
+run :: proc() {
+	seq, opened := alsa.open("Ivoire")
+	if !opened do return
+	defer alsa.close(&seq)
+	input_port := seq.create_port(seq.handle, "in", alsa.WRITE_SUBSCRIBERS, alsa.PORT_TYPE)
+	if input_port < 0 || input_port > 255 do return
+	output_port := seq.create_port(seq.handle, "out", alsa.READ_SUBSCRIBERS, alsa.PORT_TYPE)
+	if output_port < 0 || output_port > 255 do return
+
+	for _ in 0..<internal.QUEUE_SIZE {
+		_, queued := sync.spsc_try_pop(&output)
+		if !queued do break
+	}
+	last_generation := output_generation.load(.Acquire)
+	_, ready := state.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
+	if !ready do return
+	defer internal.reset(&inbox)
+	defer _ = panic_output(&seq, u8(output_port))
+
+	for available() {
+		drained, connected := receive(&seq, u8(input_port))
+		if !connected do return
+		transmit(&seq, u8(output_port), &last_generation)
+		if !drained do continue
+		_, err := linux.poll(seq.poll[:], 4)
+		if err == .EINTR do continue
+		if err != .NONE do return
+		errors := linux.Fd_Poll_Events{.Hup, .Err, .Nval}
+		if seq.poll[0].revents & errors != {} do return
+	}
+}
+
+@(private)
+receive :: proc(seq: ^alsa.Sequencer, port: u8) -> (drained, connected: bool) {
+	for _ in 0..<64 {
+		packet: ^alsa.Packet
+		result := seq.input(seq.handle, &packet)
+		switch result {
+		case -i32(linux.Errno.EAGAIN):
+			return true, true
+		case -i32(linux.Errno.EINTR):
+			continue
+		case -i32(linux.Errno.ENOSPC):
+			internal.reset(&inbox)
+			continue
+		}
+		if result < 0 do return false, false
+		if packet == nil do return true, true
+		if packet.destination.port != port || packet.source.client == seq.client do continue
+		if alsa.lost_input(packet, seq.client, port) {
+			internal.reset(&inbox)
+			continue
+		}
+		event, ok := alsa.decode(packet)
+		if ok do internal.publish(&inbox, event)
+	}
+	return false, true
+}
+
+@(private)
+transmit :: proc(seq: ^alsa.Sequencer, port: u8, last_generation: ^u64) {
+	for _ in 0..<internal.QUEUE_SIZE {
+		generation := output_generation.load(.Acquire)
+		if generation != last_generation^ {
+			if !panic_output(seq, port) do return
+			last_generation^ = generation
+		}
+		command, queued := sync.spsc_try_pop(&output)
+		if !queued do return
+		// If silence raced with the pop, send the panic before the newer note.
+		if command.generation > generation {
+			if !panic_output(seq, port) {
+				silence()
+				return
+			}
+			last_generation^ = command.generation
+		}
+		if command.generation < output_generation.load(.Acquire) do continue
+		packet := alsa.note_packet(port, alsa.SUBSCRIBERS, int(command.note), int(command.velocity))
+		if seq.output(seq.handle, &packet) < 0 {
+			silence()
+			return
+		}
+	}
+}
+
+@(private)
+panic_output :: proc(seq: ^alsa.Sequencer, port: u8) -> bool {
+	all_sent := true
+	controls := [3]u32{alsa.ALL_SOUND_OFF, alsa.SUSTAIN, alsa.ALL_NOTES_OFF}
+	for control in controls {
+		packet := alsa.control_packet(port, alsa.SUBSCRIBERS, 0, control, 0)
+		if seq.output(seq.handle, &packet) < 0 do all_sent = false
+	}
+	return all_sent
+}

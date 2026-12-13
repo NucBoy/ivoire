@@ -7,12 +7,16 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     formula = {
-      url = "github:sachahjkl/formula/3a45548475a2ff0eaedee88ed428e8ecce18f7b5";
+      url = "github:sachahjkl/formula/bbef3a5df11ffb6f86ba3d9afafa85baea810e7d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     trame = {
-      url = "github:sachahjkl/trame/90680256913a78a0edd9583eac7a0e2e5694e258";
-      flake = false;
+      url = "github:sachahjkl/trame/7b20e3a68a57603debe312a4f2aeb806fde16954";
+      inputs = {
+        nixpkgs.follows = "nixpkgs";
+        formula.follows = "formula";
+        git-hooks.follows = "git-hooks";
+      };
     };
   };
   outputs = {
@@ -33,18 +37,51 @@
         statix.enable = true;
       };
     };
-    runtime = with pkgs; [libpulseaudio vulkan-loader mesa libxkbcommon wayland libx11 libxcb libxcb-cursor fontconfig freetype dbus];
+    runtime = with pkgs; [alsa-lib libpulseaudio vulkan-loader mesa libxkbcommon wayland libx11 libxcb libxcb-cursor fontconfig freetype dbus];
     tools = [formula.packages.${system}.default pkgs.clang pkgs.lld];
-  in {
-    formatter.${system} = pkgs.alejandra;
-    checks.${system}.pre-commit = hooks;
-    devShells.${system}.default = pkgs.mkShell {
-      packages = tools ++ hooks.enabledPackages;
+    native = trame.packages.${system}.native-rust;
+    ivoire = pkgs.stdenv.mkDerivation {
+      name = "ivoire";
+      src = pkgs.lib.fileset.toSource {
+        root = ./.;
+        fileset = pkgs.lib.fileset.unions [./src ./tools ./build.sh ./site ./web];
+      };
+      nativeBuildInputs = tools ++ [pkgs.makeWrapper];
+      buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
+      TRAME_NATIVE_PREBUILT = "${native}";
+      buildPhase = ''
+        export HOME="$TMPDIR"
+        export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
+        export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
+        bash build.sh test
+        ./build/ivoiretool site
+      '';
+      installPhase = ''
+        install -Dm755 build/ivoire "$out/bin/ivoire"
+        wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
+        mkdir -p "$out/share/ivoire"
+        cp -r build/site "$out/share/ivoire/"
+        cp src/assets/*.txt "$out/share/ivoire/"
+      '';
+    };
+  in {
+    packages.${system}.default = ivoire;
+    checks.${system} = {
+      build = ivoire;
+      pre-commit = hooks;
+    };
+    formatter.${system} = pkgs.alejandra;
+    devShells.${system}.default = pkgs.mkShell {
+      packages = tools ++ hooks.enabledPackages ++ [pkgs.alsa-utils];
+      buildInputs = [pkgs.fontconfig];
+      TRAME = "${trame}";
+      TRAME_NATIVE_PREBUILT = "${native}";
       shellHook =
         hooks.shellHook
         + ''
           export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
+          export TRAME_TEST_LAVAPIPE=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
         '';
     };
   };

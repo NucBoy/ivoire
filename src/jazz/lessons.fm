@@ -1,0 +1,88 @@
+#module jazz
+
+@(private)
+Pitch_Class :: enum {
+	C, Db, D, Eb, E, F, Fs, G, Ab, A, Bb, B,
+}
+
+@(private)
+Quality :: enum {
+	Major7, Minor7, Dominant7, Half_Diminished, Dominant_Sharp11, Sixth,
+}
+
+@(private)
+Step :: struct {
+	root: Pitch_Class,
+	quality: Quality,
+	function: string,
+	tip: string,
+}
+
+@(private)
+LESSON_STEPS :: 8
+
+@(private)
+Lesson :: struct {
+	title: string,
+	count: int,
+	steps: [LESSON_STEPS]Step,
+	beats: [LESSON_STEPS]int,
+}
+
+@(private)
+LESSONS :: [?]Lesson{
+	{"ii–V–I majeur", 3, {
+			{.D, .Minor7, "ii7 · préparation", "Le deuxième degré mineur prépare la dominante."},
+			{.G, .Dominant7, "V7 · dominante", "La tierce monte vers la tonique. La septième descend vers la tierce de l’accord suivant."},
+			{.C, .Major7, "Imaj7 · tonique", "La tension retombe sur l’accord majeur."},
+		}, {4,4,8}},
+	{"ii–V–i mineur", 3, {
+			{.D, .Half_Diminished, "iiø7 · préparation", "La quinte diminuée donne la couleur mineure dès la préparation."},
+			{.G, .Dominant7, "V7 · dominante", "La tierce majeure de la dominante monte d’un demi-ton vers la tonique."},
+			{.C, .Minor7, "i7 · tonique", "La tierce mineure confirme le mode mineur."},
+		}, {4,4,8}},
+	{"Autumn Leaves — début du thème, mes. 1–8", 7, {
+			{.C, .Minor7, "ii7 · relatif majeur", "La phrase commence par un ii–V–I dans la tonalité majeure relative."},
+			{.F, .Dominant7, "V7 · relatif majeur", "La septième de la dominante descend vers la tierce du prochain accord."},
+			{.Bb, .Major7, "Imaj7 · tonique majeure", "Écoutez ce premier point de repos."},
+			{.Eb, .Major7, "IVmaj7 · relatif majeur", "Le quatrième degré prolonge la couleur majeure avant la cadence mineure."},
+			{.A, .Half_Diminished, "iiø7 · tonalité mineure", "Le demi-diminué introduit le ii–V–i mineur."},
+			{.D, .Dominant7, "V7 · tonalité mineure", "La tierce de la dominante monte d’un demi-ton vers la tonique mineure."},
+			{.G, .Minor7, "i7 · tonique mineure", "Comparez ce repos en mineur au repos en majeur du début."},
+		}, {4,4,4,4,4,4,8}},
+	{"Blue Bossa — début du thème, mes. 1–8", 5, {
+			{.C, .Minor7, "i7 · tonique", "Cet accord pose la tonalité mineure pendant deux mesures."},
+			{.F, .Minor7, "iv7 · sous-dominante", "Le quatrième degré mineur éloigne la phrase de la tonique."},
+			{.D, .Half_Diminished, "iiø7 · préparation", "Le demi-diminué partage trois notes avec l’accord précédent."},
+			{.G, .Dominant7, "V7 · dominante", "La tierce majeure de la dominante crée l’appel vers la tonique mineure."},
+			{.C, .Minor7, "i7 · tonique", "La tonique revient pendant deux mesures."},
+		}, {8,8,4,4,8}},
+	{"All of Me — début du thème, mes. 1–8", 4, {
+			{.C, .Major7, "Imaj7 · tonique", "Les deux premières mesures installent la tonalité majeure."},
+			{.E, .Dominant7, "V7/vi · dominante secondaire", "La dominante appelle le sixième degré, qui arrive sous forme d’une autre dominante."},
+			{.A, .Dominant7, "V7/ii · dominante secondaire", "La tierce de l’accord monte vers la fondamentale du deuxième degré."},
+			{.D, .Minor7, "ii7 · préparation", "Le deuxième degré mineur reçoit la résolution et prépare la suite du thème."},
+		}, {8,8,8,8}},
+	{"Satin Doll — début du thème, mes. 1–4", 8, {
+			{.D, .Minor7, "ii7 · tonalité de départ", "Repérez le premier accord du motif ii–V."},
+			{.G, .Dominant7, "V7 · tonalité de départ", "La dominante annonce la tonique, mais le motif recommence."},
+			{.D, .Minor7, "ii7 · tonalité de départ", "Le même motif revient sur les mêmes notes."},
+			{.G, .Dominant7, "V7 · tonalité de départ", "Le thème monte le motif d’un ton au lieu de conclure."},
+			{.E, .Minor7, "ii7 · un ton plus haut", "Retrouvez la même forme avec une fondamentale un ton plus haut."},
+			{.A, .Dominant7, "V7 · un ton plus haut", "La dominante reste sans résolution dans cet extrait."},
+			{.E, .Minor7, "ii7 · un ton plus haut", "Le motif transposé revient une seconde fois."},
+			{.A, .Dominant7, "V7 · un ton plus haut", "Comparez ce ii–V au premier : chaque fondamentale monte d’un ton."},
+		}, {2,2,2,2,2,2,2,2}},
+	{"Take the A Train — début du thème, mes. 1–8", 5, {
+			{.C, .Sixth, "I6 · tonique", "La sixte ajoutée colore la tonique majeure."},
+			{.D, .Dominant_Sharp11, "II7(#11) · dominante non résolue", "Jouez la onzième augmentée à la place de la quinte. La fondamentale reste en place au prochain accord."},
+			{.D, .Minor7, "ii7 · préparation", "La tierce majeure descend d’un demi-ton et devient mineure."},
+			{.G, .Dominant7, "V7 · dominante", "Le ii–V mène cette fois à la tonique."},
+			{.C, .Sixth, "I6 · tonique", "Retrouvez la couleur de la sixte du début."},
+		}, {8,8,4,4,8}},
+}
+
+beats :: proc(lesson,step: int) -> int {
+	if step < 0 || step >= count(lesson) { return 4 }
+	return LESSONS[lesson].beats[step]
+}

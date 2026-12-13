@@ -1,0 +1,68 @@
+#module internal
+
+#import "std:sync"
+
+Event :: struct {
+	channel, note, velocity: int,
+}
+
+PEDAL :: -1
+RESET_CHANNEL :: -2
+RESET_INPUT :: -3
+QUEUE_SIZE :: 256
+
+Entry :: struct {
+	generation: u64,
+	event: Event,
+}
+
+Inbox :: struct {
+	storage: [QUEUE_SIZE]Entry,
+	queue: sync.Spsc_Ring(Entry),
+	generation: Atomic(u64),
+	// Only the producer uses overflowed. Only the consumer uses seen and pending.
+	overflowed: bool,
+	seen: u64,
+	pending: Entry,
+}
+
+init :: proc(inbox: ^Inbox) {
+	inbox.queue, _ = sync.spsc_make(inbox.storage[:])
+}
+
+reset :: proc(inbox: ^Inbox) {
+	_ = inbox.generation.add(1, .Release)
+}
+
+publish :: proc(inbox: ^Inbox, event: Event) {
+	entry := Entry{inbox.generation.load(.Relaxed), event}
+	if sync.spsc_try_push(&inbox.queue, entry) {
+		inbox.overflowed = false
+	} else if !inbox.overflowed {
+		inbox.overflowed = true
+		reset(inbox)
+	}
+}
+
+read :: proc(inbox: ^Inbox) -> (event: Event, ok: bool) {
+	for _ in 0..<QUEUE_SIZE {
+		generation := inbox.generation.load(.Acquire)
+		if generation != inbox.seen {
+			inbox.seen = generation
+			return {note = RESET_INPUT}, true
+		}
+		if inbox.pending.generation != 0 {
+			entry := inbox.pending
+			inbox.pending = {}
+			if entry.generation == generation do return entry.event, true
+		}
+		entry, received := sync.spsc_try_pop(&inbox.queue)
+		if !received do return {}, false
+		if entry.generation == generation do return entry.event, true
+		if entry.generation > generation {
+			// A reset raced with the pop. Keep the first event from the new generation.
+			inbox.pending = entry
+		}
+	}
+	return {}, false
+}

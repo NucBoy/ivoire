@@ -1,0 +1,242 @@
+#module main
+
+#import "audio"
+#import "jazz"
+#import "support"
+#import "library"
+#import "midi"
+#import "osc"
+#import "takefile"
+
+Mode :: enum { Idle, Record, Replay, Example, Sequence }
+Piano :: struct {
+	lesson, step, shift, octave, instrument, volume, tempo: int,
+	free, pedal, space, matched, licence, menu, full: bool,
+	held, ringing, computer, automatic: [128]bool,
+	ports, listen, output, exporting: bool,
+	external, sustained: [128]u32,
+	pedals: u32,
+	sent: [128]bool,
+	mouse: int,
+	mode: Mode,
+	started, cursor, length, duration, deadline, boot: int,
+}
+
+p: Piano
+take: [16384]takefile.EventNote
+codes :: [17]int{30, 17, 31, 18, 32, 33, 20, 34, 21, 35, 22, 36, 37, 24, 38, 25, 39}
+letters :: [17]string{"Q", "Z", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", "M"}
+
+init_piano :: proc() {
+	p.volume = 72
+	p.tempo = 90
+	p.boot = now_ms()
+	if headless { return }
+	audio.start()
+	audio.configure(0, p.volume)
+	support.start()
+	library.start()
+	midi.start()
+	osc.start()
+	takefile.start()
+}
+
+close_piano :: proc() {
+	if headless { return }
+	audio.stop()
+	midi.stop()
+	osc.stop()
+	takefile.stop()
+	support.stop()
+	library.stop()
+}
+
+target :: proc() -> jazz.Chord {
+	return chart(p.step)
+}
+
+chart :: proc(step: int) -> jazz.Chord {
+	if p.lesson < jazz.lesson_count() { return jazz.chord(p.lesson, step, p.shift) }
+	return library.chord(p.lesson - jazz.lesson_count(), step, p.shift)
+}
+
+song :: proc(id: int) -> string {
+	if id < jazz.lesson_count() { return jazz.title(id) }
+	return library.title(id - jazz.lesson_count())
+}
+
+steps :: proc() -> int {
+	if p.lesson < jazz.lesson_count() { return jazz.count(p.lesson) }
+	return library.count(p.lesson - jazz.lesson_count())
+}
+
+advance :: proc(delta: int) {
+	n := steps()
+	p.step = (p.step + n + delta) % n
+}
+
+remember :: proc(note, velocity: int) {
+	if p.mode != .Record { return }
+	if p.length == 0 { p.started = now_ms() }
+	p.duration = now_ms() - p.started
+	take[p.length] = {p.duration, note, velocity}
+	p.length += 1
+	if p.length == len(take) {
+		p.mode = .Idle
+		p.full = true
+	}
+}
+
+damp :: proc(note: int) {
+	if !p.ringing[note] { return }
+	audio.note_off(note)
+	p.ringing[note] = false
+	remember(note, 0)
+}
+
+refresh :: proc(note, velocity: int) {
+	local := p.computer[note] || (p.mouse != 0 && p.mouse == note)
+	if p.output && local && !p.held[note] && p.sent[note] { end_output(note) }
+	if p.output && local && !p.sent[note] && velocity > 0 {
+		midi.send(note, velocity)
+		p.sent[note] = true
+	}
+	if !local && !p.space && !p.pedal { end_output(note) }
+	down := local || p.external[note] != 0
+	if p.held[note] == down { return }
+	p.held[note] = down
+	if down {
+		damp(note)
+		audio.note_on(note, velocity)
+		p.ringing[note] = true
+		remember(note, velocity)
+		if !p.free { p.matched = jazz.matches(target(), p.held) }
+	} else {
+		if !p.space && !p.pedal && p.sustained[note] == 0 { damp(note) }
+		if !p.free && !p.matched { p.matched = jazz.matches(target(), p.held) }
+		if p.matched {
+			for held in p.held{ if held { return } }
+			p.matched = false
+			advance(1)
+		}
+	}
+}
+
+release_pedal :: proc() {
+	if p.pedal || p.space { return }
+	for i in 0..<128 {
+		if !p.computer[i] && p.mouse != i { end_output(i) }
+		if !p.held[i] && p.sustained[i] == 0 { damp(i) }
+	}
+}
+
+clear_notes :: proc() {
+	audio.silence()
+	if p.output { midi.silence() }
+	p.sent = {}
+	p.external = {}
+	p.sustained = {}
+	p.pedals = 0
+	p.held = {}
+	p.ringing = {}
+	p.computer = {}
+	p.automatic = {}
+	p.mouse = 0
+	p.space = false
+	p.matched = false
+}
+
+halt :: proc() {
+	if p.mode == .Record && p.length > 0 { p.duration = now_ms() - p.started }
+	p.mode = .Idle
+	clear_notes()
+}
+
+blur :: proc() {
+	halt()
+	dragging = false
+	pointer_down = false
+}
+
+interrupt :: proc() {
+	if p.mode != .Idle && p.mode != .Record { halt() }
+}
+
+key :: proc(code: int, down: bool) {
+	if code == 1 && down {
+		p.menu = false
+		p.licence = false
+		p.ports = false
+		p.pedal = false
+		blur()
+		return
+	}
+	if p.menu {
+		if down { search_key(code) }
+		return
+	}
+	if p.licence || p.ports { return }
+	if code == 57 {
+		p.space = down
+		release_pedal()
+		return
+	}
+	for c, i in codes {
+		if c != code { continue }
+		if down { interrupt() }
+		note := 60 + p.octave * 12 + i
+		p.computer[note] = down
+		refresh(note, 94)
+	}
+}
+
+example :: proc(at: int) {
+	clear_notes()
+	for note in target().notes {
+		if note == 0 { continue }
+		p.automatic[note] = true
+		audio.note_on(note, 86)
+		if p.output { midi.send(note, 86) }
+	}
+	p.started = at
+	beats := p.mode == .Example ?4: jazz.beats(p.lesson, p.step)
+	p.deadline = at + beats * 60000 / p.tempo
+}
+
+transport :: proc(mode: Mode) {
+	if mode == .Record && p.exporting && takefile.busy() { return }
+	same := p.mode == mode
+	halt()
+	if same { return }
+	if mode == .Replay && p.length == 0 { return }
+	p.mode = mode
+	p.started = now_ms()
+	p.cursor = 0
+	if mode == .Record {
+		p.exporting = false
+		p.length = 0
+		p.duration = 0
+		p.full = false
+	}
+	if mode == .Example || mode == .Sequence { example(p.started) }
+}
+
+tick :: proc(at: int) {
+	if p.mode == .Replay {
+		elapsed := at - p.started
+		for p.cursor < p.length && take[p.cursor].at <= elapsed {
+			event := take[p.cursor]
+			p.cursor += 1
+			p.automatic[event.pitch] = event.velocity > 0
+			if p.output { midi.send(event.pitch, event.velocity) }
+			if event.velocity > 0 { audio.note_on(event.pitch, event.velocity) }
+			else { audio.note_off(event.pitch) }
+		}
+		if elapsed >= p.duration { halt() }
+	}
+	if (p.mode == .Example || p.mode == .Sequence) && at >= p.deadline {
+		if p.mode == .Example { halt(); return }
+		advance(1)
+		example(max(p.deadline, at - 50))
+	}
+}

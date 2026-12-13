@@ -2,13 +2,12 @@
 
 ## Now
 
-- **Development checks.** Set up the Nix shell and checks (doing).
 - **Project checks.** Validate the roadmap and fragments and assemble release notes.
 
 ## Next
 
-- **MIDI input.** Play from an external keyboard.
+- **Chart playback.** Follow written repeats and endings when playing imported charts.
 
 ## Later
 
-- **Practice.** Repeat a passage at a slower tempo.
+- **Practice.** Select a range of chords to repeat at a slower tempo.

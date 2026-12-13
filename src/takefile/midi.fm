@@ -1,0 +1,75 @@
+#module takefile
+
+#import "std:collections"
+
+@(private)
+MAX_DELTA :: 0x0fff_ffff
+@(private)
+MAX_TRACK :: 0xffff_ffff
+
+@(private)
+encode_midi :: proc(take: Job) -> []u8 {
+	// Each extension of a MIDI delta costs four delta bytes and three text-event bytes.
+	if take.duration < 0 || take.duration / MAX_DELTA > MAX_TRACK / 7 do return nil
+	midi := collections.array_make(u8, 0, context.temp_allocator)
+	// Format 0, one track, 500 ticks per beat. At 500000 µs per beat, one tick is one ms.
+	header := [?]u8{
+		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xf4,
+		'M', 'T', 'r', 'k', 0, 0, 0, 0,
+		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
+	}
+	if collections.append_slice(&midi, header[:]) != .None do return nil
+	last := 0
+	held: [128]bool
+	for event in take.events {
+		if event.at < last || event.at > take.duration ||
+		   event.pitch < 0 || event.pitch >= len(held) ||
+		   event.velocity < 0 || event.velocity > 127 do return nil
+		delta := event.at - last
+		if event.velocity > 0 && held[event.pitch] {
+			if !append_event(&midi, delta, {0x80, u8(event.pitch), 0}) do return nil
+			delta = 0
+		}
+		status := u8(0x90 if event.velocity > 0 else 0x80)
+		if !append_event(&midi, delta, {status, u8(event.pitch), u8(event.velocity)}) do return nil
+		last = event.at
+		held[event.pitch] = event.velocity > 0
+	}
+	for active, pitch in held {
+		if !active do continue
+		if !append_event(&midi, take.duration - last, {0x80, u8(pitch), 0}) do return nil
+		last = take.duration
+	}
+	if !append_event(&midi, take.duration - last, {0xff, 0x2f, 0}) do return nil
+
+	data := collections.to_slice(&midi)
+	length := len(data) - 22
+	if length > MAX_TRACK do return nil
+	data[18] = u8(length >> 24)
+	data[19] = u8(length >> 16)
+	data[20] = u8(length >> 8)
+	data[21] = u8(length)
+	return data
+}
+
+@(private)
+append_event :: proc(midi: ^collections.Array(u8), delta: int, message: [3]u8) -> bool {
+	remaining := delta
+	for remaining > MAX_DELTA {
+		// An empty text event carries time without changing any sounding notes.
+		if !append_short_event(midi, MAX_DELTA, {0xff, 0x01, 0}) do return false
+		remaining -= MAX_DELTA
+	}
+	return append_short_event(midi, remaining, message)
+}
+
+@(private)
+append_short_event :: proc(midi: ^collections.Array(u8), delta: int, message: [3]u8) -> bool {
+	data := [7]u8{0, 0, 0, u8(delta & 0x7f), message[0], message[1], message[2]}
+	first := 3
+	for rest := delta >> 7; rest > 0; rest >>= 7 {
+		first -= 1
+		data[first] = u8(rest & 0x7f) | 0x80
+	}
+	return collections.append_slice(midi, data[first:]) == .None
+}

@@ -1,0 +1,19 @@
+#+build !linux
+
+#module audio
+
+start :: proc() {}
+
+stop :: proc() {}
+
+available :: proc() -> bool {
+	return false
+}
+
+configure :: proc(_: int, _: int) {}
+
+note_on :: proc(_: int, _: int) {}
+
+note_off :: proc(_: int) {}
+
+silence :: proc() {}

@@ -1,0 +1,85 @@
+#module support
+
+#import "base:intrinsics"
+#import "std:os"
+time :: #import "std:temporal"
+
+#import "trame:licence"
+#import "trame:platform"
+#import "trame:tasks"
+#import "../product"
+
+@(private = "file")
+Lifecycle :: enum { Stopped, Running, Stopping }
+
+@(private = "file")
+Flag :: enum { Registered, Failed }
+
+@(private = "file")
+Status :: bit_set[Flag; u32]
+
+@(private = "file")
+lifecycle: Lifecycle
+@(private = "file")
+pool: tasks.Pool
+@(private = "file")
+status: u32
+
+// Start before the interface loop. The worker reads the process arguments and the licence store.
+start :: proc() {
+	if lifecycle != .Stopped { return }
+	intrinsics.atomic_store(&status, 0)
+	pool = {}
+	ctx := context
+	ctx.allocator = os.heap_allocator()
+	context = ctx
+	tasks.start(&pool, {threads = 2})
+	lifecycle = .Running
+	_ = tasks.add(&pool, load, nil)
+}
+
+// Stop after the interface loop. A file on an unavailable disk must not hold the process open.
+stop :: proc() {
+	if lifecycle == .Stopped { return }
+	lifecycle = .Stopping
+	if tasks.stop(&pool, bound = 2 * time.Second) { lifecycle = .Stopped }
+}
+
+registered :: proc() -> bool {
+	return .Registered in transmute(Status)intrinsics.atomic_load(&status)
+}
+
+failed :: proc() -> bool {
+	return .Failed in transmute(Status)intrinsics.atomic_load(&status)
+}
+
+// Submit a browser launch only in response to a user action.
+open_site :: proc() {
+	if lifecycle != .Running { return }
+	ctx := context
+	ctx.allocator = os.heap_allocator()
+	context = ctx
+	_ = tasks.add(&pool, open_pricing, nil)
+}
+
+@(private = "file")
+load :: proc(_: rawptr) {
+	store: licence.Store
+	licence.store_init(&store, {product = product.LICENCE})
+	defer licence.store_destroy(&store)
+
+	result: Status
+	for path, index in os.args {
+		if index == 0 || !licence.is_licence_file(product.LICENCE, path) { continue }
+		if licence.store_install_file(&store, path) != .None { result += {.Failed} }
+	}
+	stored := licence.store_read(&store, context.temp_allocator)
+	if stored.registered { result += {.Registered} }
+	if stored.err != .None { result += {.Failed} }
+	intrinsics.atomic_store(&status, transmute(u32)result)
+}
+
+@(private = "file")
+open_pricing :: proc(_: rawptr) {
+	_ = platform.open_url(product.PRICING_URL)
+}

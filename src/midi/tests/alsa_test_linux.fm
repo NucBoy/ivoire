@@ -1,0 +1,56 @@
+#module midi_tests
+
+#import "../alsa"
+#import "std:testing"
+
+@(test)
+test_note_messages :: proc(t: ^testing.T) {
+	packet := alsa.note_packet(1, alsa.SUBSCRIBERS, 127, 115)
+	testing.expect(t, packet.kind == .Note_On && packet.queue == 253 && packet.source.port == 1, "Notes go directly from the output port.")
+	testing.expect(t, packet.destination.client == 254 && packet.destination.port == 253, "Notes go to the output subscribers.")
+	packet.bytes[0] = 15
+	event, ok := alsa.decode(&packet)
+	testing.expect(t, ok && event.channel == 15 && event.note == 127 && event.velocity == 115, "Note-on keeps the channel, pitch and velocity.")
+	packet.bytes[2] = 0
+	event, ok = alsa.decode(&packet)
+	testing.expect(t, ok && event.velocity == 0, "Note-on with velocity zero releases the note.")
+	packet.kind = .Note_Off
+	packet.bytes[2] = 113
+	event, ok = alsa.decode(&packet)
+	testing.expect(t, ok && event.velocity == 0, "Note-off release velocity does not start a note.")
+	packet.bytes[1] = 128
+	_, ok = alsa.decode(&packet)
+	testing.expect(t, !ok, "The decoder rejects an invalid note.")
+	packet.bytes[1] = 127
+	packet.bytes[0] = 16
+	_, ok = alsa.decode(&packet)
+	testing.expect(t, !ok, "The decoder rejects an invalid channel.")
+}
+
+@(test)
+test_control_messages :: proc(t: ^testing.T) {
+	packet := alsa.control_packet(1, alsa.SUBSCRIBERS, 9, 64, 71)
+	event, ok := alsa.decode(&packet)
+	testing.expect(t, ok && event.channel == 9 && event.note == -1 && event.velocity == 71, "The sustain pedal keeps the controller value.")
+	packet.value = -1
+	_, ok = alsa.decode(&packet)
+	testing.expect(t, !ok, "The decoder rejects an invalid pedal value.")
+	controls := [2]u32{120, 123}
+	for control in controls {
+		packet.parameter = control
+		event, ok = alsa.decode(&packet)
+		testing.expect(t, ok && event.channel == 9 && event.note == -2 && event.velocity == 0, "The reset affects only the controller channel.")
+	}
+	packet.parameter = 65
+	_, ok = alsa.decode(&packet)
+	testing.expect(t, !ok, "The decoder ignores unrelated controllers.")
+}
+
+@(test)
+test_input_unsubscribe :: proc(t: ^testing.T) {
+	packet := alsa.Packet{kind = .Port_Unsubscribed, source = {0, 1}, bytes = {71, 2, 128, 0}}
+	testing.expect(t, alsa.lost_input(&packet, 128, 0), "An input unsubscribe signals a reset.")
+	testing.expect(t, !alsa.lost_input(&packet, 128, 1), "An output unsubscribe does not reset input.")
+	packet.source.client = 71
+	testing.expect(t, !alsa.lost_input(&packet, 128, 0), "An ordinary client cannot signal a kernel unsubscribe.")
+}

@@ -1,0 +1,239 @@
+#module main
+
+fmt :: #import "std:format"
+#import "std:math"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+time :: #import "std:temporal"
+#import "std:text/utf8"
+#import "trame:draw"
+#import "trame:font"
+#import "trame:platform"
+#import "trame:png"
+#import "trame:render"
+
+WINDOW_SIZE :: [2]int{1200, 760}
+MINIMUM_SIZE :: [2]int{960, 660}
+FRAME_INTERVAL_MS :: 16
+SMOKE_FRAMES :: 3
+
+Surface :: struct {
+	renderer: render.Renderer,
+	fonts: font.State,
+	drawing: draw.Context,
+	face: font.Font_Id,
+}
+
+surface: Surface
+headless: bool
+
+now_ms :: proc() -> int {
+	return int(i64(time.monotonic_now()) / i64(time.Millisecond))
+}
+
+rect :: proc(x, y, w, h, radius: int, color: u32) {
+	if w <= 0 || h <= 0 { return }
+	bounds := draw.Rect{{f32(x), f32(y)}, {f32(x + w), f32(y + h)}}
+	corner := clamp(f32(radius), 0, f32(min(w, h)) / 2)
+	draw.rect(&surface.drawing, bounds, draw.hex((color << 8) | 0xff), corner)
+}
+
+label :: proc(x, y, size: int, color: u32, value: string) {
+	if size <= 0 || value == "" { return }
+	ascent := font.metrics(&surface.fonts, surface.face, f32(size)).ascent
+	_ = draw.text(&surface.drawing, surface.face, f32(size), {f32(x), f32(y) + ascent},
+		draw.hex((color << 8) | 0xff), value)
+}
+
+// Keep the full piano visible if a compositor forces a smaller client area.
+Layout :: struct {
+	size: [2]int,
+	scale: f32,
+}
+
+layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1) -> Layout {
+	scale := min(dpi_scale, f32(pixels.x) / f32(MINIMUM_SIZE.x), f32(pixels.y) / f32(MINIMUM_SIZE.y))
+	return {{max(MINIMUM_SIZE.x, int(f32(pixels.x) / scale)),
+			max(MINIMUM_SIZE.y, int(f32(pixels.y) / scale))}, scale}
+}
+
+render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool) {
+	defer memory.free_all(context.temp_allocator)
+	render.resize(&surface.renderer, pixels)
+	draw.begin_frame(&surface.drawing, {f32(pixels.x), f32(pixels.y)})
+	render.frame_begin(&surface.renderer, {0, 0, 0, 1})
+	draw.push_scale(&surface.drawing, {}, layout.scale)
+	frame(layout.size.x, layout.size.y)
+	draw.pop_xform(&surface.drawing)
+	draw.end_frame(&surface.drawing)
+	render.frame_end(&surface.renderer, vsync)
+}
+
+window_loop :: proc(window: ^platform.Window) {
+	platform.show_window(window)
+	left_down := false
+	focused := window.focused
+	last_size: [2]int
+	next_frame := now_ms()
+	for !platform.is_closed(window) {
+		events := platform.poll_events(window, false)
+		pixels := window.size
+		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
+		layout := layout_for(pixels, window.dpi_scale)
+		for event in events {
+			#partial switch event.kind {
+			case .Key_Press, .Key_Release:
+				if event.repeat { continue }
+				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
+			case .Text:
+				bytes, count := utf8.encode_rune(event.text)
+				if count > 0 { search_text(string(bytes[:count])) }
+			case .Mouse_Press, .Mouse_Release:
+				if event.button != .Left { continue }
+				left_down = event.kind == .Mouse_Press
+				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
+			case .Mouse_Move:
+				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
+			case .Mouse_Leave:
+				pointer(-1, -1, left_down)
+			}
+		}
+		if focused && !window.focused {
+			left_down = false
+			blur()
+		}
+		focused = window.focused
+		if platform.is_closed(window) { break }
+		if pixels != last_size && layout.scale < window.dpi_scale &&
+		!platform.is_maximized(window) && !platform.is_fullscreen(window) {
+			// Request the minimum again only after a size change. A compositor can decline it.
+			requested := [2]int{
+				max(MINIMUM_SIZE.x, int(math.ceiling(f32(pixels.x) / window.dpi_scale))),
+				max(MINIMUM_SIZE.y, int(math.ceiling(f32(pixels.y) / window.dpi_scale))),
+			}
+			platform.set_size(window, requested)
+		}
+		last_size = pixels
+		now := now_ms()
+		// MIDI releases and transport deadlines must survive a minimized window.
+		read_ports()
+		tick(now)
+		repaint := platform.take_paint_request(window)
+		if repaint || now >= next_frame {
+			if window.size.x > 0 && window.size.y > 0 && !platform.is_minimized(window) {
+				render_piano(window.size, layout_for(window.size, window.dpi_scale), true)
+			}
+			next_frame = now + FRAME_INTERVAL_MS
+		}
+		platform.wait_event(window, clamp(next_frame - now_ms(), 1, 4))
+	}
+}
+
+render_offscreen :: proc(path: string) -> bool {
+	layout := layout_for(WINDOW_SIZE)
+	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+	pixels := render.read_pixels(&surface.renderer)
+	defer memory.free(pixels, context.allocator)
+	if len(pixels) != WINDOW_SIZE.x * WINDOW_SIZE.y * 4 {
+		_ = os.write_standard_error("Ivoire : lecture de l’image impossible.\n")
+		return false
+	}
+	if path == "" { return true }
+	image := png.encode(pixels, WINDOW_SIZE.x, WINDOW_SIZE.y, .Fast)
+	defer memory.free(image, context.allocator)
+	if err := os.write_entire_file(path, image); err != .None {
+		_ = os.write_standard_error(fmt.temp("Ivoire : écriture impossible : {} ({}).\n", path, err))
+		return false
+	}
+	return true
+}
+
+Options :: struct {
+	headless: bool,
+	test: bool,
+	screenshot_path: string,
+}
+
+parse_options :: proc(args: []string) -> (Options, bool) {
+	if len(args) == 0 { return {}, true }
+	if len(args) == 1 && args[0] == "--headless" { return { headless = true }, true }
+	if len(args) == 1 && args[0] == "--test" { return { headless = true, test = true }, true }
+	if len(args) == 2 && args[0] == "--screenshot" && args[1] != "" {
+		return {headless = true, screenshot_path = args[1]}, true
+	}
+	// The library and licence workers read the paths from the original argument list.
+	if len(args) != 1 || strings.has_prefix(args[0], "-") { return {}, false }
+	path := args[0]
+	dot := strings.last_index_byte(path, '.')
+	if dot < 0 { return {}, false }
+	suffix := path[dot:]
+	return {}, strings.ascii_equal_fold(suffix, ".html") ||
+	strings.ascii_equal_fold(suffix, ".htm") ||
+	strings.ascii_equal_fold(suffix, ".ivoirelicence")
+}
+
+run :: proc(options: Options) -> bool {
+	headless = options.headless
+	if options.test && !test_piano() { return false }
+	font.init(&surface.fonts)
+	defer font.destroy(&surface.fonts)
+	ok: bool
+	surface.face, ok = font.load_embedded(&surface.fonts, font.FALLBACK_UI_DATA)
+	if !ok {
+		_ = os.write_standard_error("Ivoire : chargement de la police impossible.\n")
+		return false
+	}
+
+	window: ^platform.Window
+	defer if window != nil { platform.destroy_window(window) }
+	if headless {
+		ok = render.init_offscreen(&surface.renderer, WINDOW_SIZE, software = true)
+	} else {
+		platform.set_app_id("ivoire")
+		window = platform.open_window("Ivoire", WINDOW_SIZE)
+		if window == nil {
+			_ = os.write_standard_error("Ivoire : ouverture de la fenêtre impossible.\n")
+			return false
+		}
+		ok = render.init_window(&surface.renderer, window, window.size)
+	}
+	if !ok {
+		_ = os.write_standard_error(fmt.temp("Ivoire : {}\n", render.init_failure_text(&surface.renderer, context.temp_allocator)))
+		return false
+	}
+	defer render.destroy(&surface.renderer)
+	draw.init(&surface.drawing, &surface.renderer, &surface.fonts)
+	defer draw.destroy(&surface.drawing)
+	if !load_finish() { return false }
+	defer render.destroy_texture(&surface.renderer, walnut)
+	init_piano()
+	defer close_piano()
+
+	if headless {
+		if options.test {
+			layout := layout_for(MINIMUM_SIZE)
+			p.lesson = 2
+			p.shift = -1
+			render_piano(MINIMUM_SIZE, layout, false)
+			activate(.Menu, 0)
+			render_piano(MINIMUM_SIZE, layout, false)
+			activate(.Close, 0)
+			activate(.Ports, 0)
+			render_piano(MINIMUM_SIZE, layout, false)
+			activate(.Close, 0)
+		}
+		return render_offscreen(options.screenshot_path)
+	}
+	window_loop(window)
+	return true
+}
+
+main :: proc() {
+	options, valid := parse_options(os.args[1:])
+	if !valid {
+		_ = os.write_standard_error("Usage : ivoire [fichier.html | fichier.ivoirelicence] ou ivoire --headless | --test | --screenshot image.png\n")
+		os.exit(2)
+	}
+	if !run(options) { os.exit(1) }
+}

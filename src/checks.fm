@@ -1,0 +1,68 @@
+#module main
+
+test_piano :: proc() -> bool {
+	defer p = {}
+	screen_w, screen_h = 1200, 760
+	black := key_box(0, true)
+	if hit_key(black.x + 2, black.y + 5) != 54 { return false }
+	if hit_key(black.x + 2, black.y + black.h + 12) != 53 { return false }
+	key(30, true)
+	p.mouse = 60
+	key(30, false)
+	if !p.held[60] { return false }
+	p.mouse = 0
+	refresh(60, 0)
+	if p.held[60] { return false }
+	c := target()
+	for n in c.notes { key(codes[n - 60], true) }
+	if !p.matched || p.step != 0 { return false }
+	key(17, true)
+	if p.matched { return false }
+	key(17, false)
+	if !p.matched { return false }
+	for n in c.notes { key(codes[n - 60], false) }
+	if p.step != 1 { return false }
+	transport(.Record)
+	key(57, true)
+	key(30, true)
+	key(30, false)
+	if !p.ringing[60] || p.length != 1 { return false }
+	key(57, false)
+	if p.ringing[60] || p.length != 2 { return false }
+	halt()
+	take[1].at = 350
+	p.duration = 450
+	transport(.Replay)
+	tick(p.started + 349)
+	if !p.automatic[60] || p.held[60] { return false }
+	tick(p.started + 450)
+	if p.mode != .Idle || p.automatic[60] { return false }
+	transport(.Record)
+	receive(0, 0, 60, 101)
+	receive(16, 15, 60, 78)
+	receive(0, 0, -1, 127)
+	receive(0, 0, 60, 0)
+	if !p.held[60] || p.length != 1 || take[0].velocity != 101 { return false }
+	receive(16, 0, -3, 0)
+	if p.held[60] || !p.ringing[60] { return false }
+	receive(0, 1, -1, 0)
+	if !p.ringing[60] { return false }
+	receive(0, 0, -1, 0)
+	if p.ringing[60] || p.length != 2 || take[1].velocity != 0 { return false }
+	receive(0, 0, 0, 99)
+	receive(0, 0, 127, 99)
+	receive(0, 0, -2, 0)
+	if p.ringing[0] || p.ringing[127] { return false }
+	key(30, true)
+	receive(0, 0, 60, 74)
+	receive(0, 0, -3, 0)
+	if !p.held[60] { return false }
+	key(30, false)
+	if p.ringing[60] { return false }
+	halt()
+	activate(.Menu, 0)
+	search_text("blue bossa")
+	if found() != 1 { return false }
+	search_key(28)
+	return !p.menu && p.step == 0
+}

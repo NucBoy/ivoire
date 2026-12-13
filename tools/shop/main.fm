@@ -1,0 +1,85 @@
+#module shop
+
+#import "std:os"
+#import "std:strings"
+
+#import "trame:cli"
+#import "trame:fsx"
+#import "trame:site"
+#import "trame:toolbox"
+#import "../../src/product"
+
+SHOP :: site.Shop{
+	product_title = "Ivoire Supporter License",
+	edition = product.SUPPORTER,
+	thanks = product.SITE_URL + "thanks/",
+	help = "https://github.com/sachahjkl/ivoire/issues/new",
+	register = "Start Ivoire with the downloaded license file as an argument.",
+	repository = "https://github.com/sachahjkl/ivoire",
+	seller = site.SELLER_FROMENT,
+	code_licence = "license in the source repository",
+	platform = "Linux",
+	stylesheet = "../shop.css",
+	home = "../",
+	updated = "13 December 2026",
+}
+
+COMMAND :: toolbox.Command{
+	name = "site",
+	usage = "build <site> <out>: generate the shop pages",
+	run = run_site,
+}
+
+main :: proc() {
+	toolbox.tool_main("ivoireshop", {COMMAND})
+}
+
+@(private = "file")
+run_site :: proc(args: []string) -> cli.Exit {
+	if len(args) != 3 || args[0] != "build" {
+		_ = os.write_standard_error("Usage: site build <site> <out>\n")
+		return .Usage
+	}
+	source, out := args[1], args[2]
+	if !site.copy_site(source, out) { return .Failed }
+	shop := SHOP
+	licence := product.LICENCE
+	shop.name = licence.title
+	shop.extension = licence.file_extension
+	shop_open := site.shop_open(shop)
+	for page in site.licence_pages(shop) {
+		path, _ := strings.concatenate([]string{out, "/", page.path}, context.temp_allocator)
+		if !fsx.make_dirs(path[:strings.last_index_byte(path, '/')]) {
+			_ = os.write_standard_error("site: cannot create the page folder\n")
+			return .Failed
+		}
+		text := shop_open ?page.text: closed_page_text(page)
+		if !site.write_text(path, text) { return .Failed }
+	}
+	return .Done
+}
+
+// The closed shop has no order form or license lookup.
+@(private = "file")
+closed_page_text :: proc(page: site.Page) -> string {
+	switch page.path {
+	case "pricing/index.html":
+		return closed_page("Licence Supporter",
+			"Ivoire reste jouable sans licence.",
+			`<a class="engraved-link" href="../#cadence">Essayer un ii–V–I <span aria-hidden="true">↗</span></a>`)
+	case "thanks/index.html":
+		return closed_page("Licence indisponible.", "",
+			`<a class="engraved-link" href="../pricing/">Licence Supporter <span aria-hidden="true">↗</span></a>`)
+	}
+	return page.text
+}
+
+@(private = "file")
+closed_page :: proc(title, description, link: string) -> string {
+	return site.fill_placeholders(#load("closed.html", string), {
+			{"title", title},
+			{"description", description},
+			{"link", link},
+			{"seller_url", SHOP.seller.url},
+		})
+}

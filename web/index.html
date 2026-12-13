@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#110e0c">
+  <title>Ivoire — Atelier de piano jazz</title>
+  <meta name="description" content="Joue les standards de jazz au piano. Importe tes grilles iReal Pro et enregistre tes prises en MIDI.">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <header class="masthead masthead-home">
+    <nav aria-label="Navigation principale">
+      <a href="#atelier">L’atelier</a>
+      <a href="pricing/">Supporter <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+  <main>
+    <section class="cover" aria-labelledby="titre">
+      <picture class="cover-photo">
+        <source media="(max-width: 640px)" srcset="concert-mobile.webp">
+        <img src="concert.webp" alt="" width="2160" height="1440" fetchpriority="high">
+      </picture>
+      <div class="cover-content">
+        <h1 id="titre">Ivoire</h1>
+        <p class="eyebrow"><span aria-hidden="true"></span> Piano jazz</p>
+        <a class="engraved-link" href="#cadence">Essayer un ii–V–I <span aria-hidden="true">↓</span></a>
+      </div>
+      <a class="photo-credit" href="https://unsplash.com/photos/FjElUqGfbAw">Dolo Iglesias · Unsplash</a>
+    </section>
+
+    <section id="cadence" class="cadence spread" aria-labelledby="cadence-title">
+      <div class="cadence-copy">
+        <p class="eyebrow"><span aria-hidden="true"></span> Do majeur</p>
+        <h2 id="cadence-title">ii–V–I</h2>
+      </div>
+      <div class="instrument">
+        <div class="chords">
+          <button type="button" data-notes="50 57 60 65"><small>ii</small>Dm7</button>
+          <button type="button" data-notes="43 55 59 65"><small>V</small>G7</button>
+          <button type="button" data-notes="48 55 59 64"><small>I</small>Cmaj7</button>
+        </div>
+        <div class="keybed" aria-hidden="true">
+          <svg viewBox="0 0 798 133" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="ivory" x2="0" y2="1">
+                <stop stop-color="#aa9983"/>
+                <stop offset=".18" stop-color="#eee1c8"/>
+                <stop offset=".92" stop-color="#f8efdf"/>
+                <stop offset=".93" stop-color="#c1af94"/>
+                <stop offset="1" stop-color="#e0ceb4"/>
+              </linearGradient>
+              <linearGradient id="ebony" x2="1" y2=".6">
+                <stop stop-color="#1b1512"/>
+                <stop offset=".3" stop-color="#463731"/>
+                <stop offset=".89" stop-color="#211915"/>
+                <stop offset=".9" stop-color="#0d0a09"/>
+              </linearGradient>
+              <linearGradient id="brass" x2="0" y2="1">
+                <stop stop-color="#8f6039"/>
+                <stop offset=".45" stop-color="#d3a76a"/>
+                <stop offset="1" stop-color="#ecc48e"/>
+              </linearGradient>
+            </defs>
+            <g id="keys"></g>
+          </svg>
+        </div>
+        <output aria-live="polite"></output>
+        <noscript>Active JavaScript pour entendre les accords.</noscript>
+      </div>
+    </section>
+
+    <section id="atelier" class="atelier" aria-labelledby="atelier-title">
+      <figure>
+        <img src="clavier.webp" alt="Les touches d’un piano droit, vues de côté" width="1280" height="853" loading="lazy">
+        <figcaption><a href="https://unsplash.com/photos/8QrPJ3Kfie4">Geert Pieters · Unsplash</a></figcaption>
+      </figure>
+      <div class="atelier-copy">
+        <h2 id="atelier-title">Joue tes standards.</h2>
+        <p>Grilles iReal Pro · Jeu et export MIDI</p>
+      </div>
+    </section>
+
+  </main>
+  <footer class="footer spread">
+    <a href="https://froment.software">Froment Software</a>
+    <p>Sortie à venir</p>
+    <nav aria-label="Informations légales">
+      <a href="privacy/">Confidentialité</a>
+      <a href="imprint/">Mentions légales</a>
+    </nav>
+  </footer>
+</body>
+</html>

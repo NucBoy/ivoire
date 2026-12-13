@@ -1,0 +1,218 @@
+#module library
+
+#import "../jazz"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+#import "std:temporal"
+#import "std:threads"
+
+@(private)
+State :: enum u32 { Loading, Ready, Failed }
+
+@(private)
+Query :: struct {
+	bytes: [512]u8,
+	length: int,
+}
+
+@(private)
+Results :: struct {
+	ids: []int,
+	count: int,
+}
+
+// Each side owns one slot and exchanges it with the middle slot. The dirty
+// bit marks a value that the reader has not adopted. Neither side waits.
+@(private)
+Mailbox :: struct ($Value: typeid) {
+	slots: [3]Value,
+	front: int,
+	middle: Atomic(u32),
+	back: int,
+}
+
+@(private)
+init_mailbox :: proc(box: ^Mailbox($Value)) {
+	box.front = 0
+	box.middle.store(1, .Relaxed)
+	box.back = 2
+}
+
+@(private)
+publish :: proc(box: ^Mailbox($Value)) {
+	box.back = int(box.middle.exchange(u32(box.back) | 4, .Acq_Rel) & 3)
+}
+
+@(private)
+adopt :: proc(box: ^Mailbox($Value)) -> bool {
+	if box.middle.load(.Acquire) & 4 == 0 do return false
+	box.front = int(box.middle.exchange(u32(box.front), .Acq_Rel) & 3)
+	return true
+}
+
+@(private)
+worker: ^threads.Thread
+@(private)
+state: Atomic(State)
+@(private)
+stopping: Atomic(bool)
+@(private)
+arena: memory.Growing_Arena
+@(private)
+songs: []Song
+@(private)
+requests: Mailbox(Query)
+@(private)
+matches: Mailbox(Results)
+
+start :: proc() {
+	if worker != nil do return
+	init_mailbox(&requests)
+	init_mailbox(&matches)
+	state.store(.Loading, .Relaxed)
+	stopping.store(false, .Relaxed)
+	worker = threads.create_and_start(import_worker, name = "ivoire-library")
+	if worker == nil do state.store(.Failed, .Release)
+}
+
+stop :: proc() {
+	stopping.store(true, .Release)
+	threads.destroy(worker)
+	worker = nil
+	memory.growing_arena_destroy(&arena)
+	songs = nil
+	state.store(.Loading, .Release)
+}
+
+ready :: proc() -> bool {
+	return state.load(.Acquire) == .Ready
+}
+
+failed :: proc() -> bool {
+	return state.load(.Acquire) == .Failed
+}
+
+total :: proc() -> int {
+	if !ready() do return 0
+	return len(songs)
+}
+
+title :: proc(id: int) -> string {
+	if id < 0 || id >= total() do return ""
+	return songs[id].title
+}
+
+count :: proc(id: int) -> int {
+	if id < 0 || id >= total() do return 0
+	return len(songs[id].steps)
+}
+
+chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
+	if step < 0 || step >= count(id) do return {}
+	return songs[id].steps[step][pitch_class(transpose)]
+}
+
+search :: proc(query: string) {
+	if worker == nil do return
+	request := &requests.slots[requests.back]
+	request.length = -1
+	if len(query) <= len(request.bytes) {
+		request.length = len(query)
+		_ = copy(request.bytes[:], query)
+	}
+	publish(&requests)
+}
+
+results :: proc() -> int {
+	if !ready() do return 0
+	_ = adopt(&matches)
+	return matches.slots[matches.front].count
+}
+
+result :: proc(index: int) -> int {
+	if index < 0 || !ready() do return -1
+	current := &matches.slots[matches.front]
+	if index >= current.count do return -1
+	return current.ids[index]
+}
+
+@(private)
+launch_path :: proc(allocator: Allocator) -> (string, bool) {
+	arguments, err := os.command_line_arguments(allocator)
+	if err != .None do return "", false
+	suffixes := [2]string{".html", ".htm"}
+	for path in arguments[min(1, len(arguments)):] {
+		for suffix in suffixes {
+			if len(path) >= len(suffix) && strings.ascii_equal_fold(path[len(path) - len(suffix):], suffix) {
+				return path, true
+			}
+		}
+	}
+	return "", true
+}
+
+@(private)
+load :: proc(allocator: Allocator) -> bool {
+	scratch := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&scratch)
+	temporary := memory.growing_arena_allocator(&scratch)
+	path, path_ok := launch_path(temporary)
+	if !path_ok do return false
+	if path == "" do return true
+
+	html, ok := read_export(path, temporary)
+	if !ok do return false
+	songs = import_html(html, allocator, temporary)
+	return len(songs) > 0
+}
+
+@(private)
+import_worker :: proc() {
+	arena = memory.growing_arena_make(os.page_allocator())
+	allocator := memory.growing_arena_allocator(&arena)
+	if !load(allocator) {
+		state.store(.Failed, .Release)
+		return
+	}
+	for &slot in matches.slots {
+		ids, err := memory.make_slice_non_zeroed(int, len(songs), allocator)
+		if err != .None {
+			state.store(.Failed, .Release)
+			return
+		}
+		for id in 0..<len(songs) {
+			ids[id] = id
+		}
+		slot = {ids, len(songs)}
+	}
+	state.store(.Ready, .Release)
+	if len(songs) == 0 do return
+
+	scratch := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&scratch)
+	temporary := memory.growing_arena_allocator(&scratch)
+	for !stopping.load(.Acquire) {
+		if !adopt(&requests) {
+			threads.sleep(16 * temporal.Millisecond)
+			continue
+		}
+		request := &requests.slots[requests.front]
+		current := &matches.slots[matches.back]
+		current.count = 0
+		if request.length >= 0 {
+			query := strings.trim_space(string(request.bytes[:request.length]))
+			needle, err := strings.to_lower(query, temporary)
+			if err == .None {
+				for song, id in songs {
+					if strings.contains(song.search_title, needle) {
+						current.ids[current.count] = id
+						current.count += 1
+					}
+				}
+			}
+			memory.growing_arena_clear(&scratch)
+		}
+		publish(&matches)
+	}
+}

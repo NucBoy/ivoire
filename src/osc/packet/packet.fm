@@ -1,0 +1,40 @@
+#module packet
+
+Event :: struct {
+	channel, note, velocity: int,
+}
+
+@(private)
+NOTE_HEADER :: "/note\x00\x00\x00,iii\x00\x00\x00\x00"
+
+@(private)
+PEDAL_HEADER :: "/pedal\x00\x00,ii\x00"
+
+@(private)
+PANIC_MESSAGE :: "/panic\x00\x00,\x00\x00\x00"
+
+decode :: proc(data: []u8) -> (Event, bool) {
+	text := string(data)
+	if text == PANIC_MESSAGE do return { note = -3 }, true
+	if len(text) == len(NOTE_HEADER) + 12 && text[:len(NOTE_HEADER)] == NOTE_HEADER {
+		arguments := data[len(NOTE_HEADER):]
+		channel := midi_value(arguments[0:4], 15)
+		note := midi_value(arguments[4:8], 127)
+		velocity := midi_value(arguments[8:12], 127)
+		if channel >= 0 && note >= 0 && velocity >= 0 do return { channel, note, velocity }, true
+	}
+	if len(text) == len(PEDAL_HEADER) + 8 && text[:len(PEDAL_HEADER)] == PEDAL_HEADER {
+		arguments := data[len(PEDAL_HEADER):]
+		channel := midi_value(arguments[0:4], 15)
+		velocity := midi_value(arguments[4:8], 127)
+		if channel >= 0 && velocity >= 0 do return { channel, -1, velocity }, true
+	}
+	return {}, false
+}
+
+@(private)
+midi_value :: proc(field: []u8, maximum: int) -> int {
+	// Every supported value fits in the last byte of a signed big-endian int32.
+	if field[0] != 0 || field[1] != 0 || field[2] != 0 || int(field[3]) > maximum do return -1
+	return int(field[3])
+}

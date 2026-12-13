@@ -1,0 +1,7 @@
+#module midi
+
+#import "internal"
+
+// Channel ranges from 0 to 15. For notes from 0 to 127, velocity zero releases the note.
+// Note -1 carries the CC64 value, -2 resets one channel, and -3 resets all input.
+Event :: internal.Event

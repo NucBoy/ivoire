@@ -1,0 +1,17 @@
+#module product
+
+#import "trame:licence"
+
+SITE_URL :: "https://ivoire.froment.software/"
+PRICING_URL :: SITE_URL + "pricing/"
+SUPPORTER :: "supporter"
+
+LICENCE :: licence.Product{
+	name = "ivoire",
+	title = "Ivoire",
+	version_tag = "IVR1",
+	sign_context = "ivoire-licence-v1\n",
+	file_extension = ".ivoirelicence",
+	public_key = "",
+	editions = {0 = {id = SUPPORTER, title = "Supporter"}},
+}
