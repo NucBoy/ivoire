@@ -1,5 +1,6 @@
 #module ivoiretool
 
+#import "base:target"
 fmt :: #import "std:format"
 #import "std:os"
 time :: #import "std:temporal"
@@ -28,7 +29,7 @@ compile_object :: proc(trame, source, object: string) -> bool {
 			"--collection", fmt.temp("vendor={}/vendor", trame), source, "-o", object})
 }
 
-build :: proc(trame: string) -> bool {
+build :: proc(trame: string, program: string = PROGRAM, object: string = OBJECT) -> bool {
 	native := fmt.temp("{}/build/native/libtrame_native.a", trame)
 	if prebuilt := os.get_env("TRAME_NATIVE_PREBUILT", context.temp_allocator); prebuilt != "" {
 		native = fmt.temp("{}/lib/libtrame_native.a", prebuilt)
@@ -37,13 +38,49 @@ build :: proc(trame: string) -> bool {
 		_ = os.write_standard_error(fmt.temp("Archive native Trame absente : {}.\n", native))
 		return false
 	}
-	if !compile_object(trame, "src", OBJECT) { return false }
-	defer os.remove(OBJECT)
+	if !compile_object(trame, "src", object) { return false }
+	defer os.remove(object)
 	return execute({"cc", "-no-pie", "-Wl,--allow-multiple-definition", "-Wl,--gc-sections",
-			OBJECT, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", PROGRAM})
+			object, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program})
+}
+
+package_linux :: proc(trame: string) -> bool {
+	#if target.OS != .Linux || target.ARCH != .amd64 {
+		_ = os.write_standard_error("Le paquet exige Linux x86-64.\n")
+		return false
+	}
+
+	name :: "ivoire-linux-x86_64"
+	archive :: "build/ivoire-linux-x86_64.tar.gz"
+	stage := os.make_directory_temp("build", ".ivoire-package-*", context.temp_allocator) or err {
+		_ = os.write_standard_error(fmt.temp("Dossier temporaire du paquet : {}.\n", err))
+		return false
+	}
+	defer os.remove_all(stage)
+	directory := fmt.temp("{}/{}", stage, name)
+	program := fmt.temp("{}/ivoire", directory)
+	object := fmt.temp("{}/ivoire.o", stage)
+	temporary_archive := fmt.temp("{}/{}.tar.gz", stage, name)
+	if !execute({"mkdir", "-p", fmt.temp("{}/licenses", directory)}) { return false }
+	if !build(trame, program, object) { return false }
+	// An empty runpath clears the old string before patchelf removes its tag.
+	if !execute({"patchelf", "--set-rpath", "", program}) { return false }
+	if !execute({"patchelf", "--set-interpreter", "/lib64/ld-linux-x86-64.so.2", "--remove-rpath", program}) { return false }
+	if !execute({"strip", "--strip-all", program}) { return false }
+	if !execute({"install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory)}) { return false }
+	if !execute({"install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory)}) { return false }
+	if !execute({"install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory)}) { return false }
+	if !execute({"tar", "-czf", temporary_archive, "-C", stage, name}) { return false }
+	if err := os.rename(temporary_archive, archive); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, err))
+		return false
+	}
+	_ = os.write_standard_output(fmt.temp("{}\n", archive))
+	return true
 }
 
 site :: proc(trame: string) -> bool {
+	if !package_linux(trame) { return false }
 	shop_object :: "build/ivoireshop.o"
 	shop_program :: "build/ivoireshop"
 	output :: "build/site"
@@ -51,7 +88,7 @@ site :: proc(trame: string) -> bool {
 	defer os.remove(shop_object)
 	if !execute({ "cc", "-no-pie", shop_object, "-lm", "-ldl", "-lpthread", "-o", shop_program }) { return false }
 	if !execute({ "mkdir", "-p", output }) { return false }
-	if !execute({ "cp", "-R", "web/.", output }) { return false }
+	if !execute({ "cp", "-R", "web/.", "build/ivoire-linux-x86_64.tar.gz", output }) { return false }
 	return execute({shop_program, "site", "build", "site", output})
 }
 
@@ -78,14 +115,18 @@ main :: proc() {
 	args := os.args[1:]
 	if len(args) == 0 { args = { "build" } }
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
-	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site\n")
+	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package") {
+		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site | package\n")
 		os.exit(2)
 	}
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
 	if args[0] == "site" {
 		if !site(trame) { os.exit(1) }
+		return
+	}
+	if args[0] == "package" {
+		if !package_linux(trame) { os.exit(1) }
 		return
 	}
 	if !build(trame) { os.exit(1) }

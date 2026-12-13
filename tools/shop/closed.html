@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,7 +11,7 @@
 <body>
   <header class="masthead">
     <a class="wordmark" href="../">Ivoire</a>
-    <nav aria-label="Navigation principale"><a href="../#atelier">L’atelier</a></nav>
+    <nav aria-label="Main"><a href="../#atelier">Desktop app</a></nav>
   </header>
   <main>
     <section class="cover closed-cover" aria-labelledby="titre">
@@ -20,7 +20,7 @@
         <img src="../concert.webp" alt="" width="2160" height="1440" fetchpriority="high">
       </picture>
       <div class="cover-content">
-        <p class="eyebrow"><span aria-hidden="true"></span> Boutique en préparation</p>
+        <p class="eyebrow">Shop coming soon</p>
         <h1 id="titre">{{title}}</h1>
         <p class="closed-description">{{description}}</p>
         {{link}}
@@ -29,12 +29,12 @@
     </section>
   </main>
   <footer class="footer spread">
-    <a href="{{seller_url}}">Froment Software</a>
-    <nav aria-label="Informations légales et assistance">
-      <a href="../terms/">Conditions de licence</a>
-      <a href="../refunds/">Remboursements</a>
-      <a href="../privacy/">Confidentialité</a>
-      <a href="../imprint/">Mentions légales</a>
+    <a class="maker" href="{{seller_url}}">By <img src="../froment.png" width="26" height="26" alt=""> <strong>Froment Software</strong></a>
+    <nav aria-label="Legal">
+      <a href="../terms/">Terms</a>
+      <a href="../refunds/">Refunds</a>
+      <a href="../privacy/">Privacy</a>
+      <a href="../imprint/">Imprint</a>
     </nav>
   </footer>
 </body>

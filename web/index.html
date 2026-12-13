@@ -1,47 +1,61 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#110e0c">
-  <title>Ivoire — Atelier de piano jazz</title>
-  <meta name="description" content="Joue les standards de jazz au piano. Importe tes grilles iReal Pro et enregistre tes prises en MIDI.">
+  <meta name="theme-color" content="#20130f">
+  <title>Ivoire — Jazz piano for your desktop</title>
+  <meta name="description" content="Play a jazz cadence in all twelve keys. Download Ivoire for Linux to practise standards, import iReal Pro charts and record MIDI.">
+  <link rel="preload" href="fraunces.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script defer src="player.js"></script>
 </head>
-<body>
-  <header class="masthead masthead-home">
-    <nav aria-label="Navigation principale">
-      <a href="#atelier">L’atelier</a>
-      <a href="pricing/">Supporter <span aria-hidden="true">↗</span></a>
-    </nav>
-  </header>
+<body class="home">
   <main>
-    <section class="cover" aria-labelledby="titre">
+    <section class="cover" aria-labelledby="title">
       <picture class="cover-photo">
         <source media="(max-width: 640px)" srcset="concert-mobile.webp">
         <img src="concert.webp" alt="" width="2160" height="1440" fetchpriority="high">
       </picture>
+      <header class="masthead">
+        <a class="brand" href="#cadence"><span class="piano-mark" aria-hidden="true"></span>Play piano</a>
+        <nav aria-label="Main">
+          <a href="#lesson">Ear training</a>
+          <a href="#atelier">Desktop app</a>
+          <a href="pricing/">Supporter ↗</a>
+        </nav>
+      </header>
       <div class="cover-content">
-        <h1 id="titre">Ivoire</h1>
-        <p class="eyebrow"><span aria-hidden="true"></span> Piano jazz</p>
-        <a class="engraved-link" href="#cadence">Essayer un ii–V–I <span aria-hidden="true">↓</span></a>
-      </div>
-      <a class="photo-credit" href="https://unsplash.com/photos/FjElUqGfbAw">Dolo Iglesias · Unsplash</a>
-    </section>
-
-    <section id="cadence" class="cadence spread" aria-labelledby="cadence-title">
-      <div class="cadence-copy">
-        <p class="eyebrow"><span aria-hidden="true"></span> Do majeur</p>
-        <h2 id="cadence-title">ii–V–I</h2>
-      </div>
-      <div class="instrument">
-        <div class="chords">
-          <button type="button" data-notes="50 57 60 65"><small>ii</small>Dm7</button>
-          <button type="button" data-notes="43 55 59 65"><small>V</small>G7</button>
-          <button type="button" data-notes="48 55 59 64"><small>I</small>Cmaj7</button>
+        <h1 id="title">Ivoire</h1>
+        <p>Jazz piano for your desktop.</p>
+        <div class="cta">
+          <a class="download" href="ivoire-linux-x86_64.tar.gz" download>Download for Linux <span aria-hidden="true">↓</span></a>
+          <a href="#atelier">Preview · x86-64</a>
         </div>
-        <div class="keybed" aria-hidden="true">
+      </div>
+    </section>
+    <section id="cadence" class="spread" aria-label="Interactive piano">
+      <div class="instrument">
+        <div class="console">
+          <h2>ii–V–I</h2>
+          <label>Key
+            <select id="tonic" aria-label="Major key">
+              <option value="0">C major</option><option value="1">D♭ major</option>
+              <option value="2">D major</option><option value="3">E♭ major</option>
+              <option value="4">E major</option><option value="5">F major</option>
+              <option value="6">G♭ major</option><option value="7">G major</option>
+              <option value="8">A♭ major</option><option value="9">A major</option>
+              <option value="10">B♭ major</option><option value="11">B major</option>
+            </select>
+          </label>
+          <button id="play" aria-pressed="false">Play cadence</button>
+        </div>
+        <div class="chords">
+          <button data-notes="50 57 60 65"><small>ii</small><strong>Dm7</strong><span>D F A C</span></button>
+          <button data-notes="43 55 59 65"><small>V</small><strong>G7</strong><span>G B D F</span></button>
+          <button data-notes="48 55 59 64"><small>I</small><strong>Cmaj7</strong><span>C E G B</span></button>
+        </div>
+        <div class="keybed">
           <svg viewBox="0 0 798 133" preserveAspectRatio="none">
             <defs>
               <linearGradient id="ivory" x2="0" y2="1">
@@ -67,28 +81,42 @@
           </svg>
         </div>
         <output aria-live="polite"></output>
-        <noscript>Active JavaScript pour entendre les accords.</noscript>
+        <noscript>Enable JavaScript to play the piano.</noscript>
+      </div>
+      <p class="hint">Tap a chord or play the keys.<span> Try <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> <kbd>H</kbd> <kbd>J</kbd> <kbd>K</kbd> on your keyboard.</span></p>
+    </section>
+    <section id="lesson">
+      <div class="spread duo">
+        <div>
+          <p class="eyebrow">Ear training &nbsp; / &nbsp; Guide tones</p>
+          <h2>Follow two notes.</h2>
+          <p>Listen to the thirds and sevenths. At each change, one note stays put. The other drops by a half step.</p>
+          <button id="guides" aria-pressed="false">Hear the guide tones</button>
+        </div>
+        <div class="score" aria-label="Guide tones for each chord">
+          <b>ii</b><b>V</b><b>I</b>
+          <span data-guide>F</span><span data-guide>F</span><span data-guide>E</span>
+          <span data-guide>C</span><span data-guide>B</span><span data-guide>B</span>
+        </div>
       </div>
     </section>
-
-    <section id="atelier" class="atelier" aria-labelledby="atelier-title">
-      <figure>
-        <img src="clavier.webp" alt="Les touches d’un piano droit, vues de côté" width="1280" height="853" loading="lazy">
-        <figcaption><a href="https://unsplash.com/photos/8QrPJ3Kfie4">Geert Pieters · Unsplash</a></figcaption>
-      </figure>
-      <div class="atelier-copy">
-        <h2 id="atelier-title">Joue tes standards.</h2>
-        <p>Grilles iReal Pro · Jeu et export MIDI</p>
+    <section id="atelier" class="spread duo">
+      <a href="workshop.webp" aria-label="Enlarge the Jazz Workshop screenshot"><img src="workshop.webp" width="1200" height="760" alt="Jazz Workshop showing the notes of Dm7 on the score and piano" loading="lazy"></a>
+      <div>
+        <p class="eyebrow">Inside the desktop app</p>
+        <h2>Bring your songbook.</h2>
+        <p>Import your iReal Pro charts. Play an inversion on your MIDI keyboard and the score follows when you release the chord.</p>
+        <p>Switch between piano, Rhodes and organ. Record a take and save it as a MIDI file.</p>
+        <a class="download" href="ivoire-linux-x86_64.tar.gz" download>Download Ivoire <span aria-hidden="true">↓</span></a>
+        <p class="requirements">Linux x86-64 · Vulkan · PulseAudio or PipeWire</p>
       </div>
     </section>
-
   </main>
   <footer class="footer spread">
-    <a href="https://froment.software">Froment Software</a>
-    <p>Sortie à venir</p>
-    <nav aria-label="Informations légales">
-      <a href="privacy/">Confidentialité</a>
-      <a href="imprint/">Mentions légales</a>
+    <a class="maker" href="https://froment.software">By <img src="froment.png" width="26" height="26" alt=""> <strong>Froment Software</strong></a>
+    <nav aria-label="Credits and legal">
+      <a href="https://unsplash.com/photos/FjElUqGfbAw">Photo · Dolo Iglesias</a>
+      <a href="privacy/">Privacy</a><a href="imprint/">Imprint</a>
     </nav>
   </footer>
 </body>

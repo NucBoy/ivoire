@@ -64,12 +64,12 @@ run_site :: proc(args: []string) -> cli.Exit {
 closed_page_text :: proc(page: site.Page) -> string {
 	switch page.path {
 	case "pricing/index.html":
-		return closed_page("Licence Supporter",
-			"Ivoire reste jouable sans licence.",
-			`<a class="engraved-link" href="../#cadence">Essayer un ii–V–I <span aria-hidden="true">↗</span></a>`)
+		return closed_page("Supporter license",
+			"All playing features work without a license.",
+			`<a class="engraved-link" href="../#cadence">Play the piano <span aria-hidden="true">↗</span></a>`)
 	case "thanks/index.html":
-		return closed_page("Licence indisponible.", "",
-			`<a class="engraved-link" href="../pricing/">Licence Supporter <span aria-hidden="true">↗</span></a>`)
+		return closed_page("License unavailable", "",
+			`<a class="engraved-link" href="../pricing/">Supporter license <span aria-hidden="true">↗</span></a>`)
 	}
 	return page.text
 }

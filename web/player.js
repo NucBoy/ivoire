@@ -1,69 +1,257 @@
-const svg = document.querySelector('#keys');
+const keybed = document.querySelector('#keys');
 const keys = new Map();
+const firstPitch = 36;
+const lastPitch = 67;
+
 function key(x, width, height, pitch, material) {
-  const shape = document.createElementNS(svg.namespaceURI, 'rect');
+  const shape = document.createElementNS(keybed.namespaceURI, 'rect');
   for (const [name, value] of Object.entries({x, width, height, rx: 2, fill: `url(#${material})`})) {
     shape.setAttribute(name, value);
   }
-  svg.append(shape);
+  shape.dataset.pitch = pitch;
+  keybed.append(shape);
   keys.set(pitch, shape);
 }
+
 const whites = [0, 2, 4, 5, 7, 9, 11];
 const whiteKeyCount = 19;
 for (let i = 0; i < whiteKeyCount; i++) {
-  key(i * 42 + 1, 40, 133, 36 + 12 * Math.floor(i / 7) + whites[i % 7], 'ivory');
+  key(i * 42 + 1, 40, 133, firstPitch + 12 * Math.floor(i / 7) + whites[i % 7], 'ivory');
 }
 for (let i = 0; i < whiteKeyCount - 1; i++) {
   if ([2, 6].includes(i % 7)) continue;
-  key(i * 42 + 30, 24, 81, 37 + 12 * Math.floor(i / 7) + whites[i % 7], 'ebony');
+  key(i * 42 + 30, 24, 81, firstPitch + 1 + 12 * Math.floor(i / 7) + whites[i % 7], 'ebony');
+}
+
+const tonic = document.querySelector('#tonic');
+const chords = [...document.querySelectorAll('[data-notes]')];
+const guideLabels = [...document.querySelectorAll('[data-guide]')];
+const output = document.querySelector('output');
+const cadence = {button: document.querySelector('#play'), label: 'Play cadence'};
+const guides = {button: document.querySelector('#guides'), label: 'Hear the guide tones'};
+const letters = 'CDEFGAB';
+const tonicLetters = 'CDDEEFGGAABB';
+const lesson = [
+  {root: 1, suffix: 'm7', notes: [50, 57, 60, 65], guides: [65, 60]},
+  {root: 4, suffix: '7', notes: [43, 55, 59, 65], guides: [65, 59]},
+  {root: 0, suffix: 'maj7', notes: [48, 55, 59, 64], guides: [64, 59]},
+];
+
+function transpose() {
+  stopPlayback();
+  const semitones = Number(tonic.value);
+  const tonicLetter = letters.indexOf(tonicLetters[semitones]);
+  const names = new Map(whites.map((interval, degree) => {
+    const letter = (tonicLetter + degree) % letters.length;
+    const pitchClass = (semitones + interval) % 12;
+    const accidental = (pitchClass - whites[letter] + 18) % 12 - 6;
+    return [pitchClass, letters[letter] + (accidental === 1 ? '♯' : accidental === -1 ? '♭' : '')];
+  }));
+  const name = pitch => names.get(pitch % 12);
+  // Move both guide lines together so every tonic keeps the same voice leading.
+  const shift = 65 + semitones > lastPitch ? semitones - 12 : semitones;
+  const voicings = lesson.map((chord, index) => {
+    const [bass, ...upper] = chord.notes.map(pitch => pitch + shift);
+    const lowNote = bass < firstPitch ? bass + 12 : bass;
+    // Keep the doubled root distinct when the bass must move up an octave.
+    const pitches = [lowNote, ...upper.map(pitch => pitch === lowNote ? pitch + 12 : pitch)]
+      .sort((left, right) => left - right);
+    const button = chords[index];
+    button.dataset.notes = pitches.join(' ');
+    button.querySelector('strong').textContent =
+      names.get((semitones + whites[chord.root]) % 12) + chord.suffix;
+    button.querySelector('span').textContent = pitches.map(name).join(' · ');
+    return {button, pitches, guides: chord.guides.map(pitch => pitch + shift)};
+  });
+  const guideNotes = [0, 1].flatMap(voice => voicings.map(chord => chord.guides[voice]));
+  guideLabels.forEach((label, index) => { label.textContent = name(guideNotes[index]); });
+  return voicings;
 }
 
 let audio;
-let current;
-const buttons = document.querySelectorAll('[data-notes]');
-const output = document.querySelector('output');
-for (const button of buttons) {
-  button.addEventListener('click', async () => {
-    try {
-      audio ??= new AudioContext();
-      await audio.resume();
-      output.textContent = '';
-      const start = audio.currentTime;
-      if (current) current.gain.setTargetAtTime(0, start, 0.02);
-      const bus = audio.createGain();
-      bus.connect(audio.destination);
-      current = bus;
-      for (const b of buttons) b.classList.toggle('playing', b === button);
-      const notes = button.dataset.notes.split(' ').map(Number);
-      for (const [pitch, shape] of keys) {
-        shape.classList.toggle('sounding', notes.includes(pitch));
-      }
-      for (const [index, note] of notes.entries()) {
-        const attack = start + index * 0.018;
-        const frequency = 440 * 2 ** ((note - 69) / 12);
-        for (const [partial, volume] of [[1, .10], [2, .042], [3, .018], [5, .006]]) {
-          const tone = audio.createOscillator();
-          const envelope = audio.createGain();
-          tone.frequency.value = frequency * partial;
-          envelope.gain.setValueAtTime(0, attack);
-          envelope.gain.linearRampToValueAtTime(volume, attack + .009);
-          envelope.gain.exponentialRampToValueAtTime(.0001, attack + 3 / Math.sqrt(partial));
-          tone.connect(envelope).connect(bus);
-          tone.start(attack);
-          tone.stop(attack + 3.1);
-          if (index === notes.length - 1 && partial === 1) {
-            tone.onended = () => {
-              bus.disconnect();
-              if (current !== bus) return;
-              current = null;
-              button.classList.remove('playing');
-              for (const shape of keys.values()) shape.classList.remove('sounding');
-            };
-          }
-        }
-      }
-    } catch {
-      output.textContent = 'Le navigateur ne peut pas lire le son.';
+let resuming;
+let playback;
+const held = new Map();
+const pointers = new Map();
+const keyboard = new Map();
+
+function updateKeys() {
+  const column = chords.indexOf(playback?.button);
+  guideLabels.forEach((label, index) => {
+    label.classList.toggle('playing', index % 3 === column);
+  });
+  for (const [pitch, shape] of keys) {
+    shape.classList.toggle('sounding', held.has(pitch) || (playback?.pitches.includes(pitch) ?? false));
+  }
+}
+
+function audioError() {
+  stopPlayback();
+  releaseInput();
+  output.textContent = 'This browser cannot play audio.';
+}
+
+function play(action) {
+  try {
+    audio ??= new AudioContext();
+    if (audio.state !== 'running' && !resuming) {
+      resuming = audio.resume().catch(audioError).finally(() => { resuming = undefined; });
     }
+    output.textContent = '';
+    action();
+  } catch {
+    audioError();
+  }
+}
+
+function sound(pitch, attack) {
+  const bus = audio.createGain();
+  bus.connect(audio.destination);
+  const frequency = 440 * 2 ** ((pitch - 69) / 12);
+  const end = attack + 3.1;
+  const tones = [];
+  for (const [partial, volume] of [[1, .10], [2, .042], [3, .018], [5, .006]]) {
+    const tone = audio.createOscillator();
+    const envelope = audio.createGain();
+    tone.frequency.value = frequency * partial;
+    envelope.gain.setValueAtTime(0, attack);
+    envelope.gain.linearRampToValueAtTime(volume, attack + .009);
+    envelope.gain.exponentialRampToValueAtTime(.0001, attack + 3 / Math.sqrt(partial));
+    tone.connect(envelope).connect(bus);
+    tone.start(attack);
+    tone.stop(end);
+    tones.push(tone);
+  }
+  tones[0].onended = () => { bus.disconnect(); };
+  return () => {
+    const now = audio.currentTime;
+    if (now >= end) return;
+    if (now <= attack) bus.gain.setValueAtTime(0, now);
+    else bus.gain.setTargetAtTime(0, now, .02);
+    for (const tone of tones) tone.stop(Math.min(end, now + .12));
+  };
+}
+
+function setControl(control, active) {
+  control.button.textContent = active ? 'Stop' : control.label;
+  control.button.setAttribute('aria-pressed', String(active));
+}
+
+function stopPlayback() {
+  if (!playback) return;
+  clearTimeout(playback.timer);
+  for (const release of playback.voices) release();
+  playback.button.classList.remove('playing');
+  if (playback.control) setControl(playback.control, false);
+  playback = undefined;
+  updateKeys();
+}
+
+function playStep(sequence, index, control) {
+  stopPlayback();
+  const chord = sequence[index];
+  const pitches = control === guides ? chord.guides : chord.pitches;
+  const start = audio.currentTime;
+  const hasNext = index + 1 < sequence.length;
+  playback = {button: chord.button, control, pitches, voices: []};
+  pitches.forEach((pitch, order) => {
+    playback.voices.push(sound(pitch, start + (control === guides ? 0 : order * .018)));
+  });
+  chord.button.classList.add('playing');
+  if (control) setControl(control, true);
+  updateKeys();
+  playback.timer = setTimeout(() => {
+    if (hasNext) play(() => playStep(sequence, index + 1, control));
+    else stopPlayback();
+  }, hasNext ? 1100 : 3200);
+}
+
+let voicings = transpose();
+tonic.addEventListener('change', () => { voicings = transpose(); });
+chords.forEach((button, index) => {
+  button.addEventListener('click', () => play(() => playStep([voicings[index]], 0)));
+});
+for (const control of [cadence, guides]) {
+  setControl(control, false);
+  control.button.addEventListener('click', () => {
+    if (playback?.control === control) stopPlayback();
+    else play(() => playStep(voicings, 0, control));
   });
 }
+
+function releasePitch(pitch) {
+  const note = held.get(pitch);
+  if (!note) return;
+  note.sources--;
+  if (note.sources === 0) {
+    note.release();
+    held.delete(pitch);
+  }
+}
+
+function setInput(inputs, id, pitch) {
+  const previous = inputs.get(id);
+  if (previous === pitch) return;
+  releasePitch(previous);
+  inputs.set(id, pitch);
+  if (pitch !== undefined) {
+    play(() => {
+      const note = held.get(pitch);
+      if (note) note.sources++;
+      else held.set(pitch, {sources: 1, release: sound(pitch, audio.currentTime)});
+    });
+  }
+  updateKeys();
+}
+
+function releaseInput() {
+  for (const note of held.values()) note.release();
+  held.clear();
+  pointers.clear();
+  keyboard.clear();
+  updateKeys();
+}
+
+function endInput(inputs, id) {
+  setInput(inputs, id, undefined);
+  inputs.delete(id);
+}
+
+const svg = keybed.ownerSVGElement;
+svg.style.touchAction = 'none';
+
+function pointerPitch(event) {
+  const shape = document.elementFromPoint(event.clientX, event.clientY);
+  return shape?.parentNode === keybed ? Number(shape.dataset.pitch) : undefined;
+}
+
+svg.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  svg.setPointerCapture(event.pointerId);
+  pointers.set(event.pointerId, undefined);
+  setInput(pointers, event.pointerId, pointerPitch(event));
+});
+svg.addEventListener('pointermove', event => {
+  if (pointers.has(event.pointerId)) setInput(pointers, event.pointerId, pointerPitch(event));
+});
+for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  svg.addEventListener(type, event => endInput(pointers, event.pointerId));
+}
+
+const computerKeys = new Map([...'AWSEDFTGYHUJK'].map((letter, index) => [`Key${letter}`, 48 + index]));
+window.addEventListener('keydown', event => {
+  const pitch = computerKeys.get(event.code);
+  if (pitch === undefined || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey ||
+      event.target.isContentEditable || event.target.matches?.('input, select, textarea')) return;
+  event.preventDefault();
+  if (!event.repeat) setInput(keyboard, event.code, pitch);
+});
+window.addEventListener('keyup', event => endInput(keyboard, event.code));
+window.addEventListener('blur', releaseInput);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    stopPlayback();
+    releaseInput();
+  }
+});

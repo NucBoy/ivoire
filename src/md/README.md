@@ -27,8 +27,11 @@ The lower edge shows the travel of each switch. A selected switch sits lower and
 show the key colors without drawing a filament at a scale where it looks like a symbol.
 Amber requests a chord, blue confirms it and ruby warns of an outside note. Only the player's
 held keys drive the feedback. Playback and sustain cannot earn a correct chord.
-A visitor can hear and compare a ii–V–I before installing anything.
-The website links to the shop and states when a release or checkout is unavailable.
+A visitor can play the keys, transpose a major ii–V–I, and isolate the two inner voices.
+Keep the piano within reach on the opening screen. The same voicings drive the chord names,
+the highlighted keys and the listening exercise. Lowercase ii denotes the minor chord.
+The website offers the Linux preview directly. The archive contains the application and its font
+licenses, not the Nix build environment. The optional shop stays separate from the download.
 
 MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
 so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.

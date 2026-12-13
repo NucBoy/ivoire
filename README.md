@@ -66,12 +66,15 @@ The website is the only planned sales channel. Checkout and production licence v
 nix develop
 ./build.sh test
 ./build/ivoiretool screenshot
+./build/ivoiretool package
 ./build/ivoiretool site
 nix flake check
 ```
 
 The tests render offscreen. The screenshot goes to `build/ivoire.png`. The website goes to `build/site/`.
+The Linux preview archive is `build/ivoire-linux-x86_64.tar.gz`. See the [runtime requirements](tools/ivoiretool/README-linux.md).
 
 The cabinet uses a tinted crop of [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer) from Poly Haven (CC0).
 The display typeface is Cormorant Garamond, under the [SIL Open Font License](src/assets/OFL.txt).
 The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.
+The website uses [Fraunces](web/fraunces-OFL.txt) and [DM Sans](web/dm-sans-OFL.txt).
