@@ -202,7 +202,7 @@ import_link :: proc(
 }
 
 @(private)
-split_song :: proc(text: string) -> (title, music: string, scrambled: bool) {
+split_song :: proc(text: string) -> (title, composer, music: string, scrambled: bool) {
 	fields: [16]string
 	part, rest, more := strings.cut_byte(text, '=')
 	field_count := 0
@@ -213,17 +213,18 @@ split_song :: proc(text: string) -> (title, music: string, scrambled: bool) {
 		part, rest, more = strings.cut_byte(rest, '=')
 	}
 	title = strings.trim_space(fields[0])
-	if title == "" || field_count < 6 do return "", "", false
+	if title == "" || field_count < 6 do return "", "", "", false
+	composer = strings.trim_space(fields[1])
 	for field in fields[4:field_count] {
 		if strings.has_prefix(field, MUSIC_PREFIX) {
-			return title, field[len(MUSIC_PREFIX):], true
+			return title, composer, field[len(MUSIC_PREFIX):], true
 		}
 	}
 	if field_count == 6 {
 		meter, ok := strconv.parse_int(fields[4], 10)
-		if fields[4] == "n" || (ok && meter > 0) do return title, fields[5], false
+		if fields[4] == "n" || (ok && meter > 0) do return title, composer, fields[5], false
 	}
-	return "", "", false
+	return "", "", "", false
 }
 
 @(private)

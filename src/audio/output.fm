@@ -1,0 +1,201 @@
+#+build linux, windows
+
+#module audio
+
+#import "std:sync"
+#import "metronome"
+#import "synth"
+
+@(private)
+Lifecycle :: enum u32 {
+	Idle,
+	Starting,
+	Running,
+	Stopping,
+	Restarting,
+}
+
+@(private)
+Command :: struct {
+	generation: u64,
+	note, velocity, instrument: u8,
+	start_bar: bool,
+}
+
+@(private)
+COMMAND_COUNT :: 1024
+
+@(private)
+BLOCK_FRAMES :: 240
+
+@(private)
+lifecycle: Atomic(Lifecycle)
+
+@(private)
+generation: Atomic(u64)
+
+@(private)
+command_storage: [COMMAND_COUNT]Command
+
+@(private)
+commands: sync.Spsc_Ring(Command)
+
+@(private)
+current_instrument: int
+
+@(private)
+current_volume: Atomic(i32) = 80
+
+// The interface is the only producer. The worker opens and closes the stream asynchronously.
+start :: proc() {
+	for {
+		state := lifecycle.load(.Acquire)
+		switch state {
+		case .Idle:
+			commands, _ = sync.spsc_make(command_storage[:])
+			lifecycle.store(.Starting, .Release)
+			if !start_worker() {
+				lifecycle.store(.Idle, .Release)
+			}
+			return
+		case .Stopping:
+			_, changed := lifecycle.compare_exchange(.Stopping, .Restarting, .Acq_Rel, .Acquire)
+			if changed do return
+		case:
+			return
+		}
+	}
+}
+
+stop :: proc() {
+	set_metronome(0)
+	silence()
+	for {
+		state := lifecycle.load(.Acquire)
+		if state == .Idle || state == .Stopping do return
+		_, changed := lifecycle.compare_exchange(state, .Stopping, .Acq_Rel, .Acquire)
+		if changed do return
+	}
+}
+
+available :: proc() -> bool {
+	return lifecycle.load(.Acquire) == .Running
+}
+
+configure :: proc(instrument: int, volume: int) {
+	current_instrument = clamp(instrument, 0, 2)
+	current_volume.store(i32(clamp(volume, 0, 100)), .Relaxed)
+}
+
+note_on :: proc(note: int, velocity: int) {
+	if velocity < 1 || velocity > 127 do return
+	send_note(note, velocity)
+}
+
+metronome_note_on :: proc(note, velocity: int) {
+	if velocity < 1 || velocity > 127 do return
+	send_note(note, velocity, start_bar = true)
+}
+
+note_off :: proc(note: int) {
+	send_note(note, 0)
+}
+
+silence :: proc() {
+	_ = generation.add(1, .Acq_Rel)
+}
+
+@(private)
+send_note :: proc(note, velocity: int, start_bar: bool = false) {
+	if note < 0 || note >= synth.MIDI_NOTES do return
+	state := lifecycle.load(.Acquire)
+	if state != .Starting && state != .Running && state != .Restarting do return
+	command := Command{
+		generation = generation.load(.Relaxed),
+		note = u8(note),
+		velocity = u8(velocity),
+		instrument = u8(current_instrument),
+		start_bar = start_bar,
+	}
+	if !sync.spsc_try_push(&commands, command) {
+		// Invalidate older events so dropping a note-off cannot leave a note sounding.
+		silence()
+	}
+}
+
+@(private)
+apply_commands :: proc(mixer: ^synth.Synth, clock: ^metronome.Clock, last_generation: ^u64) -> bool {
+	count := sync.spsc_count(&commands)
+	active_generation := generation.load(.Acquire)
+	cleared := last_generation^ != active_generation
+	if cleared {
+		synth.clear_voices(mixer)
+		last_generation^ = active_generation
+	}
+	for _ in 0..<count {
+		command, received := sync.spsc_try_pop(&commands)
+		if !received do break
+		if command.generation != active_generation do continue
+		// The click starts in the same block as the first note of the demonstration.
+		if command.start_bar do clock^ = {}
+		if command.velocity == 0 {
+			synth.release_voice(mixer, int(command.note))
+		} else {
+			synth.start_voice(mixer, int(command.note), int(command.velocity), int(command.instrument))
+		}
+	}
+	return cleared
+}
+
+@(private)
+run_worker :: proc() {
+	for {
+		if lifecycle.load(.Acquire) == .Starting {
+			stream: Audio_Stream
+			if open_stream(&stream) {
+				play_stream(&stream)
+				close_stream(&stream)
+			}
+		}
+		for {
+			state := lifecycle.load(.Acquire)
+			next := Lifecycle.Idle
+			if state == .Restarting do next = .Starting
+			_, changed := lifecycle.compare_exchange(state, next, .Acq_Rel, .Acquire)
+			if !changed do continue
+			if next == .Idle do return
+			break
+		}
+	}
+}
+
+@(private)
+play_stream :: proc(stream: ^Audio_Stream) {
+	click := metronome.wood_click()
+	metronome_position.store(0, .Release)
+	_, ready := lifecycle.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
+	if !ready do return
+	mixer: synth.Synth
+	clock: metronome.Clock
+	last_run: u64
+	samples: [BLOCK_FRAMES]synth.Stereo_Frame
+	last_generation := generation.load(.Acquire)
+	for lifecycle.load(.Acquire) == .Running {
+		if !wait_stream(stream) || lifecycle.load(.Acquire) != .Running do return
+		cleared := apply_commands(&mixer, &clock, &last_generation)
+		request := metronome_request.load(.Acquire)
+		run := request >> 8
+		bpm := int(request & 0xff)
+		// During practice, keep the queued frames so a chord change cannot drop part of a beat.
+		if cleared && bpm == 0 && !flush_stream(stream) do return
+		if run != last_run {
+			clock = {}
+			last_run = run
+		}
+		volume := int(current_volume.load(.Relaxed))
+		synth.render(&mixer, samples[:], volume)
+		metronome.mix(&clock, &click, samples[:], bpm, volume)
+		if !write_stream(stream, &samples) do return
+		metronome_position.store((run << 8) | u64(clock.beat), .Release)
+	}
+}

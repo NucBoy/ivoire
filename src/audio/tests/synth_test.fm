@@ -31,8 +31,8 @@ test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_blends_both_adjacent_layers :: proc(t: ^testing.T) {
-	velocities := [5]int{32, 52, 72, 92, 112}
-	waves: [5][2400]synth.Stereo_Frame
+	velocities := [9]int{32, 42, 52, 62, 72, 82, 92, 102, 112}
+	waves: [9][2400]synth.Stereo_Frame
 	for velocity, index in velocities {
 		mixer: synth.Synth
 		synth.start_voice(&mixer, 69, velocity, 0)
@@ -44,7 +44,7 @@ test_piano_blends_both_adjacent_layers :: proc(t: ^testing.T) {
 			frame.right /= gain
 		}
 	}
-	midpoints := [2]int{1, 3}
+	midpoints := [4]int{1, 3, 5, 7}
 	for middle in midpoints {
 		error_energy := f64(0)
 		for frame, index in waves[middle] {

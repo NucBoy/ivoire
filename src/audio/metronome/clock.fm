@@ -1,0 +1,50 @@
+#module metronome
+
+#import "std:math"
+#import "../synth"
+
+BEAT_UNITS :: 60 * synth.SAMPLE_RATE
+CLICK_FRAMES :: synth.SAMPLE_RATE * 24 / 1000
+
+Clock :: struct {
+	beat: int,
+	phase: int,
+	click_frame: int,
+}
+
+Wood_Click :: [CLICK_FRAMES]f32
+
+wood_click :: proc() -> Wood_Click {
+	click: Wood_Click
+	for &sample, frame in click {
+		seconds := f64(frame) / synth.SAMPLE_RATE
+		fade := min(1.0, f64(CLICK_FRAMES - 1 - frame) / 96.0)
+		// Inharmonic modes decay at different rates, as they do in a struck wood block.
+		body := math.sin_f64(2 * math.PI * 1060 * seconds) * math.exp_f64(-220 * seconds)
+		edge := math.sin_f64(2 * math.PI * 1775 * seconds) * math.exp_f64(-340 * seconds)
+		strike := math.sin_f64(2 * math.PI * 2910 * seconds) * math.exp_f64(-1100 * seconds)
+		sample = f32(fade * (0.62 * body + 0.30 * edge + 0.08 * strike))
+	}
+	return click
+}
+
+mix :: proc(clock: ^Clock, click: ^Wood_Click, samples: []synth.Stereo_Frame, bpm, volume: int) {
+	if bpm <= 0 do return
+	level := (f32(volume) / 100) * 0.24
+	for &frame in samples {
+		// Carry the phase remainder so fractional frames never accumulate into timing error.
+		if clock.beat == 0 || clock.phase >= BEAT_UNITS {
+			clock.phase %= BEAT_UNITS
+			clock.beat = clock.beat % 4 + 1
+			clock.click_frame = 0
+		}
+		if clock.click_frame < CLICK_FRAMES {
+			gain: f32 = clock.beat == 1 ? 1.0 : 0.55
+			value := click^[clock.click_frame] * gain * level
+			frame.left = clamp(frame.left + value, -1.0, 1.0)
+			frame.right = clamp(frame.right + value, -1.0, 1.0)
+			clock.click_frame += 1
+		}
+		clock.phase += bpm
+	}
+}

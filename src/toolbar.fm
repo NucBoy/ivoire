@@ -1,0 +1,137 @@
+#module main
+
+fmt :: #import "std:format"
+#import "trame:i18n"
+#import "trame:font"
+#import "trame:draw"
+
+voices :: [3]string{"Piano", "Rhodes", "Organ"}
+VOLUME_TRAVEL :: 176
+VOLUME_THUMB_WIDTH :: 21
+VOLUME_THUMB_HEIGHT :: 20
+VOLUME_THUMB_INSET :: 2
+
+toolbar :: proc(w: int) {
+	y := key_top() - 63
+	shadow(20, y+1, w-40, 47, 3, 5, 0x170903cc)
+	shade(20, y, w-40, 48, 3, 0x9b7750ff, 0x4c3522ff)
+	shade(21, y+1, w-42, 44, 2, 0x35312bff, 0x211c19ff)
+	shade(22, y+44, w-44, 3, 0, 0x451b20ff, 0x643139ff)
+	slotted_pin(31, y+23)
+	slotted_pin(w-31, y+23)
+
+	voice_register(47, y)
+	rail_divider(293, y)
+	volume_fader(312, y)
+	rail_divider(514, y)
+	sustain_switch(532, y)
+	if p.free {
+		adjust(w-218, y+6, 166, fmt.temp("Octave {}", p.octave), .Octave, 1)
+	} else {
+		rail_divider(w-277, y)
+		feedback_lamp(w-261, y+24, amber, !p.matched && p.outside == 0, i18n.tr("Target"))
+		feedback_lamp(w-193, y+24, sapphire, p.matched, i18n.tr("Correct"))
+		feedback_lamp(w-123, y+24, ruby, p.outside > 0, i18n.tr("Wrong note"))
+	}
+}
+
+rail_divider :: proc(x, y: int) {
+	rect(x, y+7, 1, 32, 0, 0x16110e)
+	rect(x+1, y+7, 1, 32, 0, 0x4a3f34)
+}
+
+rail_mark :: proc(x, y: int, text: string) {
+	label(x, y+1, 11, 0x120e0c, text)
+	label(x, y, 11, 0xcfb695, text)
+}
+
+voice_register :: proc(x, y: int) {
+	key_w :: 76
+	width :: key_w * len(voices)
+	rail_mark(x, y+2, i18n.tr("REGISTER"))
+	rect(x-2, y+15, width+4, 27, 3, 0x71583d)
+	rect(x-1, y+16, width+2, 25, 2, 0x170e0c)
+	rect(x+1, y+17, width-2, 4, 1, 0x541e23)
+	for voice, index in voices {
+		left := x + index*key_w
+		selected := p.instrument == index
+		hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, key_w, 27)
+		top := y + (selected ? 21 : 17)
+		face: u32 = selected ? 0xdfc79f : hover ? 0xf6e8cd : 0xe9dcc3
+		shadow(left+1, top+2, key_w-2, y+40-top, 2, 2, 0x12090788)
+		shade(left+1, top, key_w-2, y+40-top, 2, 0xb18d60ff, 0x72583dff)
+		shade(left+1, top, key_w-2, 18, 2, (face << 8) | 255, selected ? 0xd1b48cff : 0xd9c7a9ff)
+		if selected {
+			shade(left+1, top, key_w-2, 4, 1, 0x45312344, 0x45312300)
+			rect(left+key_w/2-9, y+18, 18, 2, 1, 0xad6650)
+		} else {
+			rect(left+3, top, key_w-6, 1, 0, 0xf7ebd3)
+		}
+		center_label(left, top, key_w, 18, 13, selected ? 0x562b26 : ink, i18n.tr(voice))
+		region(left, y+15, key_w, 27, .Voice, index)
+	}
+}
+
+volume_position :: proc() -> int { return (p.volume*VOLUME_TRAVEL+50)/100 }
+
+volume_fader :: proc(x, y: int) {
+	rail_mark(x, y+2, i18n.tr("VOLUME"))
+	value := fmt.temp("{} %", p.volume)
+	width := int(font.text_width(&surface.fonts, surface.face, 11, value))
+	rail_mark(x+VOLUME_TRAVEL-width, y+2, value)
+	for tick in 0..<11 {
+		mark := x + tick*VOLUME_TRAVEL/10
+		long := tick % 5 == 0
+		rect(mark, y+35, 1, long ? 7 : 4, 0, long ? 0xcbac7b : 0x836b50)
+	}
+	half_thumb :: VOLUME_THUMB_WIDTH/2
+	rect(x-half_thumb, y+22, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH, 11, 3, 0x665238)
+	shade(x-half_thumb+1, y+22, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH-2, 10, 3, 0x100b09ff, 0x211611ff)
+	rect(x-half_thumb+3, y+26, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH-6, 3, 1, 0x0d0807)
+
+	left := x + volume_position() - half_thumb
+	top := y+15+VOLUME_THUMB_INSET
+	gripped := pointer_down && volume_drag != nil
+	hover := !(p.menu || p.licence || p.ports) && inside(left, top, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT)
+	shadow(left, y+20, VOLUME_THUMB_WIDTH, 16, 2, 3, 0x090604cc)
+	rect(left, top, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT, 2, 0x110b08)
+	shade(left+1, top, VOLUME_THUMB_WIDTH-2, VOLUME_THUMB_HEIGHT-2, 2, 0xb09262ff, 0x5e4930ff)
+	shade(left+2, y+18, VOLUME_THUMB_WIDTH-4, 14, 1,
+		gripped || hover ? 0xaa8e63ff : 0x8e7755ff, 0x776044ff)
+	for ridge in 0..<3 {
+		groove := left+6+ridge*4
+		rect(groove, y+21, 1, 9, 0, 0x51412e)
+		rect(groove+1, y+21, 1, 9, 0, 0xb2986c)
+	}
+	region(x-half_thumb, y+15, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH, 27, .Volume)
+}
+
+sustain_switch :: proc(x, y: int) {
+	rail_mark(x, y+2, i18n.tr("SUSTAIN"))
+	hover := !(p.menu || p.licence || p.ports) && inside(x-3, y+1, 142, 41)
+	shade(x, y+15, 54, 25, 8, 0x9f8056ff, 0x58422dff)
+	shade(x+1, y+16, 52, 23, 7, 0x130c0aff, 0x2d1f17ff)
+	rect(x+6, y+22, 42, 10, 5, 0x130b09)
+
+	// The handle pivots around the same pin in both latch positions.
+	pin := x+27
+	tip := pin + (p.pedal ? 12 : -12)
+	dc := &surface.drawing
+	draw.line(dc, {f32(pin+1), f32(y+31)}, {f32(tip+1), f32(y+25)}, 7, draw.hex(0x0e0807ff))
+	draw.line(dc, {f32(pin), f32(y+30)}, {f32(tip), f32(y+24)}, 5, draw.hex(0x997d54ff))
+	rect(pin-4, y+27, 8, 8, 4, 0x322319)
+	shade(pin-3, y+27, 6, 6, 3, 0x9c835eff, 0x5c4832ff)
+	rect(tip-7, y+19, 14, 12, 4, 0x2c1c14)
+	shade(tip-6, y+18, 12, 11, 3, hover ? 0xe7d2abff : 0xcbb58fff, 0xa1845eff)
+	rect(tip-4, y+20, 8, 1, 0, 0xead8b4)
+	rect(x+64, y+18, 49, 19, 3, 0x614d39)
+	rect(x+65, y+19, 47, 17, 2, 0x241d19)
+	center_label(x+64, y+18, 49, 19, 11, muted, i18n.tr("Space"))
+	lamp(x+129, y+27, amber, p.pedal || p.pedals != 0)
+	region(x-3, y+1, 142, 41, .Pedal)
+}
+
+feedback_lamp :: proc(x, y: int, tint: Lamp, lit: bool, text: string) {
+	lamp(x, y, tint, lit)
+	label(x+13, y-8, 12, lit ? paper : muted, text)
+}

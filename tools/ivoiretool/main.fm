@@ -5,7 +5,11 @@ fmt :: #import "std:format"
 #import "std:os"
 time :: #import "std:temporal"
 
-PROGRAM :: "build/ivoire"
+#if target.OS == .Windows {
+	PROGRAM :: "build/ivoire.exe"
+} else {
+	PROGRAM :: "build/ivoire"
+}
 OBJECT :: "build/ivoire.o"
 SCREENSHOT :: "build/ivoire.png"
 
@@ -95,14 +99,17 @@ site :: proc(trame: string) -> bool {
 }
 
 offscreen :: proc(path: string = "") -> bool {
-	driver := os.get_env("TRAME_TEST_LAVAPIPE", context.temp_allocator)
-	if driver != "" {
-		env := fmt.temp("VK_DRIVER_FILES={}", driver)
-		if path == "" { return execute({ "env", env, PROGRAM, "--test" }, 30 * time.Second) }
-		return execute({"env", env, PROGRAM, "--screenshot", path}, 30 * time.Second)
+	#if target.OS == .Linux {
+		driver := os.get_env("TRAME_TEST_LAVAPIPE", context.temp_allocator)
+		if driver != "" {
+			env := fmt.temp("VK_DRIVER_FILES={}", driver)
+			if path == "" { return execute({ "env", env, PROGRAM, "--test" }, 30 * time.Second) }
+			return execute({"env", env, PROGRAM, "--screenshot", path}, 30 * time.Second)
+		}
 	}
-	if path == "" { return execute({ PROGRAM, "--test" }, 30 * time.Second) }
-	return execute({PROGRAM, "--screenshot", path}, 30 * time.Second)
+	timeout :: target.OS == .Windows ? 150 * time.Second : 30 * time.Second
+	if path == "" { return execute({ PROGRAM, "--test" }, timeout) }
+	return execute({PROGRAM, "--screenshot", path}, timeout)
 }
 
 test :: proc() -> bool {
@@ -123,20 +130,27 @@ main :: proc() {
 	}
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
+	#if target.OS == .Windows {
+		if !run_windows(trame, args) { os.exit(1) }
+	} else {
+		if !run_linux(trame, args) { os.exit(1) }
+	}
+}
+
+run_linux :: proc(trame: string, args: []string) -> bool {
 	if args[0] == "site" {
-		if !site(trame) { os.exit(1) }
-		return
+		return site(trame)
 	}
 	if args[0] == "package" {
-		if !package_linux(trame) { os.exit(1) }
-		return
+		return package_linux(trame)
 	}
-	if !build(trame) { os.exit(1) }
+	if !build(trame) { return false }
 	switch args[0] {
 	case "test":
-		if !test() { os.exit(1) }
+		return test()
 	case "screenshot":
 		path := len(args) == 2 ?args[1]: SCREENSHOT
-		if !offscreen(path) { os.exit(1) }
+		return offscreen(path)
 	}
+	return true
 }

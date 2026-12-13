@@ -1,5 +1,7 @@
 #module main
 
+#import "jazz"
+
 test_piano :: proc() -> bool {
 	defer p = {}
 	screen_w, screen_h = 1200, 760
@@ -88,5 +90,83 @@ test_piano :: proc() -> bool {
 	search_text("blue bossa")
 	if found() != 1 { return false }
 	search_key(28)
-	return !p.menu && p.step == 0
+	if p.menu || p.step != 0 { return false }
+	return test_melody_practice() && test_melody_playback()
+}
+
+test_melody_practice :: proc() -> bool {
+	p = {}
+	line := melody(0)
+	if p.hand != .Left || computer_pitch(melody_codes[0]) != 0 { return false }
+	activate(.Hand, int(Hand.Right))
+	first := piano_key_code(.N8)
+	if computer_pitch(first) != line[0] { return false }
+	key(melody_codes[1], true)
+	if p.outside != 1 || p.melody_step != 0 { return false }
+	key(melody_codes[1], false)
+	if p.outside != 0 { return false }
+	activate(.Pedal, 0)
+	key(first, true)
+	key(first, false)
+	if p.melody_step != 1 || !p.ringing[line[0]] { return false }
+	for i in 1..<len(line) {
+		key(melody_codes[i], true)
+		if p.matched != (i == len(line)-1) || p.step != 0 { return false }
+		key(melody_codes[i], false)
+	}
+	if p.step != 1 || p.melody_step != 0 || !p.pedal { return false }
+	activate(.Pedal, 0)
+	activate(.Step, 0)
+	activate(.Shift, -1)
+	for note, i in melody(0) {
+		if note < jazz.MELODY_LOW || note >= jazz.MELODY_LOW+12 || (note+1)%12 != line[i]%12 { return false }
+	}
+
+	activate(.Hand, int(Hand.Both))
+	key(first, true)
+	if p.outside != 1 || p.melody_step != 0 { return false }
+	key(first, false)
+	chord := chart(0)
+	for note in chord.notes { key(codes[note-60], true) }
+	key(first, true)
+	key(first, false)
+	if p.melody_step != 1 { return false }
+	key(codes[chord.notes[0]-60], false)
+	if p.melody_step != 0 { return false }
+	key(codes[chord.notes[0]-60], true)
+	for code in melody_codes {
+		key(code, true)
+		key(code, false)
+	}
+	if !p.matched || p.step != 0 { return false }
+	for note in chord.notes { key(codes[note-60], false) }
+	return p.step == 1 && !p.matched && p.outside == 0
+}
+
+test_melody_playback :: proc() -> bool {
+	p = {}
+	p.tempo = 120
+	line := melody(0)
+	activate(.Hand, int(Hand.Right))
+	transport(.Example)
+	at := p.started
+	left := chart(0).notes[0]
+	if !p.automatic[line[0]] || p.automatic[left] || p.melody_step != 0 { return false }
+	tick(at + 666)
+	if p.automatic[line[0]] || !p.automatic[line[1]] { return false }
+	tick(at + 1333)
+	if p.automatic[line[1]] || !p.automatic[line[2]] { return false }
+	tick(at + 2000)
+	if p.mode != .Idle || p.automatic[line[2]] || p.step != 0 { return false }
+	activate(.Hand, int(Hand.Both))
+	transport(.Sequence)
+	tick(p.started + 1333)
+	if !p.automatic[left] || !p.automatic[line[2]] || p.matched { return false }
+	tick(p.deadline)
+	if p.step != 1 || !p.automatic[melody(1)[0]] || p.matched { return false }
+	key(melody_codes[0], true)
+	if p.mode != .Idle || p.automatic[melody(1)[0]] || p.melody_step != 0 { return false }
+	activate(.Hand, int(Hand.Left))
+	transport(.Example)
+	return p.automatic[chart(1).notes[0]] && !p.automatic[melody(1)[0]]
 }

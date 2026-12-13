@@ -7,7 +7,8 @@ It imports the iReal links in the file in order. It does not open a browser, fol
 The worker reads the file, decodes the playlist, prepares the practice voicings and indexes the titles.
 Each playable occurrence receives an ID in import order. Duplicate titles are allowed.
 IDs stay the same across searches and across imports of the same file.
-No argument gives an empty library. A file that cannot be read or contains no playable songs gives an import failure.
+Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. If it is absent, only the built-in studies appear.
+An unreadable file or a file without playable songs gives an import failure.
 
 Call `start()` before entering the interface loop and `stop()` during shutdown.
 Call the public API from the same thread. `ready()` and `failed()` are false while the worker loads the file.
@@ -16,11 +17,11 @@ IDs and steps start at zero. Invalid IDs and steps return empty values.
 Transposition is in semitones.
 
 The initial result set contains all songs. `search(query)` sends a request to the worker.
-Search matches a trimmed, case-insensitive substring of the title. Accents remain significant.
+Search matches a trimmed, case-insensitive substring of the title or composer. Accents remain significant.
 An empty query restores all songs. Queries longer than 512 bytes give no results.
 The worker can skip older requests when a new request arrives.
 Call `results()` to adopt a completed result set and `result(index)` to read its IDs.
-The result set stays stable until the next `results()` call. Invalid result indices return `-1`.
+Starting a search invalidates the previous result set. Invalid result indices return `-1`.
 
 ## Practice sequence
 

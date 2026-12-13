@@ -5,7 +5,7 @@ https://creativecommons.org/licenses/by/3.0/
 
 Source: https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
 The FLAC edition and SFZ mappings are by kinwie.
-Ivoire uses velocity layers 4, 10 and 15. The recordings were trimmed, retuned,
+Ivoire uses velocity layers 4, 7, 10, 13 and 15. The recordings were trimmed, retuned,
 resampled to 32 kHz stereo, normalized and faded. The web piano uses MP3
 excerpts from layer 10.
 

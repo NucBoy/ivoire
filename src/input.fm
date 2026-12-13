@@ -1,4 +1,3 @@
-#+build linux
 #module main
 
 #import "trame:platform"

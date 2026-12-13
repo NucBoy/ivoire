@@ -3,6 +3,47 @@
 #import "jazz"
 fmt :: #import "std:format"
 
+lower_codes :: [6]int{19, 45, 46, 47, 48, 49}
+lower_letters :: [6]string{"R", "X", "C", "V", "B", "N"}
+melody_codes :: [3]int{9, 10, 11}
+melody_letters :: [3]string{"8", "9", "0"}
+LOWER_KEY_LOW :: 54
+
+computer_pitch :: proc(code: int) -> int {
+	for expected, i in codes {
+		if code == expected { return 60 + p.octave * 12 + i }
+	}
+	if !p.free {
+		for expected, i in lower_codes {
+			if code == expected { return LOWER_KEY_LOW + i }
+		}
+	}
+	if !p.free && p.hand != .Left {
+		line := melody(p.step)
+		for expected, i in melody_codes {
+			if code == expected && melody_shortcut(line, i) == i { return line[i] }
+		}
+	}
+	return 0
+}
+
+melody_shortcut :: proc(line: jazz.Melody, index: int) -> int {
+	for i in 0..<index { if line[i] == line[index] { return i } }
+	return index
+}
+
+computer_label :: proc(note: int, line: jazz.Melody) -> string {
+	index := note - 60 - p.octave * 12
+	if index >= 0 && index < len(letters) { return key_name(index) }
+	if !p.free && note >= LOWER_KEY_LOW && note < 60 { return lower_letters[note - LOWER_KEY_LOW] }
+	if !p.free && p.hand != .Left {
+		for pitch, i in line {
+			if pitch == note { return melody_letters[i] }
+		}
+	}
+	return ""
+}
+
 names :: [12]string{"C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"}
 solfege :: [12]string{"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
 
@@ -38,6 +79,8 @@ hit_key :: proc(x, y: int) -> int {
 }
 
 paint_keys :: proc(c: jazz.Chord) {
+	line := melody(p.step)
+	playing := p.mode == .Example || p.mode == .Sequence
 	top := key_top()
 	rect(19, top - 11, screen_w - 38, key_height() + 17, 4, 0x0b0706)
 	shade(21, top - 12, screen_w - 42, 3, 1, 0xe1bb79ff, 0x582e0fff)
@@ -49,18 +92,23 @@ paint_keys :: proc(c: jazz.Chord) {
 			n := k.pitch
 			if n == 0 { continue }
 			x, y, w, h := k.x, k.y, k.w, k.h
-			idx := n - 60 - p.octave * 12
 			mid := x + w / 2
 			guide := false
-			if !p.free {
+			if !p.free && p.hand != .Right {
 				for note in c.notes{ if note == n { guide = true } }
 			}
+			melodic := !p.free && !playing && p.hand != .Left && p.melody_step < len(line) &&
+				line[p.melody_step] == n
 			active := p.held[n] || p.automatic[n]
+			melody_demo := playing && p.automatic[n] && n >= jazz.MELODY_LOW
 			fg: u32 = 0x635b50
 			light: u32 = 0xe9b657
+			if melodic || melody_demo {
+				light = 0x71bc9c
+			}
 			if active {
-				light = 0x84b7e5
-				if !p.free && !jazz.contains(c, n) { light = 0xff8a66 }
+				if !melody_demo { light = 0x84b7e5 }
+				if !p.free && p.rejected[n] { light = 0xff8a66 }
 			}
 			if black {
 				fg = 0xe0d6bf
@@ -82,16 +130,14 @@ paint_keys :: proc(c: jazz.Chord) {
 				shade(x + w - 5, y, 5, h - lip, 0, 0x634b2200, 0x47361c50, true)
 				shade(x + 1, y + h - lip - 5, w - 2, 6, 2, 0xffffffe0, 0x9d917b99)
 			}
-			if guide || active {
+			if guide || melodic || active {
 				shade(x + 1, y, w - 2, h - 13, 3, (light << 8) | 16, (light << 8) | (black ?144: 194))
 				rect(mid - 5, y + h - 65, 10, 10, 5, black ?0xffedc4: 0x62411e)
 			}
 			if p.ringing[n] && !active {
 				shade(mid-9, y+h-52, 18, 3, 1, 0x43688eff, 0x87bce8ff)
 			}
-			if idx >= 0 && idx < len(letters) {
-				label(mid - 5, y + h - 42, 16, fg, key_name(idx))
-			}
+			label(mid - 5, y + h - 42, 16, fg, computer_label(n, line))
 			if !black {
 				name := pitch_name(n)
 				if n % 12 == 0 { name = fmt.temp("{}{}", name, n / 12 - 1) }

@@ -12,7 +12,7 @@
 Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, Page,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
-	Ports, Output, Listen, Export, Language, Keyboard,
+	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
 }
 Hit :: struct {
 	x, y, w, h: int,
@@ -22,6 +22,8 @@ Hit :: struct {
 hits: [96]Hit
 hit_count, hover_x, hover_y, screen_w, screen_h: int
 dragging, pointer_down: bool
+Volume_Drag :: struct { left, grab: int }
+volume_drag: Maybe(Volume_Drag)
 
 inside :: proc(x, y, w, h: int) -> bool {
 	return hover_x >= x && hover_x < x + w && hover_y >= y && hover_y < y + h
@@ -44,12 +46,21 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.free = a == .Free
 		p.octave = 0
+	case .Hand:
+		if p.hand == Hand(v) { return }
+		halt()
+		p.hand = Hand(v)
 	case .Voice:
-		p.instrument = (p.instrument + 1) % 3
-		audio.configure(p.instrument, p.volume)
+		if v >= 0 && v < len(voices) && p.instrument != v {
+			p.instrument = v
+			audio.configure(p.instrument, p.volume)
+		}
 	case .Volume:
-		p.volume = clamp(p.volume + v, 0, 100)
-		audio.configure(p.instrument, p.volume)
+		volume := clamp(v, 0, 100)
+		if volume != p.volume {
+			p.volume = volume
+			audio.configure(p.instrument, p.volume)
+		}
 	case .Pedal:
 		p.pedal = !p.pedal
 		release_pedal()
@@ -73,7 +84,12 @@ activate :: proc(a: Action, v: int) {
 	case .Shift:
 		halt()
 		p.shift = (p.shift + v + 18) % 12 - 6
-	case .Tempo: p.tempo = clamp(p.tempo + v, 40, 220)
+	case .Tempo:
+		p.tempo = clamp(p.tempo + v, 40, 220)
+		if p.metronome { audio.set_metronome(p.tempo) }
+	case .Metronome:
+		p.metronome = !p.metronome
+		audio.set_metronome(p.metronome ? p.tempo : 0)
 	case .Step:
 		halt()
 		p.step = v
@@ -107,16 +123,40 @@ activate :: proc(a: Action, v: int) {
 	}
 }
 
+fader_move :: proc(drag: Volume_Drag, x: int) {
+	distance := clamp(x - drag.left - drag.grab, 0, VOLUME_TRAVEL)
+	activate(.Volume, (distance*100 + VOLUME_TRAVEL/2) / VOLUME_TRAVEL)
+}
+
 pointer :: proc(x, y: int, down: bool) {
 	hover_x = x
 	hover_y = y
 	pressed := down && !pointer_down
+	// A focus loss resets pointer_down even when no release event arrives.
+	if !pointer_down { volume_drag = nil }
 	pointer_down = down
+	if drag, active := volume_drag.?; active {
+		if x != -1 || y != -1 { fader_move(drag, x) }
+		if !down { volume_drag = nil }
+		return
+	}
 	if pressed {
 		for i in 0..<hit_count {
 			h := hits[i]
 			if inside(h.x, h.y, h.w, h.h) {
-				activate(h.action, h.value)
+				if h.action == .Volume {
+					left := h.x + VOLUME_THUMB_WIDTH/2
+					center := left + volume_position()
+					grab := 0
+					if inside(center-VOLUME_THUMB_WIDTH/2, h.y+VOLUME_THUMB_INSET, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT) {
+						grab = x-center
+					}
+					drag := Volume_Drag{left, grab}
+					volume_drag = drag
+					fader_move(drag, x)
+				} else {
+					activate(h.action, h.value)
+				}
 				hit_count = 0
 				return
 			}
@@ -142,7 +182,7 @@ builtin_ids: [256]int
 
 filter_songs :: proc() {
 	row_start = 0
-	text := string(query[:query_len])
+	text := strings.trim_space(string(query[:query_len]))
 	builtin_count = 0
 	for i in 0..<jazz.lesson_count() {
 		lower, _ := strings.to_lower(song(i), context.temp_allocator)

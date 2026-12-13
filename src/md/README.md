@@ -8,14 +8,24 @@ Space and the sustain switch operate the same latch. Ignore repeats and releases
 visible after key release, separate from held notes so it cannot change the workshop's verdict.
 Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
+Share the stereo mixer, metronome and note transport between Linux and Windows. Only the device
+adapter and native window operations depend on the host. Ship the same embedded samples offline.
+Build and test each desktop package on its target system before publishing it.
 Use recorded stereo attacks for the acoustic piano. The hammer changes the spectrum, not just the level.
-Keep three dynamic layers and blend adjacent strikes. Sample every minor third so ordinary keys need
+Keep five dynamic layers and blend adjacent strikes. Sample every minor third so ordinary keys need
 at most one semitone of pitch shifting. Store fixed-length PCM frames to keep decoding, file access and
 allocation out of the mixer. Align the attacks across layers before mixing them. Their fundamentals
 are correlated, so a linear blend avoids a volume bump between layers. The website uses a compact
 middle layer from the same recording.
 
 Jazz practice pairs a chord symbol with a playable voicing, a function and a next chord.
+Give the right hand a short melodic study derived from each chord. This works even for charts
+without a melody. Separate hand targets keep the harmony and the upper line playable in isolation.
+The instrument rail uses distinct shapes for register selection, continuous volume and the sustain latch.
+The audio worker counts metronome beats in frames. Keep the fractional beat when the tempo changes.
+Start the bar with the first note of a workshop demonstration. Accent beat one in four.
+Mix the wooden click after the instrument voices. Only note events go to takes and MIDI output.
+Keep the Songbook local. Discover the player's installed collection at startup when no export is specified.
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.
 Advance once per gesture. Distinguish the suggested keys from the player's correct notes and mistakes.
 Short, labelled study passages keep harmonic changes visible without scrolling a score.
@@ -25,8 +35,10 @@ Like Tower, Ivoire sells a Supporter licence only on its website. The program re
 Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
 
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
-on a worker. A search returns a small page of stable identifiers. Teach playable reductions of extended symbols
-and preserve their original meaning in the chart. The practice sequence is not an accompaniment arrangement.
+on a worker. Index both title and composer. Only display matches for the current query so that
+Enter cannot open a stale result during fast typing. Show the matching text in context, even near
+the end of a long title. Teach playable reductions of extended symbols and preserve their original meaning
+in the chart. The practice sequence is not an accompaniment arrangement.
 
 The cabinet uses walnut grain, brass details, raised keys and a felt rail. A warm ivory score replaces
 the dark control panel. Burgundy ink marks the current chord. Each staff shows the actual practice

@@ -1,0 +1,116 @@
+#+build windows
+#module ivoiretool
+
+fmt :: #import "std:format"
+#import "std:collections"
+#import "std:os"
+#import "std:strings"
+toolbox :: #import "trame:toolbox"
+
+run_windows :: proc(trame: string, args: []string) -> bool {
+	if args[0] == "site" {
+		_ = os.write_standard_error("La commande site exige Linux.\n")
+		return false
+	}
+	if !prepare_windows(trame) { return false }
+	if args[0] == "package" { return package_windows(trame) }
+	if !build_windows(trame, PROGRAM) { return false }
+	switch args[0] {
+	case "test":
+		return test()
+	case "screenshot":
+		path := len(args) == 2 ? args[1] : SCREENSHOT
+		return offscreen(path)
+	}
+	return true
+}
+
+prepare_windows :: proc(trame: string) -> bool {
+	project_root, err := os.working_directory(context.temp_allocator)
+	if err != .None {
+		_ = os.write_standard_error(fmt.temp("Dossier Ivoire inaccessible : {}.\n", err))
+		return false
+	}
+	root, _ := strings.replace_all(project_root, "\\", "/", context.temp_allocator)
+	program := fmt.temp("{}/build/trame.exe", root)
+	options := toolbox.Formula_Build_Options{
+		pkg = "tools/trame",
+		out = program,
+		collections = toolbox.toolkit_collections("."),
+	}
+	if !toolbox.formula_build_exe(options, {dir = trame, echo = true}) { return false }
+	return toolbox.run({program, "fetch_d3d12", fmt.temp("-dest:{}/build", root)}, {dir = trame, echo = true})
+}
+
+build_windows :: proc(trame, program: string, release: bool = false) -> bool {
+	plan := toolbox.formula_build_plan({
+		pkg = "src",
+		out = program,
+		root = trame,
+		release = release,
+		windows_gui = release,
+		windows_system32 = release,
+	})
+	resource := fmt.temp("{}.res", plan.obj_path)
+	defer os.remove(plan.obj_path)
+	defer os.remove(resource)
+	if !execute(plan.compile_cmd) { return false }
+	if !execute({"rc.exe", "/nologo", "/fo", resource, "tools/ivoiretool/ivoire.rc"}) { return false }
+	link := collections.array_make(string, len(plan.link_cmd) + 1, context.temp_allocator)
+	collections.append_slice(&link, plan.link_cmd)
+	collections.append(&link, resource)
+	if !execute(collections.to_slice(&link)) { return false }
+	if !toolbox.exe_has_icon(program) {
+		_ = os.write_standard_error(fmt.temp("{} : icône Windows absente.\n", program))
+		return false
+	}
+	return true
+}
+
+package_windows :: proc(trame: string) -> bool {
+	name :: "ivoire-windows-x86_64"
+	archive :: "build/" + name + ".zip"
+	formula_root := os.get_env("FORMULA_ROOT", context.temp_allocator)
+	if formula_root == "" {
+		_ = os.write_standard_error("FORMULA_ROOT doit désigner le dossier de distribution de Formula.\n")
+		return false
+	}
+	stage := os.make_directory_temp("build", ".ivoire-package-*", context.temp_allocator) or err {
+		_ = os.write_standard_error(fmt.temp("Dossier temporaire du paquet : {}.\n", err))
+		return false
+	}
+	defer os.remove_all(stage)
+	directory := fmt.temp("{}/{}", stage, name)
+	if err := os.make_directory_all(fmt.temp("{}/licenses", directory)); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : création impossible ({}).\n", directory, err))
+		return false
+	}
+	if !build_windows(trame, fmt.temp("{}/ivoire.exe", directory), release = true) { return false }
+	files := [][2]string{
+		{"tools/ivoiretool/README-windows.md", "README.md"},
+		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},
+		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
+		{"src/assets/Salamander-LICENSE.txt", "licenses/Salamander-LICENSE.txt"},
+		{"build/D3D12/LICENSE-Agility-SDK.txt", "licenses/LICENSE-Agility-SDK.txt"},
+		{fmt.temp("{}/LICENSE", formula_root), "licenses/Formula-LICENSE.txt"},
+		{fmt.temp("{}/LICENSE", trame), "licenses/Trame-LICENSE.txt"},
+		{fmt.temp("{}/NOTICE.md", trame), "licenses/Trame-NOTICE.md"},
+		{fmt.temp("{}/src/font/data/Roboto-LICENSE.txt", trame), "licenses/Roboto-LICENSE.txt"},
+		{fmt.temp("{}/src/font/data/PaperMono-OFL.txt", trame), "licenses/PaperMono-OFL.txt"},
+		{fmt.temp("{}/src/lucide/LICENSE.txt", trame), "licenses/Lucide-LICENSE.txt"},
+	}
+	for file in files {
+		if err := os.copy_file(file[0], fmt.temp("{}/{}", directory, file[1])); err != .None {
+			_ = os.write_standard_error(fmt.temp("{} : copie impossible ({}).\n", file[0], err))
+			return false
+		}
+	}
+	temporary_archive := fmt.temp("{}/{}.zip", stage, name)
+	if !execute({toolbox.system_program("tar"), "-a", "-cf", temporary_archive, "-C", stage, name}) { return false }
+	if err := os.rename(temporary_archive, archive); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, err))
+		return false
+	}
+	_ = os.write_standard_output(fmt.temp("{}\n", archive))
+	return true
+}

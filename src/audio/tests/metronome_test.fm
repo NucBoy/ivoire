@@ -1,0 +1,69 @@
+#module audio_tests
+
+#import "std:testing"
+#import "../metronome"
+#import "../synth"
+
+@(test)
+test_metronome_frame_clock :: proc(t: ^testing.T) {
+	bpm :: 137
+	clock: metronome.Clock
+	click: metronome.Wood_Click
+	click[0] = 1
+	frames: [239]synth.Stereo_Frame
+	frame_index, click_index: int
+	for click_index < 81 {
+		frames = {}
+		metronome.mix(&clock, &click, frames[:], bpm, 100)
+		for frame, offset in frames {
+			if frame.left == 0 do continue
+			expected := (click_index * metronome.BEAT_UNITS + bpm - 1) / bpm
+			testing.expect_value(t, frame_index + offset, expected)
+			gain: f32 = click_index % 4 == 0 ? 1.0 : 0.55
+			testing.expect_value(t, frame.left, gain * 0.24)
+			testing.expect_value(t, frame.right, frame.left)
+			click_index += 1
+		}
+		frame_index += len(frames)
+		if frame_index >= 81 * metronome.BEAT_UNITS / bpm do break
+	}
+	testing.expect_value(t, click_index, 81)
+}
+
+@(test)
+test_metronome_tempo_change_keeps_beat_phase :: proc(t: ^testing.T) {
+	clock: metronome.Clock
+	click := metronome.wood_click()
+	frames: [14400]synth.Stereo_Frame
+	metronome.mix(&clock, &click, frames[:], 100, 100)
+	testing.expect_value(t, clock.beat, 1)
+	metronome.mix(&clock, &click, frames[:7200], 200, 100)
+	testing.expect_value(t, clock.beat, 1)
+	metronome.mix(&clock, &click, frames[:1], 200, 100)
+	testing.expect_value(t, clock.beat, 2)
+}
+
+@(test)
+test_metronome_click_duration_and_volume :: proc(t: ^testing.T) {
+	click := metronome.wood_click()
+	clock, quiet_clock, muted_clock: metronome.Clock
+	full, quiet, muted: [metronome.CLICK_FRAMES + 240]synth.Stereo_Frame
+	metronome.mix(&clock, &click, full[:], 220, 100)
+	metronome.mix(&quiet_clock, &click, quiet[:], 220, 50)
+	metronome.mix(&muted_clock, &click, muted[:], 220, 0)
+	peak: f32
+	for frame, index in full {
+		peak = max(peak, abs(frame.left))
+		testing.expect_value(t, quiet[index].left, frame.left * 0.5)
+		testing.expect_value(t, muted[index].left, 0.0)
+	}
+	testing.expect(t, peak > 0.1 && peak < 0.24, "The wooden click is audible at full volume.")
+	for frame in full[metronome.CLICK_FRAMES:] {
+		testing.expect_value(t, frame.left, 0.0)
+	}
+	testing.expect_value(t, muted_clock.beat, 1)
+
+	original := full
+	metronome.mix(&clock, &click, full[:], 0, 100)
+	testing.expect_value(t, full, original)
+}

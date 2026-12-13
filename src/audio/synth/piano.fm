@@ -6,6 +6,9 @@
 PIANO_DATA :: #load("../../assets/salamander.pcm")
 
 @(private)
+INTERMEDIATE_DATA :: #load("../../assets/nuances.pcm")
+
+@(private)
 PIANO_RATE :: 32000
 
 @(private)
@@ -30,15 +33,16 @@ ROOT_COUNT :: 30
 LAST_ROOT :: FIRST_ROOT + (ROOT_COUNT - 1) * ROOT_INTERVAL
 
 @(private)
-LAYER_COUNT :: 3
+LAYER_COUNT :: 5
 
 @(private)
 SOFT_VELOCITY :: 32
 
 @(private)
-LAYER_INTERVAL :: 40
+LAYER_INTERVAL :: 20
 
-#assert(len(PIANO_DATA) == LAYER_COUNT * ROOT_COUNT * TAKE_BYTES)
+#assert(len(PIANO_DATA) == 3 * ROOT_COUNT * TAKE_BYTES)
+#assert(len(INTERMEDIATE_DATA) == 2 * ROOT_COUNT * TAKE_BYTES)
 
 @(private)
 Piano_Playback :: struct {
@@ -70,7 +74,9 @@ piano_playback :: proc(note, velocity: int) -> Piano_Playback {
 
 @(private)
 piano_take :: proc(root, layer: int) -> []u8 {
-	start := (layer * ROOT_COUNT + root) * TAKE_BYTES
+	// The two banks alternate so that each asset stays below the repository's file limit.
+	start := (layer / 2 * ROOT_COUNT + root) * TAKE_BYTES
+	if layer % 2 == 1 do return INTERMEDIATE_DATA[start:start + TAKE_BYTES]
 	return PIANO_DATA[start:start + TAKE_BYTES]
 }
 

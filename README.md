@@ -4,7 +4,10 @@ Play piano, practise jazz changes and record a take.
 
 ## Run
 
-Ivoire uses Formula and Trame on x86-64 Linux. It needs Vulkan and a PulseAudio server or PipeWire with PulseAudio support.
+Download the [desktop preview](https://github.com/sachahjkl/ivoire/releases/tag/preview) for Linux or Windows x86-64.
+Extract the archive before you start Ivoire. Keep the Windows runtime files next to `ivoire.exe`.
+Linux needs Vulkan and a PulseAudio server or PipeWire with PulseAudio support.
+On Linux with Nix, run the following commands from the repository:
 
 ```sh
 nix run .
@@ -26,16 +29,23 @@ Amber marks the target. Red warns of a note outside the chord.
 When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
 Select **Play chord** to hear one chord or **Loop** to hear the sequence.
+Select **Right hand** to play a three-note study derived from each chord. Follow the green notes with **8**, **9** and **0**.
+In **Both hands**, hold the amber chord while you play the green notes one at a time.
+Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
+
+Select **Metronome** to hear four beats with an accent on the first beat.
+Use **−** and **+** beside the tempo to change speed. The click stays out of recordings and MIDI output.
 
 **Songbook** includes two cadences and passages from five standards.
-To add charts for this session, launch Ivoire with one local iReal Pro HTML export.
-Type a title in **Songbook**. Use the up and down arrows to change pages.
+Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at every start.
+To use a different collection for one session, launch Ivoire with that export.
+Type a title or composer in **Songbook**. Gold marks the matching text. Use the up and down arrows to change pages.
 Imported sequences use four beats per chord and follow written order.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 
 ## MIDI and OSC
 
-Open **MIDI / OSC**. To use a MIDI keyboard, connect its ALSA output to the Ivoire input.
+On Linux, open **MIDI / OSC**. To use a MIDI keyboard, connect its ALSA output to the Ivoire input.
 Use a patch bay or run `aconnect -l` to find the client and port numbers.
 Run `aconnect sender:port receiver:port` with those numbers.
 Ivoire handles note velocity and sustain (CC64) on all 16 channels.
@@ -81,4 +91,4 @@ The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.
 The website uses [Source Serif 4](web/source-serif-4-OFL.txt) and [DM Sans](web/dm-sans-OFL.txt).
 The piano uses [Salamander Grand Piano v3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm.
 See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
-Each recorded key has three stereo strikes. Play lower on a key or increase MIDI velocity for a harder attack.
+Each recorded key has five stereo strikes. Play lower on a key or increase MIDI velocity for a harder attack.

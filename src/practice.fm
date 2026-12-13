@@ -1,0 +1,58 @@
+#module main
+
+#import "jazz"
+
+practice :: proc(note: int, down: bool) {
+	chord := chart(p.step)
+	if p.hand == .Left {
+		if !jazz.contains(chord, note) { mark_rejected(note, down) }
+		if down || !p.matched { p.matched = jazz.matches(chord, p.held) }
+	} else {
+		practice_melody(chord, note, down)
+	}
+	if !p.matched || down { return }
+	for held in p.held { if held { return } }
+	p.matched = false
+	p.melody_step = 0
+	advance(1)
+}
+
+mark_rejected :: proc(note: int, rejected: bool) {
+	if p.rejected[note] == rejected { return }
+	p.rejected[note] = rejected
+	p.outside += rejected ? 1 : -1
+}
+
+practice_melody :: proc(chord: jazz.Chord, note: int, down: bool) {
+	solo := p.hand == .Right
+	if !solo && note < jazz.MELODY_LOW {
+		mark_rejected(note, down && !jazz.contains(chord, note))
+		if (!p.matched || down) && !held_harmony(chord) {
+			p.matched = false
+			p.melody_step = 0
+		}
+		return
+	}
+	p.melody_held += down ? 1 : -1
+	if !down {
+		mark_rejected(note, false)
+		return
+	}
+
+	line := melody(p.step)
+	if p.outside != 0 || p.melody_held != 1 || p.melody_step == len(line) ||
+		note != line[p.melody_step] || (!solo && !held_harmony(chord)) {
+		p.matched = false
+		p.melody_step = 0
+		mark_rejected(note, true)
+		return
+	}
+	p.melody_step += 1
+	p.matched = p.melody_step == len(line)
+}
+
+held_harmony :: proc(chord: jazz.Chord) -> bool {
+	harmony: [128]bool
+	_ = copy(harmony[:jazz.MELODY_LOW], p.held[:jazz.MELODY_LOW])
+	return jazz.matches(chord, harmony)
+}

@@ -1,0 +1,29 @@
+name: Linux
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: sachahjkl/deployment-actions/.github/actions/setup-nix@v6.2.0
+      - name: Test with software Vulkan and package the piano
+        run: |
+          nix flake check --no-write-lock-file
+          nix build --no-write-lock-file
+          cp result/share/ivoire/site/ivoire-linux-x86_64.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ivoire-linux-x86_64
+          path: ivoire-linux-x86_64.tar.gz
+          compression-level: 0
+          if-no-files-found: error

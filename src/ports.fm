@@ -1,5 +1,6 @@
 #module main
 
+#import "base:target"
 #import "trame:i18n"
 
 #import "midi"
@@ -70,7 +71,14 @@ port_panel :: proc(x, y: int) {
 	engrave(x + 26, y + 16, 32, ink, i18n.tr("MIDI and OSC"))
 	engrave(x + 26, y + 86, 25, ink, i18n.tr("MIDI keyboard"))
 	ready := !headless && midi.available()
-	label(x + 26, y + 128, 16, quiet, ready ?i18n.tr("ALSA ports ready. Use aconnect to connect your keyboard to Ivoire."): i18n.tr("ALSA ports unavailable. Check access to the MIDI sequencer."))
+	midi_status: string
+	#if target.OS == .Linux {
+		midi_status = ready ? i18n.tr("ALSA ports ready. Use aconnect to connect your keyboard to Ivoire.")
+			: i18n.tr("ALSA ports unavailable. Check access to the MIDI sequencer.")
+	} else {
+		midi_status = i18n.tr("Ivoire does not support MIDI devices on this system.")
+	}
+	label(x + 26, y + 128, 16, quiet, midi_status)
 	if ready { button(x + 26, y + 164, 213, p.output ?i18n.tr("Disable MIDI output"): i18n.tr("Enable MIDI output"), .Output, 0, p.output) }
 	engrave(x + 26, y + 222, 25, ink, i18n.tr("OSC controller"))
 	state := "127.0.0.1 : 9000"

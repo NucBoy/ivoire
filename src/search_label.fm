@@ -1,0 +1,35 @@
+#module main
+
+#import "std:strings"
+#import "trame:font"
+fmt :: #import "std:format"
+
+search_label :: proc(x, y, width, size: int, color: u32, text: string) {
+	needle := strings.trim_space(string(query[:query_len]))
+	lower, _ := strings.to_lower(text, context.temp_allocator)
+	match := len(needle) > 0 ? strings.index_string(lower, needle) : -1
+	// A case conversion can change the byte length of a Unicode character.
+	if len(lower) != len(text) { match = -1 }
+	start := max(0, match + len(needle) - width / size)
+	if match < 0 { start = 0 }
+	for start > 0 && (text[start] & 0xc0) == 0x80 { start -= 1 }
+	shown := short_text(text[start:], width / 5)
+	if start > 0 { shown = fmt.temp("…{}", shown); match += len("…") - start }
+	for len(shown) > 4 && font.text_width(&surface.fonts, surface.face, f32(size), shown) > f32(width) {
+		shown = short_text(shown, len(shown)-4)
+	}
+	if match >= 0 {
+		folded, _ := strings.to_lower(shown, context.temp_allocator)
+		cursor := 0
+		for cursor < len(folded) {
+			at := strings.index_string(folded[cursor:], needle)
+			if at < 0 { break }
+			cursor += at
+			left := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:cursor]))
+			cursor += len(needle)
+			right := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:cursor]))
+			rect(x+left-1, y-1, right-left+3, size+5, 3, 0xf3cb79)
+		}
+	}
+	label(x, y, size, color, shown)
+}

@@ -1,6 +1,5 @@
 #module audio
 
-#import "std:sync"
 #import "std:sys/dynlib"
 #import "synth"
 
@@ -47,192 +46,78 @@ Pulse_Flush :: #type proc "c" (stream: rawptr, error: ^i32) -> i32
 Pulse_Free :: #type proc "c" (stream: rawptr)
 
 @(private)
-Lifecycle :: enum u32 {
-	Idle,
-	Starting,
-	Running,
-	Stopping,
-	Restarting,
+Audio_Stream :: struct {
+	library: dynlib.Library,
+	handle: rawptr,
+	write: Pulse_Write,
+	flush: Pulse_Flush,
+	free: Pulse_Free,
 }
 
 @(private)
-Command :: struct {
-	generation: u64,
-	note, velocity, instrument: u8,
-}
+PULSE_BLOCK_BYTES :: BLOCK_FRAMES * size_of(synth.Stereo_Frame)
 
 @(private)
-COMMAND_COUNT :: 1024
-
-@(private)
-BLOCK_FRAMES :: 240
-
-@(private)
-lifecycle: Atomic(Lifecycle)
-
-@(private)
-generation: Atomic(u64)
-
-@(private)
-command_storage: [COMMAND_COUNT]Command
-
-@(private)
-commands: sync.Spsc_Ring(Command)
-
-@(private)
-current_instrument: int
-
-@(private)
-current_volume: Atomic(i32) = 80
-
-// The interface is the only producer. The worker opens and closes the stream asynchronously.
-start :: proc() {
-	for {
-		state := lifecycle.load(.Acquire)
-		switch state {
-		case .Idle:
-			commands, _ = sync.spsc_make(command_storage[:])
-			lifecycle.store(.Starting, .Release)
-			thread: uint
-			if pthread_create(&thread, nil, worker_entry, nil) != 0 {
-				lifecycle.store(.Idle, .Release)
-			}
-			return
-		case .Stopping:
-			_, changed := lifecycle.compare_exchange(.Stopping, .Restarting, .Acq_Rel, .Acquire)
-			if changed do return
-		case:
-			return
-		}
-	}
-}
-
-stop :: proc() {
-	silence()
-	for {
-		state := lifecycle.load(.Acquire)
-		if state == .Idle || state == .Stopping do return
-		_, changed := lifecycle.compare_exchange(state, .Stopping, .Acq_Rel, .Acquire)
-		if changed do return
-	}
-}
-
-available :: proc() -> bool {
-	return lifecycle.load(.Acquire) == .Running
-}
-
-configure :: proc(instrument: int, volume: int) {
-	current_instrument = clamp(instrument, 0, 2)
-	current_volume.store(i32(clamp(volume, 0, 100)), .Relaxed)
-}
-
-note_on :: proc(note: int, velocity: int) {
-	if velocity < 1 || velocity > 127 do return
-	send_note(note, velocity)
-}
-
-note_off :: proc(note: int) {
-	send_note(note, 0)
-}
-
-silence :: proc() {
-	_ = generation.add(1, .Acq_Rel)
-}
-
-@(private)
-send_note :: proc(note, velocity: int) {
-	if note < 0 || note >= synth.MIDI_NOTES do return
-	state := lifecycle.load(.Acquire)
-	if state != .Starting && state != .Running && state != .Restarting do return
-	command := Command{
-		generation = generation.load(.Relaxed),
-		note = u8(note),
-		velocity = u8(velocity),
-		instrument = u8(current_instrument),
-	}
-	if !sync.spsc_try_push(&commands, command) {
-		// Invalidate older events so dropping a note-off cannot leave a note sounding.
-		silence()
-	}
-}
-
-@(private)
-apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64) -> bool {
-	count := sync.spsc_count(&commands)
-	active_generation := generation.load(.Acquire)
-	cleared := last_generation^ != active_generation
-	if cleared {
-		synth.clear_voices(mixer)
-		last_generation^ = active_generation
-	}
-	for _ in 0..<count {
-		command, received := sync.spsc_try_pop(&commands)
-		if !received do break
-		if command.generation != active_generation do continue
-		if command.velocity == 0 {
-			synth.release_voice(mixer, int(command.note))
-		} else {
-			synth.start_voice(mixer, int(command.note), int(command.velocity), int(command.instrument))
-		}
-	}
-	return cleared
+start_worker :: proc() -> bool {
+	thread: uint
+	return pthread_create(&thread, nil, worker_entry, nil) == 0
 }
 
 @(private)
 worker_entry :: proc "c" (_: rawptr) -> rawptr {
-	push_context () {
+	push_context() {
 		_ = pthread_detach(pthread_self())
-		for {
-			if lifecycle.load(.Acquire) == .Starting do play_stream()
-			for {
-				state := lifecycle.load(.Acquire)
-				next := Lifecycle.Idle
-				if state == .Restarting do next = .Starting
-				_, changed := lifecycle.compare_exchange(state, next, .Acq_Rel, .Acquire)
-				if !changed do continue
-				if next == .Idle do return nil
-				break
-			}
-		}
+		run_worker()
 	}
+	return nil
 }
 
 @(private)
-play_stream :: proc() {
+open_stream :: proc(stream: ^Audio_Stream) -> bool {
 	library, loaded := dynlib.load_library("libpulse-simple.so.0")
-	if !loaded do return
-	defer _ = dynlib.unload_library(library)
+	if !loaded do return false
+	stream.library = library
+	defer if stream.handle == nil do _ = dynlib.unload_library(library)
 	open_address, _ := dynlib.symbol_address(library, "pa_simple_new")
 	write_address, _ := dynlib.symbol_address(library, "pa_simple_write")
 	flush_address, _ := dynlib.symbol_address(library, "pa_simple_flush")
 	free_address, _ := dynlib.symbol_address(library, "pa_simple_free")
-	if open_address == nil || write_address == nil || flush_address == nil || free_address == nil do return
+	if open_address == nil || write_address == nil || flush_address == nil || free_address == nil do return false
 	open := transmute(Pulse_Open) open_address
-	write := transmute(Pulse_Write) write_address
-	flush := transmute(Pulse_Flush) flush_address
-	free := transmute(Pulse_Free) free_address
+	stream.write = transmute(Pulse_Write) write_address
+	stream.flush = transmute(Pulse_Flush) flush_address
+	stream.free = transmute(Pulse_Free) free_address
 
 	spec := Pulse_Sample_Spec{format = 5, rate = synth.SAMPLE_RATE, channels = 2} // PA_SAMPLE_FLOAT32LE
-	block_bytes :: BLOCK_FRAMES * size_of(synth.Stereo_Frame)
 	attributes := Pulse_Buffer_Attributes{
-		maxlength = 4 * block_bytes,
-		tlength = 4 * block_bytes,
-		prebuf = 2 * block_bytes,
-		minreq = block_bytes,
+		maxlength = 4 * PULSE_BLOCK_BYTES,
+		tlength = 4 * PULSE_BLOCK_BYTES,
+		prebuf = 2 * PULSE_BLOCK_BYTES,
+		minreq = PULSE_BLOCK_BYTES,
 		fragsize = 0xffffffff,
 	}
-	stream := open(nil, "Ivoire", 1, nil, "Ivoire", &spec, nil, &attributes, nil) // PA_STREAM_PLAYBACK
-	if stream == nil do return
-	defer free(stream)
+	stream.handle = open(nil, "Ivoire", 1, nil, "Ivoire", &spec, nil, &attributes, nil) // PA_STREAM_PLAYBACK
+	return stream.handle != nil
+}
 
-	_, ready := lifecycle.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
-	if !ready do return
-	mixer: synth.Synth
-	samples: [BLOCK_FRAMES]synth.Stereo_Frame
-	last_generation := generation.load(.Acquire)
-	for lifecycle.load(.Acquire) == .Running {
-		if apply_commands(&mixer, &last_generation) && flush(stream, nil) < 0 do return
-		synth.render(&mixer, samples[:], int(current_volume.load(.Relaxed)))
-		if write(stream, &samples[0], block_bytes, nil) < 0 do return
-	}
+@(private)
+close_stream :: proc(stream: ^Audio_Stream) {
+	stream.free(stream.handle)
+	_ = dynlib.unload_library(stream.library)
+}
+
+@(private)
+wait_stream :: proc(_: ^Audio_Stream) -> bool {
+	// PulseAudio applies backpressure in pa_simple_write.
+	return true
+}
+
+@(private)
+flush_stream :: proc(stream: ^Audio_Stream) -> bool {
+	return stream.flush(stream.handle, nil) >= 0
+}
+
+@(private)
+write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo_Frame) -> bool {
+	return stream.write(stream.handle, &samples^[0], PULSE_BLOCK_BYTES, nil) >= 0
 }

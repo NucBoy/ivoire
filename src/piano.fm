@@ -10,13 +10,17 @@
 #import "trame:i18n"
 
 Mode :: enum { Idle, Record, Replay, Example, Sequence }
+Hand :: enum { Left, Right, Both }
 Piano :: struct {
 	lesson, step, shift, octave, instrument, volume, tempo: int,
 	free, pedal, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting: bool,
-	in_french, azerty: bool,
+	in_french, azerty, metronome: bool,
 	outside: int,
+	hand: Hand,
+	melody_step, melody_held: int,
+	rejected: [128]bool,
 	external, sustained: [128]u32,
 	pedals: u32,
 	sent: [128]bool,
@@ -67,9 +71,18 @@ target :: proc() -> jazz.Chord {
 	return c
 }
 
+chart_at :: proc(step, shift: int) -> jazz.Chord {
+	if p.lesson < jazz.lesson_count() { return jazz.chord(p.lesson, step, shift) }
+	return library.chord(p.lesson - jazz.lesson_count(), step, shift)
+}
+
 chart :: proc(step: int) -> jazz.Chord {
-	if p.lesson < jazz.lesson_count() { return jazz.chord(p.lesson, step, p.shift) }
-	return library.chord(p.lesson - jazz.lesson_count(), step, p.shift)
+	return chart_at(step, p.shift)
+}
+
+melody :: proc(step: int) -> jazz.Melody {
+	// Choose notes before voicing changes can reorder the chord on transposition.
+	return jazz.study_melody(chart_at(step, 0), p.shift)
 }
 
 song :: proc(id: int) -> string {
@@ -117,24 +130,15 @@ refresh :: proc(note, velocity: int) {
 	down := local || p.external[note] != 0
 	if p.held[note] == down { return }
 	p.held[note] = down
-	if !p.free && !jazz.contains(chart(p.step), note) {
-		p.outside += down ? 1 : -1
-	}
 	if down {
 		damp(note)
 		audio.note_on(note, velocity)
 		p.ringing[note] = true
 		remember(note, velocity)
-		if !p.free { p.matched = jazz.matches(target(), p.held) }
 	} else {
 		if !p.pedal && p.sustained[note] == 0 { damp(note) }
-		if !p.free && !p.matched { p.matched = jazz.matches(target(), p.held) }
-		if p.matched {
-			for held in p.held{ if held { return } }
-			p.matched = false
-			advance(1)
-		}
 	}
+	if !p.free { practice(note, down) }
 }
 
 release_pedal :: proc() {
@@ -154,6 +158,9 @@ clear_notes :: proc() {
 	p.pedals = 0
 	p.held = {}
 	p.outside = 0
+	p.rejected = {}
+	p.melody_step = 0
+	p.melody_held = 0
 	p.ringing = {}
 	p.computer = {}
 	p.automatic = {}
@@ -183,6 +190,8 @@ key :: proc(code: int, down: bool) {
 		p.menu = false
 		p.licence = false
 		p.ports = false
+		p.metronome = false
+		audio.set_metronome(0)
 		blur()
 		return
 	}
@@ -195,26 +204,46 @@ key :: proc(code: int, down: bool) {
 		if down { activate(.Pedal, 0) }
 		return
 	}
-	for c, i in codes {
-		if c != code { continue }
-		if down { interrupt() }
-		note := 60 + p.octave * 12 + i
-		p.computer[note] = down
-		refresh(note, 94)
-	}
+	note := computer_pitch(code)
+	if note == 0 { return }
+	if down { interrupt() }
+	p.computer[note] = down
+	refresh(note, 94)
 }
 
-example :: proc(at: int) {
+play_example_note :: proc(note, velocity: int, sync: bool = false) {
+	p.automatic[note] = velocity > 0
+	if sync { audio.metronome_note_on(note, velocity) }
+	else if velocity > 0 { audio.note_on(note, velocity) }
+	else { audio.note_off(note) }
+	if p.output { midi.send(note, velocity) }
+}
+
+example :: proc(at: int, sync: bool = false) {
 	clear_notes()
-	for note in target().notes {
-		if note == 0 { continue }
-		p.automatic[note] = true
-		audio.note_on(note, 86)
-		if p.output { midi.send(note, 86) }
+	if p.hand != .Right {
+		for note, i in chart(p.step).notes {
+			if note != 0 { play_example_note(note, 86, sync && i == 0) }
+		}
 	}
+	p.cursor = 0
 	p.started = at
 	beats := p.mode == .Example ?4: jazz.beats(p.lesson, p.step)
 	p.deadline = at + beats * 60000 / p.tempo
+	if p.hand != .Left { tick_melody(at, sync && p.hand == .Right) }
+}
+
+tick_melody :: proc(at: int, sync: bool = false) {
+	line := melody(p.step)
+	if line[0] == 0 { return }
+	next := p.cursor
+	for next < len(line) && at >= p.started + (p.deadline - p.started) * next / len(line) {
+		next += 1
+	}
+	if next == p.cursor { return }
+	if p.cursor > 0 { play_example_note(line[p.cursor - 1], 0) }
+	play_example_note(line[next - 1], 94, sync)
+	p.cursor = next
 }
 
 transport :: proc(mode: Mode) {
@@ -232,7 +261,7 @@ transport :: proc(mode: Mode) {
 		p.duration = 0
 		p.full = false
 	}
-	if mode == .Example || mode == .Sequence { example(p.started) }
+	if mode == .Example || mode == .Sequence { example(p.started, true) }
 }
 
 tick :: proc(at: int) {
@@ -248,7 +277,11 @@ tick :: proc(at: int) {
 		}
 		if elapsed >= p.duration { halt() }
 	}
-	if (p.mode == .Example || p.mode == .Sequence) && at >= p.deadline {
+	if p.mode == .Example || p.mode == .Sequence {
+		if at < p.deadline {
+			if p.hand != .Left { tick_melody(at) }
+			return
+		}
 		if p.mode == .Example { halt(); return }
 		advance(1)
 		example(max(p.deadline, at - 50))

@@ -12,12 +12,14 @@ State :: enum u32 { Loading, Ready, Failed }
 
 @(private)
 Query :: struct {
+	revision: u64,
 	bytes: [512]u8,
 	length: int,
 }
 
 @(private)
 Results :: struct {
+	revision: u64,
 	ids: []int,
 	count: int,
 }
@@ -65,9 +67,12 @@ songs: []Song
 requests: Mailbox(Query)
 @(private)
 matches: Mailbox(Results)
+@(private)
+revision: u64
 
 start :: proc() {
 	if worker != nil do return
+	revision = 0
 	init_mailbox(&requests)
 	init_mailbox(&matches)
 	state.store(.Loading, .Relaxed)
@@ -103,6 +108,11 @@ title :: proc(id: int) -> string {
 	return songs[id].title
 }
 
+composer :: proc(id: int) -> string {
+	if id < 0 || id >= total() do return ""
+	return songs[id].composer
+}
+
 count :: proc(id: int) -> int {
 	if id < 0 || id >= total() do return 0
 	return len(songs[id].steps)
@@ -116,6 +126,8 @@ chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 search :: proc(query: string) {
 	if worker == nil do return
 	request := &requests.slots[requests.back]
+	revision += 1
+	request.revision = revision
 	request.length = -1
 	if len(query) <= len(request.bytes) {
 		request.length = len(query)
@@ -127,13 +139,14 @@ search :: proc(query: string) {
 results :: proc() -> int {
 	if !ready() do return 0
 	_ = adopt(&matches)
+	if matches.slots[matches.front].revision != revision do return 0
 	return matches.slots[matches.front].count
 }
 
 result :: proc(index: int) -> int {
 	if index < 0 || !ready() do return -1
 	current := &matches.slots[matches.front]
-	if index >= current.count do return -1
+	if current.revision != revision || index >= current.count do return -1
 	return current.ids[index]
 }
 
@@ -149,7 +162,13 @@ launch_path :: proc(allocator: Allocator) -> (string, bool) {
 			}
 		}
 	}
-	return "", true
+	home, home_err := os.user_home_dir(allocator)
+	if home_err != .None do return "", true
+	path, path_err := strings.concatenate([]string{home, "/Music/Ivoire/Songbook.html"}, allocator)
+	if path_err != .None do return "", false
+	_, stat_err := os.stat(path, allocator)
+	if stat_err == .Not_Found do return "", true
+	return path, stat_err == .None
 }
 
 @(private)
@@ -184,7 +203,7 @@ import_worker :: proc() {
 		for id in 0..<len(songs) {
 			ids[id] = id
 		}
-		slot = {ids, len(songs)}
+		slot = {0, ids, len(songs)}
 	}
 	state.store(.Ready, .Release)
 	if len(songs) == 0 do return
@@ -199,13 +218,14 @@ import_worker :: proc() {
 		}
 		request := &requests.slots[requests.front]
 		current := &matches.slots[matches.back]
+		current.revision = request.revision
 		current.count = 0
 		if request.length >= 0 {
 			query := strings.trim_space(string(request.bytes[:request.length]))
 			needle, err := strings.to_lower(query, temporary)
 			if err == .None {
 				for song, id in songs {
-					if strings.contains(song.search_title, needle) {
+					if strings.contains(song.search_text, needle) {
 						current.ids[current.count] = id
 						current.count += 1
 					}

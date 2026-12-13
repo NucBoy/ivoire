@@ -1,0 +1,17 @@
+#module jazz
+
+MELODY_LOW :: 77
+Melody :: [3]int
+
+study_melody :: proc(chord: Chord, shift: int) -> Melody {
+	if chord.notes[0] == 0 { return {} }
+	top := chord.notes[0]
+	for note in chord.notes { top = max(top, note) }
+	middle := chord.notes[0]
+	if chord.notes[1] != 0 && chord.notes[1] != top { middle = chord.notes[1] }
+	melody := Melody{chord.notes[0], top, middle}
+	for &note in melody {
+		note = MELODY_LOW + ((note + shift - MELODY_LOW) % OCTAVE + OCTAVE) % OCTAVE
+	}
+	return melody
+}

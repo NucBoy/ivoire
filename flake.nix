@@ -59,6 +59,8 @@
       '';
       installPhase = ''
         install -Dm755 build/ivoire "$out/bin/ivoire"
+        install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
+        install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
         wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
         mkdir -p "$out/share/ivoire"
         cp -r build/site "$out/share/ivoire/"

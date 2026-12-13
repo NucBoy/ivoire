@@ -104,6 +104,12 @@ window_loop :: proc(window: ^platform.Window) {
 				if event.button != .Left { continue }
 				pos := event.pos / layout.scale
 				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
+				if event.lost {
+					left_down = false
+					title_pressed = nil
+					pointer(-1, -1, false)
+					continue
+				}
 				button := title_button_at(layout.size.x, pos)
 				if event.kind == .Mouse_Press && button != nil {
 					title_pressed = button
@@ -125,11 +131,9 @@ window_loop :: proc(window: ^platform.Window) {
 			case .Mouse_Leave:
 				pointer(-1, -1, left_down)
 			case .Frame_Press:
-				if event.button == .Left {
-					left_down = false
-					title_pressed = nil
-					pointer(-1, -1, false)
-				}
+				left_down = false
+				title_pressed = nil
+				pointer(-1, -1, false)
 			}
 		}
 		if focused && !window.focused {
@@ -235,12 +239,11 @@ run :: proc(options: Options) -> bool {
 		ok = render.init_offscreen(&surface.renderer, WINDOW_SIZE, software = true)
 	} else {
 		platform.set_app_id("ivoire")
-		window = platform.open_window("Ivoire", WINDOW_SIZE)
+		window = platform.open_window("Ivoire", WINDOW_SIZE, integrated_title = true)
 		if window == nil {
 			_ = os.write_standard_error("Ivoire: cannot open the window.\n")
 			return false
 		}
-		platform.set_integrated_title(window, true)
 		ok = render.init_window(&surface.renderer, window, window.size)
 	}
 	if !ok {
@@ -260,7 +263,11 @@ run :: proc(options: Options) -> bool {
 			layout := layout_for(MINIMUM_SIZE)
 			p.lesson = 2
 			p.shift = -1
-			render_piano(MINIMUM_SIZE, layout, false)
+			for hand in Hand {
+				activate(.Hand, int(hand))
+				render_piano(MINIMUM_SIZE, layout, false)
+			}
+			activate(.Hand, int(Hand.Left))
 			activate(.Menu, 0)
 			render_piano(MINIMUM_SIZE, layout, false)
 			activate(.Close, 0)

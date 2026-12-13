@@ -1,0 +1,83 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Windows x86-64
+    runs-on: windows-2025
+    timeout-minutes: 40
+    env:
+      TRAME: build/trame-src
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read the Trame revision
+        id: trame
+        shell: pwsh
+        run: |
+          $lock = Get-Content flake.lock -Raw | ConvertFrom-Json
+          $revision = $lock.nodes.trame.locked.rev
+          if (-not $revision) { throw 'Trame revision missing from flake.lock' }
+          "revision=$revision" | Add-Content $env:GITHUB_OUTPUT
+
+      - uses: actions/checkout@v4
+        with:
+          repository: sachahjkl/trame
+          ref: ${{ steps.trame.outputs.revision }}
+          path: build/trame-src
+          persist-credentials: false
+
+      - uses: ./build/trame-src/.github/actions/setup-formula
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            build/D3D12
+            build/d3d10warp.dll
+            build/LICENSE-WARP.txt
+          key: ivoire-d3d12-windows-${{ steps.trame.outputs.revision }}
+
+      - name: Test and package
+        shell: pwsh
+        run: |
+          .\build.bat test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\build\ivoiretool.exe package
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ivoire-windows-x86_64
+          path: build/ivoire-windows-x86_64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish the Windows ZIP
+    needs: package
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ivoire-windows-x86_64
+      - name: Upload the release asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" ivoire-windows-x86_64.zip --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" ivoire-windows-x86_64.zip --verify-tag --generate-notes
+          fi

@@ -107,7 +107,24 @@ check_import :: proc(t: ^testing.T) {
 		if note > 0 do held[note] = true
 	}
 	testing.expect(t, jazz.matches(transposed, held), "the slash voicing is playable")
+	study := jazz.study_melody(library.chord(0, 0, 0), 0)
+	shifted_study := jazz.study_melody(library.chord(0, 0, 0), -1)
+	for note, i in study {
+		shifted := shifted_study[i]
+		testing.expect(t, shifted >= jazz.MELODY_LOW && shifted < jazz.MELODY_LOW + 12,
+			"the transposed melody stays in the upper register")
+		testing.expect_value(t, (shifted + 1) % 12, note % 12)
+		testing.expect(t, jazz.contains(transposed, shifted), "the melody uses the transposed slash voicing")
+	}
+	testing.expect_value(t, jazz.study_melody(triad, 0), jazz.Melody{84, 79, 88})
+	dyad := jazz.Chord{notes = {60, 67, 0, 0}}
+	testing.expect_value(t, jazz.study_melody(dyad, 0), jazz.Melody{84, 79, 84})
 
+	library.search("original author")
+	testing.expect_value(t, library.result(0), -1)
+	if testing.expect(t, await_result_count(1), "search by composer") {
+		testing.expect_value(t, library.composer(library.result(0)), "Original Author")
+	}
 	library.search("unknown")
 	library.search(" ÉTÉ ")
 	if testing.expect(t, await_result_count(1), "adopt the latest query") {

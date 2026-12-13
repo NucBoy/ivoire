@@ -1,4 +1,4 @@
-#+build !linux
+#+build !linux !windows
 
 #module audio
 
@@ -13,6 +13,8 @@ available :: proc() -> bool {
 configure :: proc(_: int, _: int) {}
 
 note_on :: proc(_: int, _: int) {}
+
+metronome_note_on :: proc(_: int, _: int) {}
 
 note_off :: proc(_: int) {}
 

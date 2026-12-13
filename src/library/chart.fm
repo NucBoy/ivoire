@@ -7,7 +7,7 @@
 
 @(private)
 Song :: struct {
-	title, search_title: string,
+	title, composer, search_text: string,
 	steps: []^Voicings,
 }
 
@@ -184,7 +184,7 @@ import_song :: proc(
 	part: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
 	chart_arena: ^memory.Growing_Arena, allocator: Allocator,
 ) {
-	song_title, music, scrambled := split_song(part)
+	song_title, author, music, scrambled := split_song(part)
 	if music == "" do return
 	scratch := memory.growing_arena_allocator(chart_arena)
 	defer memory.growing_arena_clear(chart_arena)
@@ -193,8 +193,11 @@ import_song :: proc(
 	if len(steps) == 0 do return
 
 	name, name_err := strings.clone(song_title, allocator)
-	search_title, search_err := strings.to_lower(song_title, allocator)
+	composer, composer_err := strings.clone(author, allocator)
+	text, join_err := strings.concatenate([]string{song_title, "\n", author}, scratch)
+	if composer_err != .None || join_err != .None do return
+	search_text, search_err := strings.to_lower(text, allocator)
 	saved_steps, steps_err := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
-	_ = collections.append(catalog, Song{name, search_title, saved_steps})
+	_ = collections.append(catalog, Song{name, composer, search_text, saved_steps})
 }

@@ -77,21 +77,75 @@ lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
 	shade(x-3, y-5, 3, 1, 0, 0xfff9eaee, 0xfff9eaaa)
 }
 
-register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true) {
-	down := on || (hover && pointer_down && !dragging)
-	top := y + (down ? 5 : 2)
-	h := 28
-	shadow(x+1, y+4, w-2, 30, 3, 4, 0x100803b0)
-	rect(x, y+1, w, 34, 3, 0x160e09)
-	rect(x+1, top, w-2, y+34-top, 3, on ? 0xa89475 : 0x231b17)
-	face: u32 = on ? 0xeee2ca : hover ? 0x54473e : 0x39312c
-	rect(x+1, top, w-2, h, 3, face)
-	if down { shade(x+1, top, w-2, 5, 2, 0x26150632, 0x26150600) }
-	size := w < 40 ? 19 : 14
+center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
 	width := int(font.text_width(&surface.fonts, surface.face, f32(size), text))
-	tx := x+(w-width)/2
-	ty := top+(h-size)/2-1
-	label(tx, ty, size, !enabled ? 0xa89b8b : on ? ink : paper, text)
+	label(x+(w-width)/2, y+(h-size)/2-1, size, color, text)
+}
+
+register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
+	down := on || (enabled && hover && pointer_down && !dragging && volume_drag == nil)
+	top := y + (down ? 5 : 2)
+	face_top: u32 = hover ? 0x55463c : 0x473b32
+	face_bottom: u32 = hover ? 0x43362e : 0x382e27
+	fg: u32 = enabled ? paper : 0xb9a894
+	if light || on {
+		face_top = on ? 0xd6bc98 : 0xf6e9d3
+		face_bottom = on ? 0xc3a783 : 0xe7d5bb
+		fg = on ? 0x52292b : ink
+	}
+	if light && hover && !on { face_bottom = 0xe2cbae }
+	rim: u32 = light ? 0xa78f74 : 0x180f0b
+	side: u32 = light || on ? 0x957953 : 0x231912
+	edge: u32 = light || on ? 0xffefd4 : 0x6a5546
+	shadow(x+2, y+5, w-4, 27, 3, 3, light ? 0x5c3c2533 : 0x0d070499)
+	rect(x+1, y+1, w-2, 33, 3, rim)
+	rect(x+2, top, w-4, y+33-top, 2, side)
+	shade(x+2, top, w-4, 26, 2, (face_top << 8) | 255, (face_bottom << 8) | 255)
+	if down { shade(x+3, top, w-6, 6, 1, 0x301c174f, 0x301c1700) }
+	else { rect(x+4, top, w-8, 1, 0, edge) }
+	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome || action == .Sequence || action == .Example) {
+		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w-26) ? 12 : 14
+		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20)/2
+		control_icon(action, left+7, top+13, fg, on)
+		center_label(x+20, top, w-20, 26, size, fg, text)
+	} else {
+		center_label(x, top, w, 26, w <= 34 ? 19 : 14, fg, text)
+	}
+}
+
+control_icon :: proc(action: Action, x, y: int, color: u32, on: bool) {
+	dc := &surface.drawing
+	c := draw.hex((color << 8) | 255)
+	a, b := f32(x), f32(y)
+	#partial switch action {
+	case .Menu:
+		draw.rect(dc, {{a-7,b-5},{a,b+5}}, c, 1, 1.4)
+		draw.rect(dc, {{a,b-5},{a+7,b+5}}, c, 1, 1.4)
+		draw.line(dc, {a,b-4}, {a,b+7}, 1.5, c)
+	case .Metronome:
+		draw.line(dc, {a-6,b+6}, {a-2,b-7}, 1.5, c)
+		draw.line(dc, {a+6,b+6}, {a+2,b-7}, 1.5, c)
+		draw.line(dc, {a-6,b+6}, {a+6,b+6}, 1.5, c)
+		draw.line(dc, {a-2,b-7}, {a+2,b-7}, 1.5, c)
+		draw.line(dc, {a,b+4}, {a+7,b-6}, 1.5, c)
+		rect(x+3,y-4,4,4,1,color)
+	case .Sequence, .Example:
+		if on { rect(x-5,y-5,10,10,1,color) }
+		else if action == .Sequence {
+			draw.rect(dc, {{a-6,b-4},{a+6,b+4}}, c, 3, 1.5)
+			draw.line(dc, {a-2,b-7}, {a+1,b-4}, 1.6, c)
+			draw.line(dc, {a+2,b+7}, {a-1,b+4}, 1.6, c)
+		} else {
+			for i in 0..<10 { rect(x-4+i, y-5+i/2, 1, 11-i/2*2, 0, color) }
+		}
+	}
+}
+
+slotted_pin :: proc(x, y: int) {
+	rect(x-4, y-4, 8, 8, 4, 0x130c08)
+	shade(x-3, y-3, 6, 6, 3, 0x9c7d52ff, 0x5c482fff)
+	rect(x-2, y, 4, 1, 0, 0x392b1e)
+	rect(x-1, y+1, 3, 1, 0, 0xa3855d)
 }
 
 music_sign :: proc(x, y: int, color: u32, sign: string) {
