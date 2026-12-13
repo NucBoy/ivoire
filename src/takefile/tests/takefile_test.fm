@@ -1,6 +1,7 @@
 #module takefile_test
 
 #import ".."
+#import "base:target"
 #import "std:format"
 #import "std:os"
 #import "std:strings"
@@ -13,11 +14,12 @@ test_export :: proc(t: ^testing.T) {
 	home, err := os.make_directory_temp("", "ivoire-takefile-*", context.temp_allocator)
 	if !testing.expect(t, err == .None, "create a test home") do return
 	defer _ = os.remove_all(home)
-	previous_home, had_home := os.lookup_env("HOME", context.temp_allocator)
-	if !testing.expect(t, os.set_env("HOME", home) == .None, "use the test home") do return
+	home_variable :: target.OS == .Windows ? "USERPROFILE" : "HOME"
+	previous_home, had_home := os.lookup_env(home_variable, context.temp_allocator)
+	if !testing.expect(t, os.set_env(home_variable, home) == .None, "use the test home") do return
 	defer {
-		if had_home do _ = os.set_env("HOME", previous_home)
-		else do _ = os.unset_env("HOME")
+		if had_home do _ = os.set_env(home_variable, previous_home)
+		else do _ = os.unset_env(home_variable)
 	}
 
 	takefile.start()
@@ -65,7 +67,7 @@ test_export :: proc(t: ^testing.T) {
 	}
 	check_file(t, takefile.path(), long_gap[:])
 
-	if !testing.expect(t, os.set_env("HOME", first) == .None, "block directory creation with a regular file") do return
+	if !testing.expect(t, os.set_env(home_variable, first) == .None, "block directory creation with a regular file") do return
 	if !testing.expect(t, takefile.save(events[:], 400), "submit an export with an invalid destination") do return
 	testing.expect(t, !await_result() && takefile.failed() && takefile.path() == "", "report a write failure")
 	check_file(t, first, expected[:])
