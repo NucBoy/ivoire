@@ -113,6 +113,9 @@ offscreen :: proc(path: string = "") -> bool {
 }
 
 test :: proc() -> bool {
+	#if target.OS == .Linux {
+		if !execute({"formula", "test", "src/midi/alsa/tests", "--mode", "debug"}) { return false }
+	}
 	tests := []string{"src/jazz/tests", "src/audio/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 	for path in tests {
 		if !execute({ "formula", "test", path, "--mode", "debug" }) { return false }

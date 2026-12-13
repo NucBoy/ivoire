@@ -1,6 +1,6 @@
 #module midi_tests
 
-#import "../alsa"
+#import ".."
 #import "std:testing"
 
 @(test)
