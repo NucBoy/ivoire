@@ -1,0 +1,193 @@
+language fr
+
+en Major ii–V–I
+fr ii–V–I majeur
+
+en ii7 · predominant
+fr ii7 · préparation
+
+en The minor ii chord sets up the dominant.
+fr Le deuxième degré mineur prépare la dominante.
+
+en V7 · dominant
+fr V7 · dominante
+
+en The third rises to the tonic. The seventh falls to the third of the next chord.
+fr La tierce monte vers la tonique. La septième descend vers la tierce de l’accord suivant.
+
+en Imaj7 · tonic
+fr Imaj7 · tonique
+
+en The tension resolves on the major tonic.
+fr La tension retombe sur l’accord majeur.
+
+en Minor ii–V–i
+fr ii–V–i mineur
+
+en iiø7 · predominant
+fr iiø7 · préparation
+
+en The diminished fifth gives the progression a minor sound from the start.
+fr La quinte diminuée donne la couleur mineure dès la préparation.
+
+en The dominant’s major third rises a half step to the tonic.
+fr La tierce majeure de la dominante monte d’un demi-ton vers la tonique.
+
+en i7 · tonic
+fr i7 · tonique
+
+en The minor third confirms the minor key.
+fr La tierce mineure confirme le mode mineur.
+
+en Autumn Leaves — opening, bars 1–8
+fr Autumn Leaves — début du thème, mes. 1–8
+
+en ii7 · relative major
+fr ii7 · relatif majeur
+
+en The phrase opens with a ii–V–I in the relative major key.
+fr La phrase commence par un ii–V–I dans la tonalité majeure relative.
+
+en V7 · relative major
+fr V7 · relatif majeur
+
+en The seventh of the dominant chord falls to the third of the next chord.
+fr La septième de la dominante descend vers la tierce du prochain accord.
+
+en Imaj7 · major tonic
+fr Imaj7 · tonique majeure
+
+en Listen for this first point of rest.
+fr Écoutez ce premier point de repos.
+
+en IVmaj7 · relative major
+fr IVmaj7 · relatif majeur
+
+en The IV chord keeps the major sound going before the cadence in minor.
+fr Le quatrième degré prolonge la couleur majeure avant la cadence mineure.
+
+en iiø7 · minor key
+fr iiø7 · tonalité mineure
+
+en The half-diminished chord starts the minor ii–V–i.
+fr Le demi-diminué introduit le ii–V–i mineur.
+
+en V7 · minor key
+fr V7 · tonalité mineure
+
+en The third of the dominant rises a half step to the minor tonic.
+fr La tierce de la dominante monte d’un demi-ton vers la tonique mineure.
+
+en i7 · minor tonic
+fr i7 · tonique mineure
+
+en Compare this minor resolution with the major resolution at the start.
+fr Comparez ce repos en mineur au repos en majeur du début.
+
+en Blue Bossa — opening, bars 1–8
+fr Blue Bossa — début du thème, mes. 1–8
+
+en This chord establishes the minor key over two bars.
+fr Cet accord pose la tonalité mineure pendant deux mesures.
+
+en iv7 · subdominant
+fr iv7 · sous-dominante
+
+en The minor iv chord moves the phrase away from the tonic.
+fr Le quatrième degré mineur éloigne la phrase de la tonique.
+
+en The half-diminished chord shares three notes with the previous chord.
+fr Le demi-diminué partage trois notes avec l’accord précédent.
+
+en The dominant’s major third pulls toward the minor tonic.
+fr La tierce majeure de la dominante crée l’appel vers la tonique mineure.
+
+en The tonic returns for two bars.
+fr La tonique revient pendant deux mesures.
+
+en All of Me — opening, bars 1–8
+fr All of Me — début du thème, mes. 1–8
+
+en The first two bars establish the major key.
+fr Les deux premières mesures installent la tonalité majeure.
+
+en V7/vi · secondary dominant
+fr V7/vi · dominante secondaire
+
+en This dominant leads to another dominant on the sixth scale degree.
+fr La dominante appelle le sixième degré, qui arrive sous forme d’une autre dominante.
+
+en V7/ii · secondary dominant
+fr V7/ii · dominante secondaire
+
+en The third rises to the root of the ii chord.
+fr La tierce de l’accord monte vers la fondamentale du deuxième degré.
+
+en The progression resolves to the minor ii chord, which sets up the next phrase.
+fr Le deuxième degré mineur reçoit la résolution et prépare la suite du thème.
+
+en Satin Doll — opening, bars 1–4
+fr Satin Doll — début du thème, mes. 1–4
+
+en ii7 · home key
+fr ii7 · tonalité de départ
+
+en Listen for the first chord of the ii–V pattern.
+fr Repérez le premier accord du motif ii–V.
+
+en V7 · home key
+fr V7 · tonalité de départ
+
+en The dominant points to the tonic, but the pattern starts again.
+fr La dominante annonce la tonique, mais le motif recommence.
+
+en The same ii–V repeats in the home key.
+fr Le même motif revient sur les mêmes notes.
+
+en The tune moves the pattern up a whole step instead of resolving.
+fr Le thème monte le motif d’un ton au lieu de conclure.
+
+en ii7 · up a whole step
+fr ii7 · un ton plus haut
+
+en Play the same chord shape with the root a whole step higher.
+fr Retrouvez la même forme avec une fondamentale un ton plus haut.
+
+en V7 · up a whole step
+fr V7 · un ton plus haut
+
+en This dominant never resolves in the excerpt.
+fr La dominante reste sans résolution dans cet extrait.
+
+en The transposed pattern returns a second time.
+fr Le motif transposé revient une seconde fois.
+
+en Compare this ii–V with the first one: each root is a whole step higher.
+fr Comparez ce ii–V au premier : chaque fondamentale monte d’un ton.
+
+en Take the A Train — opening, bars 1–8
+fr Take the A Train — début du thème, mes. 1–8
+
+en I6 · tonic
+fr I6 · tonique
+
+en The added sixth colors the major tonic.
+fr La sixte ajoutée colore la tonique majeure.
+
+en II7(#11) · unresolved dominant
+fr II7(#11) · dominante non résolue
+
+en Play the sharp eleventh in place of the fifth. The next chord keeps the same root.
+fr Jouez la onzième augmentée à la place de la quinte. La fondamentale reste en place au prochain accord.
+
+en The major third falls a half step to become a minor third.
+fr La tierce majeure descend d’un demi-ton et devient mineure.
+
+en This time the ii–V leads to the tonic.
+fr Le ii–V mène cette fois à la tonique.
+
+en Listen for the sound of the added sixth again.
+fr Retrouvez la couleur de la sixte du début.
+
+en Practice voicing · up to four notes
+fr Voicing d’étude · quatre notes au plus

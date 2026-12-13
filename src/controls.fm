@@ -7,11 +7,12 @@
 #import "std:strings"
 #import "osc"
 #import "takefile"
+#import "trame:i18n"
 
 Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, Page,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
-	Ports, Output, Listen, Export,
+	Ports, Output, Listen, Export, Language, Keyboard,
 }
 Hit :: struct {
 	x, y, w, h: int,
@@ -33,6 +34,12 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 
 activate :: proc(a: Action, v: int) {
 	switch a {
+	case .Language:
+		p.in_french = !p.in_french
+		i18n.use(p.in_french ? french : nil)
+	case .Keyboard:
+		for i in 0..<2 { key(codes[i], false) }
+		p.azerty = !p.azerty
 	case .Free, .Guide:
 		halt()
 		p.free = a == .Free
@@ -138,7 +145,7 @@ filter_songs :: proc() {
 	text := string(query[:query_len])
 	builtin_count = 0
 	for i in 0..<jazz.lesson_count() {
-		lower, _ := strings.to_lower(jazz.title(i), context.temp_allocator)
+		lower, _ := strings.to_lower(song(i), context.temp_allocator)
 		if query_len == 0 || strings.contains(lower, text) {
 			builtin_ids[builtin_count] = i
 			builtin_count += 1

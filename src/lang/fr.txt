@@ -1,0 +1,162 @@
+language fr
+
+en Free Play
+fr Jeu libre
+
+en Jazz Workshop
+fr Atelier jazz
+
+en Stop
+fr Arrêter
+
+en Record
+fr Enregistrer
+
+en Replay
+fr Réécouter
+
+en License
+fr Licence
+
+en Songbook  ›
+fr Répertoire  ›
+
+en Loop
+fr Boucle
+
+en Play chord
+fr Écouter l’accord
+
+en Correct! Release to continue.
+fr Juste ! Relâche pour avancer.
+
+en Sustain   ·   Space
+fr Sustain   ·   Espace
+
+en Target
+fr À jouer
+
+en Correct
+fr Juste
+
+en Wrong note
+fr Hors accord
+
+en Close
+fr Fermer
+
+en Supporter License
+fr Licence Supporter
+
+en License activated
+fr Licence activée
+
+en You can play Ivoire without a license.
+fr Ivoire reste utilisable sans licence.
+
+en Licenses are sold only on the Ivoire website.
+fr L’achat se fait exclusivement sur le site d’Ivoire.
+
+en To activate your license, open the .ivoirelicence file with Ivoire.
+fr Pour activer la licence, ouvre le fichier .ivoirelicence avec Ivoire.
+
+en Could not verify the license.
+fr Impossible de valider la licence.
+
+en Visit the Ivoire website
+fr Voir le site d’Ivoire
+
+en Songbook
+fr Répertoire
+
+en Search by title…
+fr Saisis un titre…
+
+en No songs found
+fr Aucun titre trouvé
+
+en Previous
+fr Précédent
+
+en Next
+fr Suivant
+
+en To import a playlist, open an iReal Pro HTML export with Ivoire.
+fr Pour importer une playlist, ouvre son fichier HTML iReal Pro avec Ivoire.
+
+en Import failed. Check the iReal Pro HTML file.
+fr Import impossible. Vérifie le fichier HTML iReal Pro.
+
+en Recording stopped. The take is full.
+fr Prise pleine. L’enregistrement est arrêté.
+
+en Recording
+fr Enregistrement
+
+en Playback
+fr Lecture
+
+en Audio output unavailable
+fr Sortie audio indisponible
+
+en Esc   ·   Stop all sounds
+fr Échap   ·   Tout arrêter
+
+en MIDI and OSC
+fr MIDI et OSC
+
+en MIDI keyboard
+fr Clavier MIDI
+
+en ALSA ports ready. Use aconnect to connect your keyboard to Ivoire.
+fr Ports ALSA disponibles. Relie ton clavier à Ivoire avec aconnect.
+
+en ALSA ports unavailable. Check access to the MIDI sequencer.
+fr Ports ALSA indisponibles. Vérifie l’accès au séquenceur MIDI.
+
+en Disable MIDI output
+fr Désactiver la sortie MIDI
+
+en Enable MIDI output
+fr Activer la sortie MIDI
+
+en OSC controller
+fr Contrôleur OSC
+
+en UDP port 9000 unavailable
+fr Port UDP 9000 indisponible
+
+en Listening on 127.0.0.1:9000
+fr Écoute sur 127.0.0.1 : 9000
+
+en Disable OSC
+fr Désactiver OSC
+
+en Enable OSC
+fr Activer OSC
+
+en Export take
+fr Exporter la prise
+
+en Record a take first.
+fr Enregistre une prise avant de l’exporter.
+
+en Save as MIDI
+fr Enregistrer en MIDI
+
+en Exporting…
+fr Export en cours…
+
+en MIDI export failed.
+fr Échec de l’export MIDI.
+
+en Organ
+fr Orgue
+
+en Hold several keys to play a chord.
+fr Maintiens plusieurs touches pour jouer un accord.
+
+en {} semitone
+en+ {} semitones
+fr {} demi-ton
+fr+ {} demi-tons

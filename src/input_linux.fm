@@ -3,7 +3,7 @@
 
 #import "trame:platform"
 
-// Trame exposes logical keys. Use the evdev positions of the French AZERTY layout.
+// Trame exposes logical keys. Map both layouts to the same piano positions.
 // The digit row 1 to 0 uses codes 2 to 11. The letter rows run from A (16) to P (25),
 // Q (30) to M (39), and W (44) to N (49). Escape uses 1 and Space uses 57.
 // Backspace uses 14, Return uses 28, and Up and Down use 103 and 108.
@@ -13,8 +13,8 @@ piano_key_code :: proc(symbol: platform.Key) -> int {
 	case .N1..=.N9: return 2 + int(symbol) - int(platform.Key.N1)
 	case .N0: return 11
 	case .Backspace: return 14
-	case .A: return 16
-	case .Z: return 17
+	case .A: return p.azerty ? 0 : 30
+	case .Z: return p.azerty ? 17 : 0
 	case .E: return 18
 	case .R: return 19
 	case .T: return 20
@@ -24,7 +24,7 @@ piano_key_code :: proc(symbol: platform.Key) -> int {
 	case .O: return 24
 	case .P: return 25
 	case .Return: return 28
-	case .Q: return 30
+	case .Q: return p.azerty ? 30 : 0
 	case .S: return 31
 	case .D: return 32
 	case .F: return 33
@@ -34,7 +34,7 @@ piano_key_code :: proc(symbol: platform.Key) -> int {
 	case .K: return 37
 	case .L: return 38
 	case .M: return 39
-	case .W: return 44
+	case .W: return p.azerty ? 0 : 17
 	case .X: return 45
 	case .C: return 46
 	case .V: return 47

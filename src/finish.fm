@@ -53,6 +53,35 @@ cabinet :: proc(w, h: int) {
 	shade(w - 17, 0, 17, h, 0, 0x10080400, 0x080302bd, true)
 }
 
+Lamp :: struct { dark, glass, glow: u32 }
+amber :: Lamp{0x411600ff, 0xcd7214ff, 0xffb636ff}
+sapphire :: Lamp{0x061831ff, 0x307bbaff, 0x77caffff}
+ruby :: Lamp{0x360406ff, 0xbb2720ff, 0xff5334ff}
+
+lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
+	shadow(x-13, y-11, 26, 26, 13, 3, 0x100401dd)
+	shade(x-14, y-14, 28, 28, 14, 0x190b04ff, 0xa67746ff)
+	shade(x-13, y-13, 26, 26, 13, 0xffedbfff, 0x744421ff)
+	shade(x-12, y-12, 24, 24, 12, 0x674221ff, 0xf6d399ff)
+	rect(x-10, y-10, 20, 20, 10, 0x160c08)
+	shade(x-9, y-9, 18, 18, 9, tint.dark, tint.glass)
+	if lit {
+		shadow(x-11, y-11, 22, 22, 11, 12, tint.glow & 0xffffff99)
+		shade(x-8, y-8, 16, 16, 8, tint.glass, tint.glow)
+		shadow(x-5, y-2, 10, 5, 2, 4, tint.glow)
+	}
+	supports := [2]int{-4, 3}
+	for dx in supports {
+		shade(x+dx, y+1, 1, 6, 0, lit ? 0xfff0aaff : 0x382018ff, 0x38171066)
+	}
+	for i in 0..<8 {
+		rect(x-4+i, y+(i%2), 1, 2, 0, lit ? 0xfffee1 : 0xbd8864)
+	}
+	shade(x-6, y-7, 11, 6, 3, 0xffffffab, 0xffffff00)
+	rect(x-5, y-6, 3, 2, 1, 0xfff9eb)
+	shade(x+4, y+3, 3, 3, 1, 0xffffff11, 0xffedd488)
+}
+
 music_sign :: proc(x, y: int, color: u32, sign: string) {
 	_ = draw.text(&surface.drawing, music, 32, {f32(x), f32(y)}, draw.hex((color << 8) | 255), sign)
 }

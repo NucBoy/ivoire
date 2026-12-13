@@ -1,5 +1,7 @@
 #module main
 
+#import "trame:i18n"
+
 #import "midi"
 #import "osc"
 #import "takefile"
@@ -65,27 +67,27 @@ read_ports :: proc() {
 }
 
 port_panel :: proc(x, y: int) {
-	engrave(x + 26, y + 16, 32, ink, "MIDI et OSC")
-	engrave(x + 26, y + 86, 25, ink, "Clavier MIDI")
+	engrave(x + 26, y + 16, 32, ink, i18n.tr("MIDI and OSC"))
+	engrave(x + 26, y + 86, 25, ink, i18n.tr("MIDI keyboard"))
 	ready := !headless && midi.available()
-	label(x + 26, y + 128, 16, quiet, ready ?"Ports ALSA disponibles. Relie ton clavier à Ivoire avec aconnect.": "Ports ALSA indisponibles. Vérifie l’accès au séquenceur MIDI.")
-	if ready { button(x + 26, y + 164, 213, p.output ?"Désactiver la sortie MIDI": "Activer la sortie MIDI", .Output, 0, p.output) }
-	engrave(x + 26, y + 222, 25, ink, "Contrôleur OSC")
+	label(x + 26, y + 128, 16, quiet, ready ?i18n.tr("ALSA ports ready. Use aconnect to connect your keyboard to Ivoire."): i18n.tr("ALSA ports unavailable. Check access to the MIDI sequencer."))
+	if ready { button(x + 26, y + 164, 213, p.output ?i18n.tr("Disable MIDI output"): i18n.tr("Enable MIDI output"), .Output, 0, p.output) }
+	engrave(x + 26, y + 222, 25, ink, i18n.tr("OSC controller"))
 	state := "127.0.0.1 : 9000"
-	if p.listen && osc.failed() { state = "Port UDP 9000 indisponible" }
-	else if p.listen && osc.available() { state = "Écoute sur 127.0.0.1 : 9000" }
+	if p.listen && osc.failed() { state = i18n.tr("UDP port 9000 unavailable") }
+	else if p.listen && osc.available() { state = i18n.tr("Listening on 127.0.0.1:9000") }
 	label(x + 26, y + 262, 16, quiet, state)
-	button(x + 26, y + 295, 213, p.listen ?"Désactiver OSC": "Activer OSC", .Listen, 0, p.listen)
-	engrave(x + 26, y + 355, 25, ink, "Exporter la prise")
+	button(x + 26, y + 295, 213, p.listen ?i18n.tr("Disable OSC"): i18n.tr("Enable OSC"), .Listen, 0, p.listen)
+	engrave(x + 26, y + 355, 25, ink, i18n.tr("Export take"))
 	if p.length == 0 {
-		label(x + 26, y + 399, 16, quiet, "Enregistre une prise avant de l’exporter.")
+		label(x + 26, y + 399, 16, quiet, i18n.tr("Record a take first."))
 		return
 	}
-	button(x + 26, y + 397, 213, "Enregistrer en MIDI", .Export)
+	button(x + 26, y + 397, 213, i18n.tr("Save as MIDI"), .Export)
 	if p.exporting {
-		msg := "Export en cours…"
+		msg := i18n.tr("Exporting…")
 		if !takefile.busy() {
-			msg = takefile.failed() ?"Échec de l’export MIDI.": takefile.path()
+			msg = takefile.failed() ?i18n.tr("MIDI export failed."): takefile.path()
 		}
 		label(x + 26, y + 459, 15, quiet, short_text(msg, 74))
 	}

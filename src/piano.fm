@@ -7,6 +7,7 @@
 #import "midi"
 #import "osc"
 #import "takefile"
+#import "trame:i18n"
 
 Mode :: enum { Idle, Record, Replay, Example, Sequence }
 Piano :: struct {
@@ -14,6 +15,8 @@ Piano :: struct {
 	free, pedal, space, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting: bool,
+	in_french, azerty: bool,
+	outside: int,
 	external, sustained: [128]u32,
 	pedals: u32,
 	sent: [128]bool,
@@ -25,7 +28,13 @@ Piano :: struct {
 p: Piano
 take: [16384]takefile.EventNote
 codes :: [17]int{30, 17, 31, 18, 32, 33, 20, 34, 21, 35, 22, 36, 37, 24, 38, 25, 39}
-letters :: [17]string{"Q", "Z", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", "M"}
+letters :: [17]string{"A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", "M"}
+
+key_name :: proc(index: int) -> string {
+	if p.azerty && index == 0 { return "Q" }
+	if p.azerty && index == 1 { return "Z" }
+	return letters[index]
+}
 
 init_piano :: proc() {
 	p.volume = 72
@@ -52,7 +61,10 @@ close_piano :: proc() {
 }
 
 target :: proc() -> jazz.Chord {
-	return chart(p.step)
+	c := chart(p.step)
+	if c.function != "" { c.function = i18n.tr(c.function) }
+	c.tip = i18n.tr(c.tip)
+	return c
 }
 
 chart :: proc(step: int) -> jazz.Chord {
@@ -61,7 +73,7 @@ chart :: proc(step: int) -> jazz.Chord {
 }
 
 song :: proc(id: int) -> string {
-	if id < jazz.lesson_count() { return jazz.title(id) }
+	if id < jazz.lesson_count() { return i18n.tr(jazz.title(id)) }
 	return library.title(id - jazz.lesson_count())
 }
 
@@ -105,6 +117,9 @@ refresh :: proc(note, velocity: int) {
 	down := local || p.external[note] != 0
 	if p.held[note] == down { return }
 	p.held[note] = down
+	if !p.free && !jazz.contains(chart(p.step), note) {
+		p.outside += down ? 1 : -1
+	}
 	if down {
 		damp(note)
 		audio.note_on(note, velocity)
@@ -138,6 +153,7 @@ clear_notes :: proc() {
 	p.sustained = {}
 	p.pedals = 0
 	p.held = {}
+	p.outside = 0
 	p.ringing = {}
 	p.computer = {}
 	p.automatic = {}

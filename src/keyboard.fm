@@ -3,7 +3,12 @@
 #import "jazz"
 fmt :: #import "std:format"
 
-names :: [12]string{"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
+names :: [12]string{"C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"}
+solfege :: [12]string{"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
+
+pitch_name :: proc(note: int) -> string {
+	return p.in_french ? solfege[note%12] : names[note%12]
+}
 white_notes :: [7]int{5, 7, 9, 11, 12, 14, 16}
 KeyRect :: struct { x, y, w, h, pitch: int }
 
@@ -82,12 +87,12 @@ paint_keys :: proc(c: jazz.Chord) {
 				rect(mid - 5, y + h - 65, 10, 10, 5, black ?0xffedc4: 0x62411e)
 			}
 			if idx >= 0 && idx < len(letters) {
-				label(mid - 5, y + h - 42, 16, fg, letters[idx])
+				label(mid - 5, y + h - 42, 16, fg, key_name(idx))
 			}
 			if !black {
-				name := names[n % 12]
-				if n % 12 == 0 { name = fmt.temp("Do{}", n / 12 - 1) }
-				label(mid - (len(name) > 2 ?11: 8), y + h - 91, 13, fg, name)
+				name := pitch_name(n)
+				if n % 12 == 0 { name = fmt.temp("{}{}", name, n / 12 - 1) }
+				label(mid - (len(name) > 2 ? 11 : len(name)*4), y + h - 91, 13, fg, name)
 			}
 		}
 	}

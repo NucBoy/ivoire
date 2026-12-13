@@ -12,6 +12,7 @@ time :: #import "std:temporal"
 #import "trame:platform"
 #import "trame:png"
 #import "trame:render"
+#import "trame:i18n"
 
 WINDOW_SIZE :: [2]int{1200, 760}
 MINIMUM_SIZE :: [2]int{960, 660}
@@ -27,6 +28,7 @@ Surface :: struct {
 
 surface: Surface
 headless: bool
+french: ^i18n.Language
 
 now_ms :: proc() -> int {
 	return int(i64(time.monotonic_now()) / i64(time.Millisecond))
@@ -136,14 +138,14 @@ render_offscreen :: proc(path: string) -> bool {
 	pixels := render.read_pixels(&surface.renderer)
 	defer memory.free(pixels, context.allocator)
 	if len(pixels) != WINDOW_SIZE.x * WINDOW_SIZE.y * 4 {
-		_ = os.write_standard_error("Ivoire : lecture de l’image impossible.\n")
+		_ = os.write_standard_error("Ivoire: cannot read the rendered image.\n")
 		return false
 	}
 	if path == "" { return true }
 	image := png.encode(pixels, WINDOW_SIZE.x, WINDOW_SIZE.y, .Fast)
 	defer memory.free(image, context.allocator)
 	if err := os.write_entire_file(path, image); err != .None {
-		_ = os.write_standard_error(fmt.temp("Ivoire : écriture impossible : {} ({}).\n", path, err))
+		_ = os.write_standard_error(fmt.temp("Ivoire: cannot write {} ({}).\n", path, err))
 		return false
 	}
 	return true
@@ -175,13 +177,22 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 
 run :: proc(options: Options) -> bool {
 	headless = options.headless
+	catalogs := [2]i18n.Catalog{{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)}}
+	language, bad := i18n.load("fr", catalogs[:], with_toolkit = false)
+	if len(bad) > 0 || language == nil {
+		for problem in bad { _ = os.write_standard_error(fmt.temp("{}\n", problem)) }
+		return false
+	}
+	french = language
+	defer i18n.destroy(french)
+	defer i18n.use(nil)
 	if options.test && !test_piano() { return false }
 	font.init(&surface.fonts)
 	defer font.destroy(&surface.fonts)
 	ok: bool
 	surface.face, ok = font.load_embedded(&surface.fonts, font.FALLBACK_UI_DATA)
 	if !ok {
-		_ = os.write_standard_error("Ivoire : chargement de la police impossible.\n")
+		_ = os.write_standard_error("Ivoire: cannot load the font.\n")
 		return false
 	}
 
@@ -193,13 +204,13 @@ run :: proc(options: Options) -> bool {
 		platform.set_app_id("ivoire")
 		window = platform.open_window("Ivoire", WINDOW_SIZE)
 		if window == nil {
-			_ = os.write_standard_error("Ivoire : ouverture de la fenêtre impossible.\n")
+			_ = os.write_standard_error("Ivoire: cannot open the window.\n")
 			return false
 		}
 		ok = render.init_window(&surface.renderer, window, window.size)
 	}
 	if !ok {
-		_ = os.write_standard_error(fmt.temp("Ivoire : {}\n", render.init_failure_text(&surface.renderer, context.temp_allocator)))
+		_ = os.write_standard_error(fmt.temp("Ivoire: {}\n", render.init_failure_text(&surface.renderer, context.temp_allocator)))
 		return false
 	}
 	defer render.destroy(&surface.renderer)
@@ -232,7 +243,7 @@ run :: proc(options: Options) -> bool {
 main :: proc() {
 	options, valid := parse_options(os.args[1:])
 	if !valid {
-		_ = os.write_standard_error("Usage : ivoire [fichier.html | fichier.ivoirelicence] ou ivoire --headless | --test | --screenshot image.png\n")
+		_ = os.write_standard_error("Usage: ivoire [file.html | file.ivoirelicence] or ivoire --headless | --test | --screenshot image.png\n")
 		os.exit(2)
 	}
 	if !run(options) { os.exit(1) }

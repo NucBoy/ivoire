@@ -3,6 +3,15 @@
 test_piano :: proc() -> bool {
 	defer p = {}
 	screen_w, screen_h = 1200, 760
+	if song(0) != "Major ii–V–I" || pitch_name(60) != "C" { return false }
+	key(piano_key_code(.A), true)
+	activate(.Language, 0)
+	if !p.held[60] || pitch_name(60) != "Do" || song(0) != "ii–V–I majeur" { return false }
+	activate(.Keyboard, 0)
+	if p.held[60] || piano_key_code(.Q) != 30 || piano_key_code(.Z) != 17 { return false }
+	activate(.Language, 0)
+	if key_name(0) != "Q" || pitch_name(60) != "C" { return false }
+	activate(.Keyboard, 0)
 	black := key_box(0, true)
 	if hit_key(black.x + 2, black.y + 5) != 54 { return false }
 	if hit_key(black.x + 2, black.y + black.h + 12) != 53 { return false }
@@ -17,9 +26,9 @@ test_piano :: proc() -> bool {
 	for n in c.notes { key(codes[n - 60], true) }
 	if !p.matched || p.step != 0 { return false }
 	key(17, true)
-	if p.matched { return false }
+	if p.matched || p.outside != 1 { return false }
 	key(17, false)
-	if !p.matched { return false }
+	if !p.matched || p.outside != 0 { return false }
 	for n in c.notes { key(codes[n - 60], false) }
 	if p.step != 1 { return false }
 	transport(.Record)

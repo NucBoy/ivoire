@@ -13,19 +13,22 @@ nix run . -- "/path/to/playlist.html"
 
 ## Play
 
-Select **Jeu libre**. Use the mouse or the letters on the keys.
+Select **Free Play**. Use the mouse or the letters on the keys.
+Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
+On QWERTY, play the white keys with **A S D F G H J K L M**.
 On AZERTY, play the white keys with **Q S D F G H J K L M**.
 Press **Space** to sustain notes. Press **Escape** to stop all sound.
 Click lower on a key to play louder.
 
-Select **Atelier jazz**. Start with **Dm7**: press **S F H K** together.
-When the notes turn blue, release the chord to advance.
+Select **Jazz Workshop**. Start with **Dm7**: press **S F H K** together.
+Amber marks the target. Red warns of a note outside the chord.
+When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
-Select **Écouter l’accord** to hear one chord or **Boucle** to hear the sequence.
+Select **Play chord** to hear one chord or **Loop** to hear the sequence.
 
-**Répertoire** includes two cadences and passages from five standards.
+**Songbook** includes two cadences and passages from five standards.
 To add charts for this session, launch Ivoire with one local iReal Pro HTML export.
-Type a title in **Répertoire**. Use the up and down arrows to change pages.
+Type a title in **Songbook**. Use the up and down arrows to change pages.
 Imported sequences use four beats per chord and follow written order.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 
@@ -47,9 +50,9 @@ Use integer arguments. Channels start at 0. Notes, velocities and pedal values r
 | `/pedal` | `,ii` | Channel, value. Values of 64 or more sustain notes. |
 | `/panic` | `,` | Release OSC notes and pedals. |
 
-Select **Enregistrer** to start a new take. This replaces the previous take in memory.
-Select **Arrêter**, then **Réécouter** to listen.
-Before closing Ivoire, select **MIDI / OSC → Enregistrer en MIDI** to save the take under `~/Music/Ivoire/`.
+Select **Record** to start a new take. This replaces the previous take in memory.
+Select **Stop**, then **Replay** to listen.
+Before closing Ivoire, select **MIDI / OSC → Save as MIDI** to save the take under `~/Music/Ivoire/`.
 The MIDI file stores performance events, not audio.
 
 ## Supporter

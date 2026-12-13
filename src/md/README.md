@@ -21,7 +21,9 @@ and preserve their original meaning in the chart. The practice sequence is not a
 The cabinet uses walnut grain, brass details, raised keys and a felt rail. A warm ivory score replaces
 the dark control panel. Burgundy ink marks the current chord. Each staff shows the actual practice
 voicing. The heads show pitches, not durations. The site opens with a concert photograph.
-Its walnut keyboard highlights each sounding pitch.
+Its walnut keyboard highlights each sounding pitch. Brass-rimmed glass lamps match the key lights.
+Amber requests a chord, blue confirms it and ruby warns of an outside note. Only the player's
+held keys drive the feedback. Playback and sustain cannot earn a correct chord.
 A visitor can hear and compare a ii–V–I before installing anything.
 The website links to the shop and states when a release or checkout is unavailable.
 
@@ -29,6 +31,10 @@ MIDI and local OSC feed the same note state as the computer keyboard. Keep sourc
 so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.
 Device discovery, protocol parsing and file export belong on workers. OSC is opt-in and limited to loopback.
 Use standard MIDI files for portable takes. Preserve the final duration even if recording ends with keys down.
+
+English is the default for controls, lesson text and pitch names. A French catalogue supports the same
+lessons. Imported titles and chord symbols are data, never translation keys. Keyboard layout is independent:
+switching language during a take must never change which key releases a note.
 
 ## File Index
 

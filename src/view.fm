@@ -1,5 +1,7 @@
 #module main
 
+#import "trame:i18n"
+
 fmt :: #import "std:format"
 #import "audio"
 #import "jazz"
@@ -12,7 +14,7 @@ paper :: 0xf7edd7
 quiet :: 0x63533f
 brass :: 0xeec986
 muted :: 0xd1bfa4
-voices :: [3]string{"Piano", "Rhodes", "Orgue"}
+voices :: [3]string{"Piano", "Rhodes", "Organ"}
 
 wine :: 0x822f35
 
@@ -53,16 +55,16 @@ short_text :: proc(text: string, limit: int) -> string {
 header :: proc(w: int) {
 	engrave(w/2-76, 11, 34, 0x120805, "I V O I R E")
 	engrave(w/2-76, 10, 34, 0xf3d9aa, "I V O I R E")
-	button(18, 16, 95, "Jeu libre", .Free, 0, p.free)
-	button(119, 16, 112, "Atelier jazz", .Guide, 0, !p.free)
+	button(18, 16, 95, i18n.tr("Free Play"), .Free, 0, p.free)
+	button(119, 16, 112, i18n.tr("Jazz Workshop"), .Guide, 0, !p.free)
 	button(237, 16, 112, "MIDI / OSC", .Ports)
 	recording := p.mode == .Record
-	button(w-347, 16, 134, recording ? "Arrêter" : "Enregistrer", .Record, 0, recording)
-	shade(w-340, 28, 9, 9, 4, 0xe7a399ff, 0xa82f24ff)
+	button(w-347, 16, 134, recording ? i18n.tr("Stop") : i18n.tr("Record"), .Record, 0, recording)
+	lamp(w-337, 33, ruby, recording)
 	if p.length > 0 {
-		button(w-207, 16, 94, p.mode == .Replay ? "Arrêter" : "Réécouter", .Replay, 0, p.mode == .Replay)
+		button(w-207, 16, 94, p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"), .Replay, 0, p.mode == .Replay)
 	}
-	button(w-106, 16, 85, !headless && support.registered() ? "Supporter" : "Licence", .Licence)
+	button(w-106, 16, 85, !headless && support.registered() ? "Supporter" : i18n.tr("License"), .Licence)
 }
 
 staff :: proc(x, w: int, chord: jazz.Chord, current: bool) {
@@ -98,16 +100,16 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	rect(23, 65, w-46, 234, 2, 0xc6a881)
 	shade(23, 63, w-46, 233, 2, 0xfff9efff, 0xf4e8d6ff)
 	shade(24, 64, w-48, 10, 1, 0x6031131a, 0x60311300)
-	button(34, 79, 125, "Répertoire  ›", .Menu)
+	button(34, 79, 125, i18n.tr("Songbook  ›"), .Menu)
 	rect(165, 84, 1, 22, 0, 0xcfbaa4)
 	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-669)/13))
-	unit := p.shift >= -1 && p.shift <= 1 ? "demi-ton" : "demi-tons"
-	adjust(w-463, 79, 168, fmt.temp("{} {}", p.shift, unit), .Shift, 1)
+	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
+	adjust(w-463, 79, 168, fmt.temp(unit, p.shift), .Shift, 1)
 	adjust(w-283, 79, 154, fmt.temp("{} bpm", p.tempo), .Tempo, 5)
-	button(w-119, 79, 87, p.mode == .Sequence ? "Stop" : "Boucle", .Sequence, 0, p.mode == .Sequence)
+	button(w-119, 79, 87, p.mode == .Sequence ? i18n.tr("Stop") : i18n.tr("Loop"), .Sequence, 0, p.mode == .Sequence)
 	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
 	engrave(48, 132, 22, wine, short_text(c.function == "" ? c.symbol : c.function, 25))
-	button(w-201, 130, 157, p.mode == .Example ? "Arrêter" : "Écouter l’accord", .Example, 0, p.mode == .Example)
+	button(w-201, 130, 157, p.mode == .Example ? i18n.tr("Stop") : i18n.tr("Play chord"), .Example, 0, p.mode == .Example)
 	limit := (w-435)/9
 	if len(c.tip) <= limit {
 		engrave(48, 161, 21, ink, c.tip)
@@ -119,9 +121,9 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	}
 	notes := ""
 	for n in c.notes {
-		if n != 0 { notes = fmt.temp("{}{}    ", notes, names[n%12]) }
+		if n != 0 { notes = fmt.temp("{}{}    ", notes, pitch_name(n)) }
 	}
-	label(304, 137, 15, quiet, p.matched ? "Juste ! Relâche pour avancer." : notes)
+	label(304, 137, 15, quiet, p.matched ? i18n.tr("Correct! Release to continue.") : notes)
 	n := steps()
 	cells := min(n, (w-212)/108)
 	start := min(p.step/cells*cells, max(0,n-cells))
@@ -153,17 +155,17 @@ workshop :: proc(w: int, c: jazz.Chord) {
 
 toolbar :: proc(w: int) {
 	y := key_top() - 58
-	button(22, y, 111, fmt.temp("{}  ›", voices[p.instrument]), .Voice)
+	button(22, y, 111, fmt.temp("{}  ›", i18n.tr(voices[p.instrument])), .Voice)
 	adjust(146, y, 164, fmt.temp("Vol. {} %", p.volume), .Volume, 4)
-	button(324, y, 161, "Sustain   ·   Espace", .Pedal, 0, p.space || p.pedal || p.pedals != 0)
+	button(324, y, 161, i18n.tr("Sustain   ·   Space"), .Pedal, 0, p.space || p.pedal || p.pedals != 0)
 	if p.free { adjust(w - 191, y, 169, fmt.temp("Octave {}", p.octave), .Octave, 1) }
 	else {
-		rect(w - 332, y + 12, 10, 10, 5, brass)
-		label(w - 314, y + 7, 14, paper, "À jouer")
-		rect(w - 238, y + 12, 10, 10, 5, 0x84b7e5)
-		label(w - 220, y + 7, 14, paper, "Juste")
-		rect(w - 149, y + 12, 10, 10, 5, 0xff8a66)
-		label(w - 131, y + 7, 14, paper, "Hors accord")
+		lamp(w-354, y+17, amber, !p.matched && p.outside == 0)
+		label(w-331, y+7, 14, paper, i18n.tr("Target"))
+		lamp(w-246, y+17, sapphire, p.matched)
+		label(w-223, y+7, 14, paper, i18n.tr("Correct"))
+		lamp(w-137, y+17, ruby, p.outside > 0)
+		label(w-114, y+7, 14, paper, i18n.tr("Wrong note"))
 	}
 }
 
@@ -175,20 +177,20 @@ overlay :: proc(w, h: int) {
 	shadow(x - 5, y, 714, 564, 10, 14, 0x000000cc)
 	shade(x - 4, y - 4, 712, 562, 10, 0xecd29aff, 0x74512aff)
 	shade(x, y, 704, 554, 7, 0xfffaebff, 0xe3d5bbff)
-	button(x + 594, y + 17, 88, "Fermer", .Close)
+	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
 	if p.licence {
-		engrave(x + 26, y + 16, 32, ink, "Licence Supporter")
-		label(x + 26, y + 100, 19, ink, !headless && support.registered() ?"Licence activée": "Ivoire reste utilisable sans licence.")
-		label(x + 26, y + 153, 16, quiet, "L’achat se fait exclusivement sur le site d’Ivoire.")
-		label(x + 26, y + 190, 16, quiet, "Pour activer la licence, ouvre le fichier .ivoirelicence avec Ivoire.")
-		if !headless && support.failed() { label(x + 26, y + 238, 16, 0xab4430, "Impossible de valider la licence.") }
-		button(x + 26, y + 312, 197, "Voir le site d’Ivoire", .Site, 0, true)
+		engrave(x + 26, y + 16, 32, ink, i18n.tr("Supporter License"))
+		label(x + 26, y + 100, 19, ink, !headless && support.registered() ?i18n.tr("License activated"): i18n.tr("You can play Ivoire without a license."))
+		label(x + 26, y + 153, 16, quiet, i18n.tr("Licenses are sold only on the Ivoire website."))
+		label(x + 26, y + 190, 16, quiet, i18n.tr("To activate your license, open the .ivoirelicence file with Ivoire."))
+		if !headless && support.failed() { label(x + 26, y + 238, 16, 0xab4430, i18n.tr("Could not verify the license.")) }
+		button(x + 26, y + 312, 197, i18n.tr("Visit the Ivoire website"), .Site, 0, true)
 		return
 	}
-	engrave(x + 24, y + 16, 32, ink, "Répertoire")
+	engrave(x + 24, y + 16, 32, ink, i18n.tr("Songbook"))
 	rect(x + 22, y + 67, 660, 43, 9, 0xffffff)
-	label(x + 34, y + 77, 17, quiet, query_len == 0 ?"Saisis un titre…": string(query[:query_len]))
+	label(x + 34, y + 77, 17, quiet, query_len == 0 ?i18n.tr("Search by title…"): string(query[:query_len]))
 	total := found()
 	for i in 0..<ROWS {
 		index := row_start + i
@@ -197,12 +199,12 @@ overlay :: proc(w, h: int) {
 		if id < 0 { continue }
 		button(x + 22, y + 122 + i * 40, 660, short_text(song(id), 66), .Lesson, id, id == p.lesson)
 	}
-	if total == 0 { label(x + 34, y + 143, 17, quiet, "Aucun titre trouvé") }
+	if total == 0 { label(x + 34, y + 143, 17, quiet, i18n.tr("No songs found")) }
 	label(x + 24, y + 461, 15, ink, fmt.temp("{}–{} / {}", min(row_start + 1, total), min(total, row_start + ROWS), total))
-	button(x + 472, y + 452, 107, "Précédent", .Page, -ROWS)
-	button(x + 585, y + 452, 97, "Suivant", .Page, ROWS)
-	info := "Pour importer une playlist, ouvre son fichier HTML iReal Pro avec Ivoire."
-	if !headless && library.failed() { info = "Import impossible. Vérifie le fichier HTML iReal Pro." }
+	button(x + 472, y + 452, 107, i18n.tr("Previous"), .Page, -ROWS)
+	button(x + 585, y + 452, 97, i18n.tr("Next"), .Page, ROWS)
+	info := i18n.tr("To import a playlist, open an iReal Pro HTML export with Ivoire.")
+	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
 	label(x + 24, y + 508, 14, quiet, info)
 }
 
@@ -218,15 +220,17 @@ frame :: proc(width, height: int) {
 	if !p.free { workshop(w, c) }
 	toolbar(w)
 	paint_keys(c)
-	status := "AZERTY    ·    Maintiens plusieurs touches pour jouer un accord."
-	if p.full { status = "Prise pleine. L’enregistrement est arrêté." }
+	status := i18n.tr("Hold several keys to play a chord.")
+	if p.full { status = i18n.tr("Recording stopped. The take is full.") }
 	if p.mode == .Record || p.mode == .Replay {
 		seconds := (at - p.started) / 1000
 		if p.mode == .Record && p.length == 0 { seconds = 0 }
-		status = fmt.temp("{}    {} min {} s", p.mode == .Record ?"Enregistrement": "Lecture", seconds / 60, seconds % 60)
+		status = fmt.temp("{}    {} min {} s", p.mode == .Record ?i18n.tr("Recording"): i18n.tr("Playback"), seconds / 60, seconds % 60)
 	}
-	if !headless && at - p.boot > 2000 && !audio.available() { status = "Sortie audio indisponible" }
-	label(24, h - 29, 13, muted, status)
-	label(w - 178, h - 29, 13, muted, "Échap   ·   Tout arrêter")
+	if !headless && at - p.boot > 2000 && !audio.available() { status = i18n.tr("Audio output unavailable") }
+	button(12, h-36, 90, p.azerty ? "AZERTY" : "QWERTY", .Keyboard)
+	button(104, h-36, 94, p.in_french ? "Français" : "English", .Language)
+	label(220, h - 29, 13, muted, status)
+	label(w - 178, h - 29, 13, muted, i18n.tr("Esc   ·   Stop all sounds"))
 	if p.menu || p.licence || p.ports { overlay(w, h) }
 }

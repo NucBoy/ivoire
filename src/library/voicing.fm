@@ -158,7 +158,7 @@ chord_voicings :: proc(
 		}
 		symbol, made := symbol_text(root_name, harmony.quality, bass_name, allocator)
 		if !made do return nil
-		variants[shift] = {symbol, "", "Voicing d’étude · quatre notes au plus", voice(shifted_root, shifted_bass, intervals)}
+		variants[shift] = {symbol, "", "Practice voicing · up to four notes", voice(shifted_root, shifted_bass, intervals)}
 	}
 	if collections.map_set(cache, variants[0].symbol, variants) != .None do return nil
 	return variants
