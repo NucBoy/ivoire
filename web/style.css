@@ -45,17 +45,13 @@ button, select { font: inherit; color: inherit; cursor: pointer; border: 0; }
   position: absolute;
   inset: 0 var(--gutter) auto;
   z-index: 1;
-  padding-block: 20px;
+  padding-block: 9px;
   border-bottom: 1px solid #ffebca4d;
 }
 nav { gap: clamp(14px, 3vw, 40px); }
 .brand, .maker { gap: 9px; }
-.piano-mark {
-  width: 32px;
-  height: 23px;
-  background: linear-gradient(90deg, transparent 17%, #241710 17% 31%, transparent 31% 43%, #241710 43% 57%, transparent 57%) top/100% 62% no-repeat,
-    repeating-linear-gradient(90deg, currentColor 0 7px, transparent 7px 8px);
-}
+.brand { flex-shrink: 0; }
+.brand img { filter: drop-shadow(0 2px 3px #10060480); }
 .wordmark { font-size: 2rem; }
 .cover {
   position: relative;
@@ -190,7 +186,8 @@ kbd { border: 1px solid #866954; padding: 2px 6px; border-radius: 3px; }
   .hint span { display: none; }
 }
 @media (max-width: 640px) {
-  .masthead { font-size: .83rem; padding-block: 16px; gap: 8px; }
+  .masthead { font-size: .83rem; padding-block: 9px; gap: 8px; }
+  .brand img { width: 40px; }
   .home .masthead nav a:first-child { display: none; }
   .cover { padding-top: 116px; padding-bottom: 96px; }
   .cover-photo img { object-position: center 63%; }

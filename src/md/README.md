@@ -31,6 +31,8 @@ and preserve their original meaning in the chart. The practice sequence is not a
 The cabinet uses walnut grain, brass details, raised keys and a felt rail. A warm ivory score replaces
 the dark control panel. Burgundy ink marks the current chord. Each staff shows the actual practice
 voicing. The heads show pitches, not durations. The site opens with a concert photograph.
+The Ivoire mark combines the curved rim of a grand piano with an ivory initial and brass strings.
+At tab size, the outline and initial carry the design without the fine strings.
 Its walnut keyboard highlights each sounding pitch. Recessed register switches distinguish the cabinet
 controls from the printed score. Matte faces leave reflections to the glass and piano keys.
 The lower edge shows the travel of each switch. A selected switch sits lower and exposes ivory. Small glass lenses
