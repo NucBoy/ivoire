@@ -72,7 +72,7 @@ test_export :: proc(t: ^testing.T) {
 	testing.expect(t, !await_result() && takefile.failed() && takefile.path() == "", "report a write failure")
 	check_file(t, first, expected[:])
 
-	if !testing.expect(t, os.set_env("HOME", home) == .None, "restore a valid destination") do return
+	if !testing.expect(t, os.set_env(home_variable, home) == .None, "restore a valid destination") do return
 	if !testing.expect(t, takefile.save(events[:], 400), "accept a new export after failure") do return
 	takefile.stop()
 	entries, list_err := os.read_directory(format.temp("{}/Music/Ivoire", home), context.temp_allocator)
