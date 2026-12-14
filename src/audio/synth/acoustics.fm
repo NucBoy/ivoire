@@ -1,0 +1,281 @@
+#module synth
+
+#import "std:math"
+
+@(private)
+ACOUSTIC_STRIDE :: 4
+@(private)
+ACOUSTIC_RATE :: SAMPLE_RATE / ACOUSTIC_STRIDE
+@(private)
+ACOUSTIC_FIR_LENGTH :: 32
+@(private)
+ACOUSTIC_FIRST_KEY :: 21
+@(private)
+ACOUSTIC_KEY_COUNT :: 88
+@(private)
+ACOUSTIC_UNDAMPED_KEY :: 89
+@(private)
+ACOUSTIC_OVERTONES :: 52
+@(private)
+ACOUSTIC_MODE_COUNT :: ACOUSTIC_KEY_COUNT + ACOUSTIC_OVERTONES
+@(private)
+ACOUSTIC_TAIL :: SAMPLE_RATE * 7 / 4
+@(private)
+ACOUSTIC_FADE :: SAMPLE_RATE / 8
+@(private)
+ACOUSTIC_FLOOR :: 1e-18
+
+@(private)
+ROOM_DELAYS :: [8]int{149, 211, 263, 293, 337, 419, 463, 521}
+@(private)
+ROOM_STORAGE :: 149 + 211 + 263 + 293 + 337 + 419 + 463 + 521
+@(private)
+REFLECTION_STORAGE :: 256
+
+@(private)
+String_Mode :: struct {
+	key: int,
+	cosine, sine, open_decay, closed_decay, coupling, pan: f32,
+}
+
+@(private)
+String_Motion :: struct {
+	real, imaginary: f32,
+}
+
+@(private)
+Acoustic_Signal :: struct {
+	quiet_frames, phase, input_index: int,
+	input: [ACOUSTIC_FIR_LENGTH]Stereo_Frame,
+	bass, wet_from, wet_to: Stereo_Frame,
+	strings: [ACOUSTIC_MODE_COUNT]String_Motion,
+	reflections: [REFLECTION_STORAGE]Stereo_Frame,
+	reflection_index: int,
+	room: [ROOM_STORAGE]f32,
+	room_index: [len(ROOM_DELAYS)]int,
+	room_damp: [len(ROOM_DELAYS)]f32,
+}
+
+Acoustics :: struct {
+	held: [ACOUSTIC_KEY_COUNT]bool,
+	signal: Acoustic_Signal,
+}
+
+#assert(size_of(Acoustics) < 52 * 1024)
+
+acoustics_strike :: proc(state: ^Acoustics, note: int, down: bool) {
+	if note >= ACOUSTIC_FIRST_KEY && note < ACOUSTIC_FIRST_KEY + len(state.held) {
+		state.held[note - ACOUSTIC_FIRST_KEY] = down
+	}
+}
+
+@(private)
+acoustic_modes :: proc() -> [ACOUSTIC_MODE_COUNT]String_Mode {
+	modes: [ACOUSTIC_MODE_COUNT]String_Mode
+	for &mode, index in modes {
+		overtone := index >= ACOUSTIC_KEY_COUNT
+		key := overtone ? index - ACOUSTIC_KEY_COUNT : index
+		note := key + ACOUSTIC_FIRST_KEY
+		register := f64(key) / (ACOUSTIC_KEY_COUNT - 1)
+		frequency := note_frequency(note)
+		// Stiffness sharpens the second partial without doubling every string.
+		if overtone do frequency *= 2.0006 + 0.003 * register
+		sine, cosine := math.sincos_f64(6.283185307179586 * frequency / ACOUSTIC_RATE)
+		lifetime := (0.162 - 0.087 * register) * (overtone ? 0.78 : 1)
+		open_decay := f32(math.exp_f64(-1 / (lifetime * ACOUSTIC_RATE)))
+		strength := overtone ? 0.012 : 0.038
+		if note >= ACOUSTIC_UNDAMPED_KEY do strength *= 0.6
+		mode = {
+			key = key,
+			cosine = f32(cosine),
+			sine = f32(sine),
+			open_decay = open_decay,
+			closed_decay = f32(math.exp_f64(-1 / ((0.023 - 0.012 * register) * ACOUSTIC_RATE))),
+			coupling = 2 * f32(strength) * (1 - open_decay),
+			pan = f32(0.35 + 0.30 * register),
+		}
+	}
+	return modes
+}
+
+@(private)
+STRING_MODES :: #run acoustic_modes()
+
+@(private)
+acoustic_room_decay :: proc() -> [len(ROOM_DELAYS)]f32 {
+	decay: [len(ROOM_DELAYS)]f32
+	for delay, index in ROOM_DELAYS {
+		// The longer bass decay offsets the loss in the low-pass feedback loop.
+		decay[index] = f32(math.exp_f64(-6.907755279 * f64(delay) / (2.05 * ACOUSTIC_RATE)))
+	}
+	return decay
+}
+
+@(private)
+ROOM_DECAY :: #run acoustic_room_decay()
+
+@(private)
+acoustic_decimation_filter :: proc() -> [ACOUSTIC_FIR_LENGTH / 2]f32 {
+	coefficients: [ACOUSTIC_FIR_LENGTH / 2]f64
+	total: f64
+	pi :: 3.141592653589793
+	for &weight, index in coefficients {
+		position := f64(index) - (f64(ACOUSTIC_FIR_LENGTH) - 1) / 2
+		sine, _ := math.sincos_f64(2 * pi * 5500 * position / SAMPLE_RATE)
+		_, cosine := math.sincos_f64(2 * pi * f64(index) / (ACOUSTIC_FIR_LENGTH - 1))
+		weight = sine / (pi * position) * (0.54 - 0.46 * cosine)
+		total += 2 * weight
+	}
+	filter: [len(coefficients)]f32
+	for coefficient, index in coefficients do filter[index] = f32(coefficient / total)
+	return filter
+}
+
+@(private)
+ACOUSTIC_FIR :: #run acoustic_decimation_filter()
+
+@(private)
+string_resonance :: proc(state: ^Acoustics, drive: f32, pedal: bool) -> Stereo_Frame {
+	wet: Stereo_Frame
+	for mode, index in STRING_MODES {
+		motion := &state.signal.strings[index]
+		open := pedal || mode.key + ACOUSTIC_FIRST_KEY >= ACOUSTIC_UNDAMPED_KEY || state.held[mode.key]
+		if abs(motion.real) + abs(motion.imaginary) < ACOUSTIC_FLOOR {
+			motion^ = {}
+			if !open || drive == 0 do continue
+		}
+		decay := open ? mode.open_decay : mode.closed_decay
+		real := (motion.real * mode.cosine - motion.imaginary * mode.sine) * decay
+		motion.imaginary = (motion.imaginary * mode.cosine + motion.real * mode.sine) * decay
+		motion.real = real + (open ? drive * mode.coupling : 0)
+		wet.left += real * (1 - mode.pan)
+		wet.right += real * mode.pan
+	}
+	return wet
+}
+
+@(private)
+room_tap :: proc(signal: ^Acoustic_Signal, delay: int) -> Stereo_Frame {
+	return signal.reflections[(signal.reflection_index - delay) & (REFLECTION_STORAGE - 1)]
+}
+
+@(private)
+room_response :: proc(state: ^Acoustics, input: Stereo_Frame) -> Stereo_Frame {
+	signal := &state.signal
+	signal.reflections[signal.reflection_index] = input
+	// The floor arrives first. Side and rear walls return different paths to each microphone.
+	floor_left := room_tap(signal, 53)
+	floor_right := room_tap(signal, 61)
+	side_left := room_tap(signal, 89)
+	side_right := room_tap(signal, 107)
+	rear_left := room_tap(signal, 173)
+	rear_right := room_tap(signal, 197)
+	wet := Stereo_Frame{
+		0.060 * floor_left.left + 0.031 * side_left.right + 0.018 * rear_left.left,
+		0.057 * floor_right.right + 0.034 * side_right.left + 0.020 * rear_right.right,
+	}
+	left := room_tap(signal, 113)
+	right := room_tap(signal, 137)
+	excite_left := 0.12 * left.left + 0.04 * left.right
+	excite_right := 0.12 * right.right + 0.04 * right.left
+	excitation := [len(ROOM_DELAYS)]f32{
+		excite_left, excite_left, -excite_left, -excite_left,
+		excite_right, -excite_right, excite_right, -excite_right,
+	}
+	signal.reflection_index = (signal.reflection_index + 1) & (REFLECTION_STORAGE - 1)
+
+	taps: [len(ROOM_DELAYS)]f32
+	offset := 0
+	for delay, index in ROOM_DELAYS {
+		raw := signal.room[offset + signal.room_index[index]]
+		damped := 0.71 * raw + 0.29 * signal.room_damp[index]
+		if abs(damped) < ACOUSTIC_FLOOR do damped = 0
+		signal.room_damp[index] = damped
+		taps[index] = damped
+		offset += delay
+	}
+	// Read separate projections of the same diffuse field for the two microphones.
+	wet.left += 0.045 * (taps[0] - taps[1] + taps[2] - taps[3] + taps[4] - taps[5] + taps[6] - taps[7])
+	wet.right += 0.045 * (taps[0] + taps[1] - taps[2] - taps[3] + taps[4] + taps[5] - taps[6] - taps[7])
+
+	// The normalized Hadamard matrix redistributes energy without raising the feedback gain.
+	for stride := 1; stride < len(taps); stride *= 2 {
+		for start := 0; start < len(taps); start += 2 * stride {
+			for index in start..<start + stride {
+				a, b := taps[index], taps[index + stride]
+				taps[index] = a + b
+				taps[index + stride] = a - b
+			}
+		}
+	}
+	offset = 0
+	for delay, index in ROOM_DELAYS {
+		next := taps[index] * (0.353553391 * ROOM_DECAY[index]) + excitation[index]
+		if abs(next) < ACOUSTIC_FLOOR do next = 0
+		signal.room[offset + signal.room_index[index]] = next
+		signal.room_index[index] += 1
+		if signal.room_index[index] == delay do signal.room_index[index] = 0
+		offset += delay
+	}
+	return wet
+}
+
+@(private)
+acoustic_tick :: proc(state: ^Acoustics, pedal: bool) -> Stereo_Frame {
+	signal := &state.signal
+	// Stop high harmonics from folding onto strings at the reduced sample rate.
+	input: Stereo_Frame
+	mask :: ACOUSTIC_FIR_LENGTH - 1
+	for weight, index in ACOUSTIC_FIR {
+		first := signal.input[(signal.input_index + index) & mask]
+		last := signal.input[(signal.input_index + mask - index) & mask]
+		input.left += (first.left + last.left) * weight
+		input.right += (first.right + last.right) * weight
+	}
+	// Remove DC before it can build up in the feedback paths.
+	signal.bass.left = 0.988 * signal.bass.left + 0.012 * input.left
+	signal.bass.right = 0.988 * signal.bass.right + 0.012 * input.right
+	if abs(signal.bass.left) < ACOUSTIC_FLOOR do signal.bass.left = 0
+	if abs(signal.bass.right) < ACOUSTIC_FLOOR do signal.bass.right = 0
+	input.left -= signal.bass.left
+	input.right -= signal.bass.right
+	if abs(input.left) < ACOUSTIC_FLOOR do input.left = 0
+	if abs(input.right) < ACOUSTIC_FLOOR do input.right = 0
+	drive := 0.5 * (input.left + input.right)
+	ring := string_resonance(state, drive, pedal)
+	room := room_response(state, input)
+	return {ring.left + room.left, ring.right + room.right}
+}
+
+acoustics_mix :: proc(state: ^Acoustics, frames: []Stereo_Frame, pedal: bool) {
+	signal := &state.signal
+	for &frame in frames {
+		dry := Stereo_Frame{
+			abs(frame.left) >= ACOUSTIC_FLOOR ? frame.left : 0,
+			abs(frame.right) >= ACOUSTIC_FLOOR ? frame.right : 0,
+		}
+		if dry.left != 0 || dry.right != 0 {
+			signal.quiet_frames = ACOUSTIC_TAIL
+		} else {
+			if signal.quiet_frames == 0 do continue
+			signal.quiet_frames -= 1
+			if signal.quiet_frames == 0 {
+				signal^ = {}
+				continue
+			}
+		}
+		// Interpolate the wet output from the 12 kHz feedback paths.
+		signal.input[signal.input_index] = dry
+		signal.input_index = (signal.input_index + 1) & (ACOUSTIC_FIR_LENGTH - 1)
+		signal.phase += 1
+		if signal.phase == ACOUSTIC_STRIDE {
+			signal.phase = 0
+			signal.wet_from = signal.wet_to
+			signal.wet_to = acoustic_tick(state, pedal)
+		}
+		fraction := f32(signal.phase) / ACOUSTIC_STRIDE
+		fade := f32(min(signal.quiet_frames, ACOUSTIC_FADE)) / ACOUSTIC_FADE
+		frame.left += fade * (signal.wet_from.left + fraction * (signal.wet_to.left - signal.wet_from.left))
+		frame.right += fade * (signal.wet_from.right + fraction * (signal.wet_to.right - signal.wet_from.right))
+	}
+}

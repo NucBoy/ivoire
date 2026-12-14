@@ -1,0 +1,25 @@
+#module bank
+
+#import "std:os"
+#import "std:sys/linux"
+
+@(private)
+EXECUTABLE_SEPARATORS :: "/"
+
+@(private)
+map_file :: proc(path: string) -> []u8 {
+	// A path override can name a FIFO. Do not wait for a writer before checking its type.
+	file, open_error := os.open(path, {.Read, .Non_Blocking})
+	if open_error != .None do return nil
+	defer _ = os.close(file)
+
+	info, stat_error := os.fstat(file, Allocator{})
+	if stat_error != .None || info.type != .Regular || info.size <= 0 do return nil
+	size := int(info.size)
+	if i64(size) != info.size do return nil
+
+	address := linux.memory_map_raw(nil, uint(size), linux.PROT_READ, linux.MAP_PRIVATE, i32(os.fd(file)), 0)
+	if address < 0 && address >= -4095 do return nil
+	_ = linux.madvise(rawptr(uintptr(address)), uint(size), linux.MADV_SEQUENTIAL)
+	return ([^]u8)(uintptr(address))[:size]
+}

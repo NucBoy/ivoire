@@ -46,7 +46,9 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.free = a == .Free
 		p.octave = 0
+		update_metronome()
 	case .Hand:
+		p.hand_selected = true
 		if p.hand == Hand(v) { return }
 		halt()
 		p.hand = Hand(v)
@@ -80,8 +82,17 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.menu = false
 		p.lesson = v
+		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both : .Left }
 		p.step = 0
 		p.shift = 0
+		p.tempo = p.manual_tempo > 0 ? p.manual_tempo : 90
+		if v >= jazz.lesson_count() {
+			id := v - jazz.lesson_count()
+			tempo := library.tempo(id)
+			if tempo == 0 { tempo = library.style_tempo(id) }
+			if tempo > 0 { p.tempo = clamp(tempo, 1, 999) }
+		}
+		update_metronome()
 	case .ClearSearch:
 		query_len = 0
 		filter_songs()
@@ -89,11 +100,10 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.shift = (p.shift + v + 18) % 12 - 6
 	case .Tempo:
-		p.tempo = clamp(p.tempo + v, 40, 220)
-		if p.metronome { audio.set_metronome(p.tempo) }
+		adjust_tempo(clamp(p.tempo + v, 1, 999), now_ms())
 	case .Metronome:
 		p.metronome = !p.metronome
-		audio.set_metronome(p.metronome ? p.tempo : 0)
+		update_metronome()
 	case .Step:
 		halt()
 		p.step = v

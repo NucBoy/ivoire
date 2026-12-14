@@ -79,8 +79,9 @@ hit_key :: proc(x, y: int) -> int {
 }
 
 paint_keys :: proc(c: jazz.Chord) {
-	line := melody(p.step)
 	playing := p.mode == .Example || p.mode == .Sequence
+	line: jazz.Melody
+	if !p.free && p.hand != .Left { line = melody(p.step) }
 	top := key_top()
 	rect(19, top - 11, screen_w - 38, key_height() + 17, 4, 0x0b0706)
 	shade(21, top - 12, screen_w - 42, 3, 1, 0xe1bb79ff, 0x582e0fff)

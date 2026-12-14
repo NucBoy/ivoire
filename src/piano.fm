@@ -13,12 +13,14 @@ Mode :: enum { Idle, Record, Replay, Example, Sequence }
 Hand :: enum { Left, Right, Both }
 Piano :: struct {
 	lesson, step, shift, octave, instrument, volume, tempo: int,
+	manual_tempo: int,
 	free, pedal, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting: bool,
 	in_french, azerty, metronome: bool,
 	outside: int,
 	hand: Hand,
+	hand_selected: bool,
 	melody_step, melody_held: int,
 	rejected: [128]bool,
 	external, sustained: [128]u32,
@@ -27,6 +29,14 @@ Piano :: struct {
 	mouse: int,
 	mode: Mode,
 	started, cursor, length, duration, deadline, boot: int,
+	beat_end: f64,
+	example_phrase: jazz.Phrase,
+	studies: [64]Study_Slot,
+}
+
+Study_Slot :: struct {
+	lesson, step, shift: int,
+	phrase: jazz.Phrase,
 }
 
 p: Piano
@@ -43,6 +53,7 @@ key_name :: proc(index: int) -> string {
 init_piano :: proc() {
 	p.volume = 72
 	p.tempo = 90
+	p.manual_tempo = p.tempo
 	p.boot = now_ms()
 	if headless { return }
 	audio.start()
@@ -81,8 +92,59 @@ chart :: proc(step: int) -> jazz.Chord {
 }
 
 melody :: proc(step: int) -> jazz.Melody {
-	// Choose notes before voicing changes can reorder the chord on transposition.
-	return jazz.study_melody(chart_at(step, 0), p.shift)
+	return phrase(step).notes
+}
+
+phrase :: proc(step: int) -> jazz.Phrase {
+	if p.lesson < jazz.lesson_count() {
+		// Choose notes before voicing changes can reorder the chord on transposition.
+		return jazz.lesson_phrase(chart_at(step, 0), p.shift)
+	}
+	n := steps()
+	if step < 0 || step >= n { return {} }
+	slot := &p.studies[step % len(p.studies)]
+	if slot.lesson != p.lesson || slot.step != step || slot.shift != p.shift {
+		previous := chart(step - 1)
+		next := chart((step + 1) % n)
+		study := jazz.chart_phrase(previous, chart(step), next, library.beats(p.lesson - jazz.lesson_count(), step))
+		slot^ = {p.lesson, step, p.shift, study}
+	}
+	return slot.phrase
+}
+
+example_beats :: proc() -> f64 {
+	if p.lesson < jazz.lesson_count() {
+		return p.mode == .Example ? 4 : f64(jazz.beats(p.lesson, p.step))
+	}
+	beats := library.beats(p.lesson - jazz.lesson_count(), p.step)
+	return beats > 0 ? beats : 4
+}
+
+workshop_meter :: proc() -> int {
+	if p.free || p.lesson < jazz.lesson_count() { return 4 }
+	meter := library.meter(p.lesson - jazz.lesson_count())
+	return meter > 0 ? meter : 4
+}
+
+update_metronome :: proc() {
+	unit := 4
+	if !p.free && p.lesson >= jazz.lesson_count() {
+		written := library.meter_denominator(p.lesson - jazz.lesson_count())
+		if written > 0 { unit = written }
+	}
+	audio.set_metronome(p.metronome ? p.tempo : 0, workshop_meter(), unit)
+}
+
+adjust_tempo :: proc(tempo, at: int) {
+	if (p.mode == .Example || p.mode == .Sequence) && at < p.deadline {
+		ratio := f64(p.tempo) / f64(tempo)
+		p.started = at - int(f64(at - p.started) * ratio)
+		p.beat_end = f64(at) + (p.beat_end - f64(at)) * ratio
+		p.deadline = max(at + 1, int(p.beat_end))
+	}
+	p.tempo = tempo
+	p.manual_tempo = tempo
+	update_metronome()
 }
 
 song :: proc(id: int) -> string {
@@ -97,6 +159,7 @@ steps :: proc() -> int {
 
 advance :: proc(delta: int) {
 	n := steps()
+	if n == 0 { return }
 	p.step = (p.step + n + delta) % n
 }
 
@@ -142,6 +205,7 @@ refresh :: proc(note, velocity: int) {
 }
 
 release_pedal :: proc() {
+	audio.set_pedal(p.pedal || p.pedals != 0)
 	if p.pedal { return }
 	for i in 0..<128 {
 		if !p.computer[i] && p.mouse != i { end_output(i) }
@@ -156,6 +220,7 @@ clear_notes :: proc() {
 	p.external = {}
 	p.sustained = {}
 	p.pedals = 0
+	audio.set_pedal(p.pedal)
 	p.held = {}
 	p.outside = 0
 	p.rejected = {}
@@ -221,30 +286,66 @@ play_example_note :: proc(note, velocity: int, sync: bool = false) {
 	if p.output { midi.send(note, velocity) }
 }
 
-example :: proc(at: int, sync: bool = false) {
-	clear_notes()
-	if p.hand != .Right {
-		for note, i in chart(p.step).notes {
-			if note != 0 { play_example_note(note, 86, sync && i == 0) }
-		}
-	}
+example :: proc(at: int, previous: jazz.Chord = {}, sync: bool = false) {
 	p.cursor = 0
 	p.started = at
-	beats := p.mode == .Example ?4: jazz.beats(p.lesson, p.step)
-	p.deadline = at + beats * 60000 / p.tempo
-	if p.hand != .Left { tick_melody(at, sync && p.hand == .Right) }
+	p.beat_end += example_beats() * 60000 / f64(max(1, p.tempo))
+	p.deadline = max(at + 1, int(p.beat_end))
+	if p.hand != .Right { play_harmony(previous, chart(p.step), sync) }
+	if p.hand != .Left {
+		p.example_phrase = phrase(p.step)
+		tick_melody(at, sync && p.hand == .Right)
+	}
+}
+
+play_harmony :: proc(previous, chord: jazz.Chord, sync: bool) {
+	imported := p.lesson >= jazz.lesson_count()
+	new_voice := false
+	for note in chord.notes {
+		if note != 0 && !p.automatic[note] { new_voice = true }
+	}
+	// If all voices carry over, let the bass mark the new chord.
+	if !new_voice && chord.notes[0] != 0 { play_example_note(chord.notes[0], 0) }
+	for note in previous.notes {
+		if note == 0 || !p.automatic[note] { continue }
+		retained := false
+		for next in chord.notes { if next == note { retained = true } }
+		if !retained || !imported { play_example_note(note, 0) }
+	}
+	for note, voice in chord.notes {
+		if note == 0 || p.automatic[note] { continue }
+		velocity := 86
+		if imported {
+			// Give the bass presence and leave room for the upper line.
+			velocity = voice == 0 ? 75 : 65
+		}
+		play_example_note(note, velocity, sync && voice == 0)
+	}
+}
+
+release_demo_melody :: proc() {
+	if p.hand == .Left || p.cursor == 0 { return }
+	note := p.example_phrase.notes[p.cursor - 1]
+	if p.automatic[note] { play_example_note(note, 0) }
 }
 
 tick_melody :: proc(at: int, sync: bool = false) {
-	line := melody(p.step)
-	if line[0] == 0 { return }
+	score := p.example_phrase
+	if score.notes[0] == 0 { return }
+	duration := p.deadline - p.started
+	elapsed := at - p.started
 	next := p.cursor
-	for next < len(line) && at >= p.started + (p.deadline - p.started) * next / len(line) {
+	for next < len(score.notes) && elapsed >= duration * score.onset[next] / jazz.PHRASE_LENGTH {
 		next += 1
 	}
-	if next == p.cursor { return }
-	if p.cursor > 0 { play_example_note(line[p.cursor - 1], 0) }
-	play_example_note(line[next - 1], 94, sync)
+	if next == 0 { return }
+	// Even a repeated pitch needs a release before the next attack.
+	if next != p.cursor || elapsed >= duration * score.release[next - 1] / jazz.PHRASE_LENGTH {
+		release_demo_melody()
+	}
+	if next != p.cursor && elapsed < duration * score.release[next - 1] / jazz.PHRASE_LENGTH {
+		play_example_note(score.notes[next - 1], score.velocity[next - 1], sync)
+	}
 	p.cursor = next
 }
 
@@ -263,7 +364,10 @@ transport :: proc(mode: Mode) {
 		p.duration = 0
 		p.full = false
 	}
-	if mode == .Example || mode == .Sequence { example(p.started, true) }
+	if mode == .Example || mode == .Sequence {
+		p.beat_end = f64(p.started)
+		example(p.started, sync = true)
+	}
 }
 
 tick :: proc(at: int) {
@@ -284,8 +388,20 @@ tick :: proc(at: int) {
 			if p.hand != .Left { tick_melody(at) }
 			return
 		}
-		if p.mode == .Example { halt(); return }
+		release_demo_melody()
+		previous := chart(p.step)
+		if p.mode == .Example {
+			if p.hand != .Right { play_harmony(previous, {}, false) }
+			p.mode = .Idle
+			return
+		}
 		advance(1)
-		example(max(p.deadline, at - 50))
+		// Restart the clock after a stall so a short change still gets its full phrase.
+		start := p.deadline
+		if at - start > 12 {
+			start = at
+			p.beat_end = f64(at)
+		}
+		example(start, previous)
 	}
 }

@@ -202,7 +202,15 @@ import_link :: proc(
 }
 
 @(private)
-split_song :: proc(text: string) -> (title, composer, music: string, scrambled: bool) {
+Song_Export :: struct {
+	title, composer, music: string,
+	meter: Meter,
+	tempo, style_tempo: int,
+	scrambled: bool,
+}
+
+@(private)
+split_song :: proc(text: string) -> Song_Export {
 	fields: [16]string
 	part, rest, more := strings.cut_byte(text, '=')
 	field_count := 0
@@ -212,19 +220,41 @@ split_song :: proc(text: string) -> (title, composer, music: string, scrambled: 
 		if !more do break
 		part, rest, more = strings.cut_byte(rest, '=')
 	}
-	title = strings.trim_space(fields[0])
-	if title == "" || field_count < 6 do return "", "", "", false
-	composer = strings.trim_space(fields[1])
-	for field in fields[4:field_count] {
+	title := strings.trim_space(fields[0])
+	if title == "" || field_count < 6 do return {}
+	export := Song_Export{title = title, composer = strings.trim_space(fields[1]), meter = {4, 4}}
+	for index in 4..<field_count {
+		field := fields[index]
 		if strings.has_prefix(field, MUSIC_PREFIX) {
-			return title, composer, field[len(MUSIC_PREFIX):], true
+			export.music = field[len(MUSIC_PREFIX):]
+			export.scrambled = true
+			// Playback tempo precedes the final repeat count. The backing style can be empty or absent.
+			if field_count - index >= 3 {
+				tempo, ok := strconv.parse_int(strings.trim_space(fields[field_count - 2]), 10)
+				if ok && tempo > 0 do export.tempo = tempo
+			}
+			style := fields[2]
+			if index >= 6 || (index == 5 && style == "") do style = fields[3]
+			export.style_tempo = suggested_tempo(style)
+			if field_count - index == 4 {
+				if groove_tempo := suggested_tempo(fields[index + 1]); groove_tempo > 0 {
+					export.style_tempo = groove_tempo
+				}
+			}
+			return export
 		}
 	}
 	if field_count == 6 {
-		meter, ok := strconv.parse_int(fields[4], 10)
-		if fields[4] == "n" || (ok && meter > 0) do return title, composer, fields[5], false
+		meter_field := strings.trim_space(fields[4])
+		numeric, ok := strconv.parse_int(meter_field, 10)
+		if meter_field == "n" || (ok && numeric > 0) {
+			export.music = fields[5]
+			export.style_tempo = suggested_tempo(fields[2])
+			if meter, width := read_meter(meter_field); width > 0 && width == len(meter_field) do export.meter = meter
+			return export
+		}
 	}
-	return "", "", "", false
+	return {}
 }
 
 @(private)

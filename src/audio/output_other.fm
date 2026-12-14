@@ -19,3 +19,5 @@ metronome_note_on :: proc(_: int, _: int) {}
 note_off :: proc(_: int) {}
 
 silence :: proc() {}
+
+set_pedal :: proc(_: bool) {}

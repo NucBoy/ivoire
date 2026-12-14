@@ -12,9 +12,12 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 		_ = os.write_standard_error("La commande site exige Linux.\n")
 		return false
 	}
+	bank := bank_source()
+	if bank == "" { return false }
 	if !prepare_windows(trame) { return false }
-	if args[0] == "package" { return package_windows(trame) }
+	if args[0] == "package" { return package_windows(trame, bank) }
 	if !build_windows(trame, PROGRAM) { return false }
+	if !stage_windows_bank(bank) { return false }
 	switch args[0] {
 	case "test":
 		return test()
@@ -67,7 +70,26 @@ build_windows :: proc(trame, program: string, release: bool = false) -> bool {
 	return true
 }
 
-package_windows :: proc(trame: string) -> bool {
+stage_windows_bank :: proc(bank: string) -> bool {
+	stage := os.make_directory_temp("build", ".ivoire-bank-*", context.temp_allocator) or err {
+		_ = os.write_standard_error(fmt.temp("Dossier temporaire de la banque audio : {}.\n", err))
+		return false
+	}
+	defer os.remove_all(stage)
+	temporary_bank := fmt.temp("{}/{}", stage, BANK_NAME)
+	if err := os.copy_file(bank, temporary_bank); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : copie impossible ({}).\n", bank, err))
+		return false
+	}
+	destination :: "build/" + BANK_NAME
+	if err := os.rename(temporary_bank, destination); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", destination, err))
+		return false
+	}
+	return true
+}
+
+package_windows :: proc(trame, bank: string) -> bool {
 	name :: "ivoire-windows-x86_64"
 	archive :: "build/" + name + ".zip"
 	formula_root := os.get_env("FORMULA_ROOT", context.temp_allocator)
@@ -87,6 +109,7 @@ package_windows :: proc(trame: string) -> bool {
 	}
 	if !build_windows(trame, fmt.temp("{}/ivoire.exe", directory), release = true) { return false }
 	files := [][2]string{
+		{bank, BANK_NAME},
 		{"tools/ivoiretool/README-windows.md", "README.md"},
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},
 		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
@@ -106,11 +129,7 @@ package_windows :: proc(trame: string) -> bool {
 		}
 	}
 	temporary_archive := fmt.temp("{}/{}.zip", stage, name)
-	if !execute({toolbox.system_program("tar"), "-a", "-cf", temporary_archive, "-C", stage, name}) { return false }
-	if err := os.rename(temporary_archive, archive); err != .None {
-		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, err))
-		return false
-	}
-	_ = os.write_standard_output(fmt.temp("{}\n", archive))
-	return true
+	if !execute({toolbox.system_program("tar"), "--options", "zip:compression-level=1",
+		"-a", "-cf", temporary_archive, "-C", stage, name}) { return false }
+	return finish_package(temporary_archive, archive)
 }

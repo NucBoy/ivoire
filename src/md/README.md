@@ -11,12 +11,12 @@ The audio worker owns the voices and the sound device. The interface sends event
 Share the stereo mixer, metronome and note transport between Linux and Windows. Only the device
 adapter and native window operations depend on the host. Ship the same embedded samples offline.
 Build and test each desktop package on its target system before publishing it.
-Use recorded stereo attacks for the acoustic piano. The hammer changes the spectrum, not just the level.
-Keep five dynamic layers and blend adjacent strikes. Sample every minor third so ordinary keys need
-at most one semitone of pitch shifting. Store fixed-length PCM frames to keep decoding, file access and
-allocation out of the mixer. Align the attacks across layers before mixing them. Their fundamentals
-are correlated, so a linear blend avoids a volume bump between layers. The website uses a compact
-middle layer from the same recording.
+Use Accurate Salamander 6.3 for the acoustic piano. Preserve its recorded stereo envelopes, sample
+rates, key tuning and level corrections. Select an actual strike at each velocity. Mixing different
+strikes introduces phase cancellation as the strings drift. Let bass notes ring beyond seven seconds.
+The damper leaves a short recorded resonance. The undamped treble continues after key release.
+Give the dry close microphones a quiet stereo room response, separate from the mechanical release.
+Keep preparation, file access and allocation out of the mixer.
 
 Jazz practice pairs a chord symbol with a playable voicing, a function and a next chord.
 Give the right hand a short melodic study derived from each chord. This works even for charts
@@ -29,7 +29,10 @@ Keep the Songbook local. Discover the player's installed collection at startup w
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.
 Advance once per gesture. Distinguish the suggested keys from the player's correct notes and mistakes.
 Short, labelled study passages keep harmonic changes visible without scrolling a score.
-The demonstration respects the beat counts of the study passages. Imported charts use a uniform practice pulse.
+Imported charts carry changes, not recorded performances or lead melodies. Follow the written bars,
+meter and tempo where available. Base the exercise on nearby harmony and voice leading rather than
+restarting the same arpeggio at every change. Preserve the written first chord even if several songs share it.
+Start imported charts with both hands so the study is audible. Respect an explicit hand choice across songs.
 
 Like Tower, Ivoire sells a Supporter licence only on its website. The program remains fully playable without one.
 Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.

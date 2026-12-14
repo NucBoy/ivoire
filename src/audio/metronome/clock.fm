@@ -28,14 +28,15 @@ wood_click :: proc() -> Wood_Click {
 	return click
 }
 
-mix :: proc(clock: ^Clock, click: ^Wood_Click, samples: []synth.Stereo_Frame, bpm, volume: int) {
+mix :: proc(clock: ^Clock, click: ^Wood_Click, samples: []synth.Stereo_Frame, bpm, volume: int, beats: int = 4, beat_unit: int = 4) {
 	if bpm <= 0 do return
+	period := BEAT_UNITS * 4 / beat_unit
 	level := (f32(volume) / 100) * 0.24
 	for &frame in samples {
 		// Carry the phase remainder so fractional frames never accumulate into timing error.
-		if clock.beat == 0 || clock.phase >= BEAT_UNITS {
-			clock.phase %= BEAT_UNITS
-			clock.beat = clock.beat % 4 + 1
+		if clock.beat == 0 || clock.phase >= period {
+			clock.phase %= period
+			clock.beat = clock.beat % beats + 1
 			clock.click_frame = 0
 		}
 		if clock.click_frame < CLICK_FRAMES {

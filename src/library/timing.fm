@@ -1,0 +1,70 @@
+#module library
+
+#import "std:collections"
+#import "std:strings"
+
+@(private)
+Meter :: struct {
+	numerator, denominator: int,
+}
+
+@(private)
+read_meter :: proc "contextless" (text: string) -> (Meter, int) {
+	if len(text) < 2 do return {}, 0
+	a, b := int(text[0]) - int('0'), int(text[1]) - int('0')
+	if a < 1 || a > 9 || b < 0 || b > 9 do return {}, 0
+	if a == 1 && b == 2 {
+		if len(text) > 2 && text[2] == '8' do return {12, 8}, 3
+		return {12, 8}, 2
+	}
+	if b != 2 && b != 4 && b != 8 do return {}, 0
+	return {a, b}, 2
+}
+
+@(private)
+suggested_tempo :: proc "contextless" (style: string) -> int {
+	// Use a practice starting point only when the label also conveys a pace.
+	style := strings.trim_space(style)
+	if strings.ascii_equal_fold(style, "Ballad") || strings.ascii_equal_fold(style, "Ballad Swing") do return 60
+	if strings.ascii_equal_fold(style, "Slow Swing") do return 80
+	if strings.ascii_equal_fold(style, "Medium Swing") do return 120
+	if strings.ascii_equal_fold(style, "Medium Up Swing") do return 160
+	if strings.ascii_equal_fold(style, "Up Tempo Swing") do return 240
+	return 0
+}
+
+@(private)
+Timed_Cell :: struct {
+	index: int,
+	step: int,
+}
+
+@(private)
+time_measure :: proc(chart: ^Chart) {
+	cells := chart.cells.data[:chart.cells.count]
+	if len(cells) == 0 do return
+	// A leading blank cannot delay the first event in iReal.
+	width := chart.cell_count - cells[0].index
+	meter := chart.meter
+	resolution := meter.numerator == 3 ? 2 : 1
+	units := meter.numerator * resolution
+	unit_beats := 4.0 / f64(meter.denominator * resolution)
+	previous := 0.0
+	for cell, i in cells {
+		boundary := f64(units)
+		remaining := len(cells) - i - 1
+		if remaining > 0 {
+			offset := cells[i + 1].index - cells[0].index
+			boundary = f64(offset) * f64(units) / f64(width)
+			if len(cells) <= meter.numerator {
+				// Round to the beat grid, leaving at least one beat for every written event.
+				lower := int(previous) + resolution
+				upper := units - remaining * resolution
+				boundary = f64(min(max(int(boundary + 0.5), lower), upper))
+			}
+		}
+		if cell.step >= 0 do chart.steps.data[cell.step].beats = (boundary - previous) * unit_beats
+		previous = boundary
+	}
+	collections.clear(&chart.cells)
+}

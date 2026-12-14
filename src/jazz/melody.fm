@@ -2,6 +2,18 @@
 
 MELODY_LOW :: 77
 Melody :: [3]int
+PHRASE_LENGTH :: 240
+Phrase :: struct {
+	notes: Melody,
+	onset, release, velocity: [3]int,
+}
+
+@(private)
+MELODY_CENTER :: MELODY_LOW + 5
+
+lesson_phrase :: proc(chord: Chord, shift: int) -> Phrase {
+	return {study_melody(chord, shift), {0, 80, 160}, {80, 160, 240}, {94, 94, 94}}
+}
 
 study_melody :: proc(chord: Chord, shift: int) -> Melody {
 	if chord.notes[0] == 0 { return {} }
@@ -14,4 +26,101 @@ study_melody :: proc(chord: Chord, shift: int) -> Melody {
 		note = MELODY_LOW + ((note + shift - MELODY_LOW) % OCTAVE + OCTAVE) % OCTAVE
 	}
 	return melody
+}
+
+@(private)
+upper_tones :: proc(chord: Chord) -> (tones: [4]int) {
+	for note, i in chord.notes {
+		if note != 0 { tones[i] = MELODY_LOW + ((note - MELODY_LOW) % OCTAVE + OCTAVE) % OCTAVE }
+	}
+	return
+}
+
+// Use the same arrival for both sides of a chord change. Prefer an audible
+// step, then a common tone, and keep the pair near the middle of the hand.
+@(private)
+connection :: proc(from, to: [4]int) -> (departure, arrival: int) {
+	departure, arrival = MELODY_CENTER, MELODY_CENTER
+	repeated := from == to
+	best := 1000
+	for a in from {
+		if a == 0 { continue }
+		for b in to {
+			if b == 0 { continue }
+			move := abs(a - b)
+			cost := move * 4 + abs(a - MELODY_CENTER) + abs(b - MELODY_CENTER)
+			if move == 0 { cost += 7 }
+			if repeated {
+				// A repeated chord prolongs the upper line on a common tone.
+				cost = move * 8 + abs(a - (MELODY_CENTER + 2)) + abs(b - (MELODY_CENTER + 2))
+			}
+			if cost < best {
+				best = cost
+				departure, arrival = a, b
+			}
+		}
+	}
+	return
+}
+
+@(private)
+melodic_distance :: proc(from, to: int) -> int {
+	distance := abs(from - to)
+	if distance == 0 { return 12 }
+	return distance + max(0, distance - 5) * 3
+}
+
+chart_phrase :: proc(previous, chord, next: Chord, beats: f64) -> Phrase {
+	tones := upper_tones(chord)
+	if tones[0] == 0 { return {} }
+	_, entry := connection(upper_tones(previous), tones)
+	exit, _ := connection(tones, upper_tones(next))
+	entry_weight := previous.notes[0] == 0 ? 2 : 7
+	line: Melody
+	best := 1000
+	for first in tones {
+		if first == 0 { continue }
+		for middle in tones {
+			if middle == 0 { continue }
+			for last in tones {
+				if last == 0 { continue }
+				if tones[2] != 0 && (first == middle || first == last || middle == last) { continue }
+				cost := abs(first - entry) * entry_weight + abs(last - exit) * 7
+				cost += melodic_distance(first, middle) + melodic_distance(middle, last)
+				if (middle < first && middle < last) || (middle > first && middle > last) {
+					cost += 2
+				}
+				if cost < best {
+					best = cost
+					line = {first, middle, last}
+				}
+			}
+		}
+	}
+
+	if beats <= 1 { return {line, {0, 80, 160}, {74, 154, 234}, {84, 76, 80}} }
+
+	// Give longer changes distinct rhythms on the eighth-note grid.
+	eighths := max(3, int(beats * 2 + 0.5))
+	second := (eighths + 1) / 3
+	third := (eighths * 2 + 1) / 3
+	gate := [3]int{84, 77, 90}
+	velocity := [3]int{83, 88, 78}
+	if line[0] < line[1] && line[1] < line[2] {
+		second, third = (eighths + 2) / 4, eighths / 2
+		gate = {85, 92, 94}
+		velocity = {79, 83, 89}
+	} else if line[0] > line[1] && line[1] > line[2] {
+		second, third = eighths / 2, (eighths * 3 + 2) / 4
+		gate = {92, 85, 82}
+		velocity = {89, 81, 75}
+	}
+	third = clamp(third, second + 1, eighths - 1)
+	onset := [3]int{0, second * PHRASE_LENGTH / eighths, third * PHRASE_LENGTH / eighths}
+	upcoming := [3]int{onset[1], onset[2], PHRASE_LENGTH}
+	release: [3]int
+	for end, i in upcoming {
+		release[i] = onset[i] + (end - onset[i]) * gate[i] / 100
+	}
+	return {line, onset, release, velocity}
 }

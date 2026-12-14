@@ -11,10 +11,13 @@
 
 // The modern link has a 50-character scrambled block followed by a plain tail.
 @(private)
-MODERN_FIXTURE :: "irealb://%C3%89t%C3%A9%20&amp;%20Tempo%3D%3DSwing%3DDb%3D%3D1r34LbKcu7jamC%7C4Db%5E7A(7%5EG%7C%209b7D%207-%7CAQyX7obB%7CQyX%20F%2F7alt)4TA*%5B7%20Dmin7%20Z%5D%3D%3D120%3D2"
+MODERN_FIXTURE :: "irealb://%C3%89t%C3%A9%20&amp;%20Tempo%3DTest%20Composer%3D%3DMedium%20Up%20Swing%3DDb%3D%3D1r34LbKcu7jamC%7C4Db%5E7A(7%5EG%7C%209b7D%207-%7CAQyX7obB%7CQyX%20F%2F7alt)4TA*%5B7%20Dmin7%20Z%5D%3D%3D120%3D2"
 
 @(private)
 LEGACY_FIXTURE :: "irealbook://Turnaround=Original%20Author=Swing=C=n=T44%5B*C%3CCoda%20here%3ECXyQKcl%20LZ%7CD-7%7CG7%7Cr%7Cx%7CC/E%20W/G%7Cn%7CF(add9)%20Z%5D"
+
+@(private)
+RHYTHM_FIXTURE :: "Scale%200=Test%20Author=Ballad=C=44=%5B%20C%20D,E7%7CppF%5E7%20n%7Cr%7Cx%7CT68G7%20A-7LZC%5E7XyQ%7CT12G7%7CT54sEb-%20Bb-7LZx%7CT44F6"
 
 @(private)
 await_load :: proc() -> bool {
@@ -65,8 +68,10 @@ test_playlists :: proc(t: ^testing.T) {
 	_ = strings.builder_write_string(&builder, "===Broken===Fixture%20Playlist\">Music</A><a href='")
 	_ = strings.builder_write_string(&builder, LEGACY_FIXTURE)
 	_ = strings.builder_write_string(&builder, "'>Turnaround</a><a href=irealbook://")
-	for id in 0..<1460 {
-		_ = format.write(&builder, "Scale%20{}=Test%20Author=Swing=F=44=%5BF%5E7%7CG-7%20C7b9%7CF6Z%5D===", id)
+	_ = strings.builder_write_string(&builder, RHYTHM_FIXTURE + "===")
+	_ = strings.builder_write_string(&builder, "Scale%201=Test%20Author=Swing=F=68=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
+	for id in 2..<1460 {
+		_ = format.write(&builder, "Scale%20{}=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===", id)
 	}
 	_ = strings.builder_write_string(&builder, "Scale%20Playlist>Scale</a>")
 	html := strings.to_string(&builder)
@@ -109,6 +114,41 @@ check_unavailable :: proc(t: ^testing.T, failed: bool) {
 }
 
 @(private)
+check_rhythm :: proc(t: ^testing.T) {
+	testing.expect_value(t, library.tempo(0), 120)
+	testing.expect_value(t, library.style_tempo(0), 160)
+	testing.expect_value(t, library.meter(0), 4)
+	testing.expect_value(t, library.meter_denominator(0), 4)
+	testing.expect_value(t, library.beats(0, 0), 4.0)
+	testing.expect_value(t, library.beats(0, 2), 2.0)
+	testing.expect_value(t, library.beats(0, 3), 2.0)
+
+	// Blanks and commas set the rhythm. A leading slash carries the preceding harmony into the bar.
+	// The repeat symbols copy both the chords and their durations.
+	rhythm := [21]f64{2, 1, 1, 2, 1, 2, 1, 1, 2, 1, 2, 1, 1.5, 1.5, 3, 6, 3, 2, 3, 2, 4}
+	testing.expect_value(t, library.count(2), len(rhythm))
+	for beats, step in rhythm {
+		testing.expect_value(t, library.beats(2, step), beats)
+	}
+	testing.expect_value(t, library.chord(2, 3, 0).symbol, "E7")
+	testing.expect_value(t, library.tempo(2), 0)
+	testing.expect_value(t, library.style_tempo(2), 60)
+	testing.expect_value(t, library.meter(2), 4)
+
+	// A numeric legacy header supplies the opening meter without an inline T token.
+	testing.expect_value(t, library.meter(3), 6)
+	testing.expect_value(t, library.meter_denominator(3), 8)
+	testing.expect_value(t, library.beats(3, 0), 3.0)
+	testing.expect_value(t, library.beats(3, 1), 1.5)
+	testing.expect_value(t, library.beats(3, 2), 1.5)
+	testing.expect_value(t, library.style_tempo(3), 0)
+	testing.expect_value(t, library.meter(4), 3)
+	testing.expect_value(t, library.meter_denominator(4), 4)
+	testing.expect_value(t, library.beats(4, 1), 1.5)
+	testing.expect_value(t, library.beats(4, 2), 1.5)
+}
+
+@(private)
 check_import :: proc(t: ^testing.T) {
 	library.start()
 	defer library.stop()
@@ -124,6 +164,13 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.title(-1), "")
 	testing.expect_value(t, library.count(1462), 0)
 	testing.expect_value(t, library.chord(0, 7, 0).symbol, "")
+	testing.expect_value(t, library.beats(0, 7), 0.0)
+	testing.expect_value(t, library.beats(1462, 0), 0.0)
+	testing.expect_value(t, library.tempo(-1), 0)
+	testing.expect_value(t, library.meter(-1), 0)
+	testing.expect_value(t, library.meter_denominator(-1), 0)
+	testing.expect_value(t, library.style_tempo(-1), 0)
+	check_rhythm(t)
 
 	modern := [7]string{"Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"}
 	legacy := [10]string{"C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "F(add9)"}

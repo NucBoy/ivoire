@@ -1,9 +1,18 @@
 #module main
 
 #import "jazz"
+#import "audio/synth"
 
 test_piano :: proc() -> bool {
 	defer p = {}
+	if !synth.open_piano() { return false }
+	mixer: synth.Synth
+	synth.start_voice(&mixer,60,90,0)
+	attack: [2400]synth.Stereo_Frame
+	synth.render(&mixer,attack[:],80)
+	peak := f32(0)
+	for frame in attack { peak = max(peak,abs(frame.left),abs(frame.right)) }
+	if peak < 0.01 { return false }
 	screen_w, screen_h = 1200, 760
 	if song(0) != "Major ii–V–I" || pitch_name(60) != "C" { return false }
 	key(piano_key_code(.A), true)
@@ -105,7 +114,7 @@ test_piano :: proc() -> bool {
 	if found() != 1 || book.cursor != 0 || book.offset != 0 { return false }
 	search_key(28)
 	if p.menu || p.step != 0 { return false }
-	return test_melody_practice() && test_melody_playback()
+	return test_melody_practice() && test_melody_playback() && test_short_example()
 }
 
 test_melody_practice :: proc() -> bool {
@@ -183,4 +192,28 @@ test_melody_playback :: proc() -> bool {
 	activate(.Hand, int(Hand.Left))
 	transport(.Example)
 	return p.automatic[chart(1).notes[0]] && !p.automatic[melody(1)[0]]
+}
+
+test_short_example :: proc() -> bool {
+	p = {}
+	p.lesson = jazz.lesson_count()
+	p.hand = .Both
+	p.started = 100
+	p.deadline = 175
+	chord := jazz.Chord{notes = {60, 67}}
+	next := jazz.Chord{notes = {62, 67, 71}}
+	play_harmony({}, chord, false)
+	p.example_phrase = jazz.chart_phrase({}, chord, next, 0.5)
+	score := p.example_phrase
+	for note, i in score.notes {
+		offset := 75 * score.onset[i] / jazz.PHRASE_LENGTH
+		tick_melody(p.started + offset)
+		if !p.automatic[note] || p.cursor != i + 1 { return false }
+		end := 75 * score.release[i] / jazz.PHRASE_LENGTH
+		tick_melody(p.started + end)
+		if p.automatic[note] { return false }
+		if !p.automatic[60] || !p.automatic[67] { return false }
+	}
+	play_harmony(chord, next, false)
+	return !p.automatic[60] && p.automatic[62] && p.automatic[67] && p.automatic[71]
 }

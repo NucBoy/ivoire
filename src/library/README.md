@@ -12,9 +12,16 @@ An unreadable file or a file without playable songs gives an import failure.
 
 Call `start()` before entering the interface loop and `stop()` during shutdown.
 Call the public API from the same thread. `ready()` and `failed()` are false while the worker loads the file.
-After `ready()`, `total()`, `title(id)`, `count(id)` and `chord(id, step, transpose)` read the imported data.
+After `ready()`, use `total()`, `title(id)`, `count(id)` and `chord(id, step, transpose)` to read the imported data.
 IDs and steps start at zero. Invalid IDs and steps return empty values.
 Transposition is in semitones.
+
+- `beats(id, step)` gives the step duration in quarter notes. It returns zero for an invalid ID or step.
+- `meter(id)` and `meter_denominator(id)` give the opening time signature. For 6/8, they return 6 and 8.
+  An unspecified signature defaults to 4/4. An invalid ID returns zero for both values.
+- `tempo(id)` gives the explicit playback tempo in beats per minute. It returns zero if the export omits the tempo.
+- `style_tempo(id)` gives a practice starting tempo for Ballad, Ballad Swing, Slow Swing, Medium Swing, Medium Up Swing and Up Tempo Swing.
+  It returns zero for other styles. Use the explicit tempo first. Both tempo functions return zero for an invalid ID.
 
 When the library is ready, an empty or whitespace-only query returns all songs immediately.
 For these queries, the result index is the song ID in import order.
@@ -35,9 +42,15 @@ Call `result(index)` to read each ID. Invalid result indices return `-1`.
 ## Practice sequence
 
 The importer supports plain `irealbook://` charts and scrambled `irealb://` charts.
-It keeps the written chord order and resolves one- and two-bar similes and slash bass notes.
+It keeps the written chord order, resolves one- and two-bar similes, and retains slash bass notes.
+It uses the active time signature for each measure, including inline changes.
+Chord lengths follow the share of the measure occupied by each chord and its following cells.
+Ivoire rounds to the beat grid when the measure has room, including half-beats in 3/4.
+For example, two equal cells in 5/4 give three beats and two beats.
+Beat slashes hold a chord. A slash at the start of a measure carries the preceding harmony into that measure.
+N.C. occupies space in the measure but adds no practice step. Alternate chords take no space.
 It does not perform repeat brackets, numbered endings, codas or other jumps.
-It skips alternate chords, beat slashes and N.C. markers. It does not use tempo, metre or the export's playback transposition.
+It does not use the export's playback transposition.
 
 Recognised symbols retain their quality and slash bass. When you transpose, Ivoire uses a fixed spelling for each pitch class.
 The play target uses up to four notes. It can omit extensions and can substitute a raised or lowered fifth for an altered dominant.
@@ -47,6 +60,6 @@ HTML support covers quoted and unquoted anchor URLs and common HTML entities.
 Ivoire skips malformed songs it can separate from the rest of the playlist, and does not report individual omissions.
 An invalid percent escape invalidates its link. The file size limit is 16 MiB.
 
-Format references: [iReal Pro](https://www.irealpro.com/ireal-pro-custom-chord-chart-protocol/),
-[chordsketch-ireal FORMAT.md](https://docs.rs/crate/chordsketch-ireal/latest/source/FORMAT.md),
-and [pianosnake/ireal-reader](https://github.com/pianosnake/ireal-reader).
+Format references: [iReal Pro custom protocol](https://www.irealpro.com/ireal-pro-custom-chord-chart-protocol/),
+[chart spacing](https://www.irealpro.com/learn/chart-layout/),
+and [ireal-musicxml](https://github.com/infojunkie/ireal-musicxml/blob/main/src/lib/parser.js).

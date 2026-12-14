@@ -5,6 +5,20 @@
 #import "../synth"
 
 @(test)
+test_compound_meter :: proc(t: ^testing.T) {
+	clock: metronome.Clock
+	click: metronome.Wood_Click
+	click[0] = 1
+	frames: [6000]synth.Stereo_Frame
+	for beat in 0..<7 {
+		frames = {}
+		metronome.mix(&clock,&click,frames[:],240,100,6,8)
+		testing.expect_value(t,clock.beat,beat%6+1)
+		testing.expect_value(t,frames[0].left > 0.2,beat%6 == 0)
+	}
+}
+
+@(test)
 test_metronome_frame_clock :: proc(t: ^testing.T) {
 	bpm :: 137
 	clock: metronome.Clock

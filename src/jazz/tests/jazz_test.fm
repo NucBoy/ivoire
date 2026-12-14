@@ -98,3 +98,52 @@ test_triad :: proc(t: ^testing.T) {
 	held[60] = true
 	testing.expect(t, !jazz.matches(chord, held), "padding does not count as a fourth note")
 }
+
+@(test)
+test_chart_phrase_voice_leading :: proc(t: ^testing.T) {
+	c := jazz.Chord{notes = {60, 64, 67, 71}}
+	f := jazz.Chord{notes = {60, 64, 65, 69}}
+	g := jazz.Chord{notes = {55, 59, 62, 65}}
+	to_f := jazz.chart_phrase({}, c, f, 4)
+	to_g := jazz.chart_phrase({}, c, g, 4)
+	testing.expect(t, to_f.notes != to_g.notes, "the next chord changes a shared opening")
+	testing.expect(t, to_f.onset != to_g.onset, "different contours get different rhythms")
+	after_f := jazz.chart_phrase(f, c, g, 4)
+	after_g := jazz.chart_phrase(g, c, g, 4)
+	testing.expect(t, after_f.notes != after_g.notes, "the previous chord changes the phrase entry")
+	f_phrase := jazz.chart_phrase(c, f, g, 4)
+	testing.expect(t, abs(to_f.notes[2] - f_phrase.notes[0]) <= 2, "the opening leads into the next chord")
+
+	minor := jazz.Chord{notes = {60, 63, 67, 70}}
+	dominant := jazz.Chord{notes = {60, 63, 65, 69}}
+	repeat := jazz.chart_phrase({}, minor, minor, 4)
+	change := jazz.chart_phrase({}, minor, dominant, 4)
+	testing.expect(t, repeat.notes != change.notes, "a held harmony and a new chord have different approaches")
+
+	phrases := [3]jazz.Phrase{to_f, to_g, after_f}
+	for phrase in phrases {
+		for pitch, i in phrase.notes {
+			testing.expect(t, pitch >= jazz.MELODY_LOW && pitch < jazz.MELODY_LOW + 12, "keyboard register")
+			testing.expect(t, jazz.contains(c, pitch), "the phrase uses notes from the chord")
+			testing.expect(t, phrase.onset[i] < phrase.release[i], "each note has a gate")
+			testing.expect(t, phrase.release[i] <= jazz.PHRASE_LENGTH, "gates stay within the chord")
+			if i > 0 {
+				testing.expect(t, phrase.release[i-1] < phrase.onset[i], "each attack has its own gate")
+			}
+		}
+	}
+}
+
+@(test)
+test_short_dyad_study :: proc(t: ^testing.T) {
+	dyad := jazz.Chord{notes = {60, 67}}
+	study := jazz.chart_phrase({}, dyad, {}, 0.5)
+	for pitch, i in study.notes {
+		testing.expect(t, jazz.contains(dyad, pitch), "short changes still play three chord tones")
+		testing.expect(t, study.onset[i] < study.release[i], "even repeated notes have an attack")
+		if i > 0 {
+			testing.expect(t, study.release[i-1] < study.onset[i], "short note gates do not overlap")
+		}
+	}
+	testing.expect(t, study.release[2] < jazz.PHRASE_LENGTH, "the phrase ends within the change")
+}

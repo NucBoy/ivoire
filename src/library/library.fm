@@ -130,7 +130,32 @@ count :: proc(id: int) -> int {
 
 chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	if step < 0 || step >= count(id) do return {}
-	return songs[id].steps[step][pitch_class(transpose)]
+	return songs[id].steps[step].voicings[pitch_class(transpose)]
+}
+
+beats :: proc(id: int, step: int) -> f64 {
+	if step < 0 || step >= count(id) do return 0
+	return songs[id].steps[step].beats
+}
+
+tempo :: proc(id: int) -> int {
+	if id < 0 || id >= total() do return 0
+	return songs[id].tempo
+}
+
+style_tempo :: proc(id: int) -> int {
+	if id < 0 || id >= total() do return 0
+	return songs[id].style_tempo
+}
+
+meter :: proc(id: int) -> int {
+	if id < 0 || id >= total() do return 0
+	return songs[id].meter.numerator
+}
+
+meter_denominator :: proc(id: int) -> int {
+	if id < 0 || id >= total() do return 0
+	return songs[id].meter.denominator
 }
 
 search :: proc(query: string) {

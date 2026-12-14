@@ -46,6 +46,13 @@ current_instrument: int
 @(private)
 current_volume: Atomic(i32) = 80
 
+@(private)
+pedal_down: Atomic(bool)
+
+set_pedal :: proc(down: bool) {
+	pedal_down.store(down, .Release)
+}
+
 // The interface is the only producer. The worker opens and closes the stream asynchronously.
 start :: proc() {
 	for {
@@ -152,7 +159,7 @@ run_worker :: proc() {
 	for {
 		if lifecycle.load(.Acquire) == .Starting {
 			stream: Audio_Stream
-			if open_stream(&stream) {
+			if synth.open_piano() && open_stream(&stream) {
 				play_stream(&stream)
 				close_stream(&stream)
 			}
@@ -184,8 +191,8 @@ play_stream :: proc(stream: ^Audio_Stream) {
 		if !wait_stream(stream) || lifecycle.load(.Acquire) != .Running do return
 		cleared := apply_commands(&mixer, &clock, &last_generation)
 		request := metronome_request.load(.Acquire)
-		run := request >> 8
-		bpm := int(request & 0xff)
+		run := request >> 24
+		bpm := int(request & 0xfff)
 		// During practice, keep the queued frames so a chord change cannot drop part of a beat.
 		if cleared && bpm == 0 && !flush_stream(stream) do return
 		if run != last_run {
@@ -193,8 +200,9 @@ play_stream :: proc(stream: ^Audio_Stream) {
 			last_run = run
 		}
 		volume := int(current_volume.load(.Relaxed))
+		mixer.pedal = pedal_down.load(.Acquire)
 		synth.render(&mixer, samples[:], volume)
-		metronome.mix(&clock, &click, samples[:], bpm, volume)
+		metronome.mix(&clock, &click, samples[:], bpm, volume, int((request >> 12) & 63), int((request >> 18) & 63))
 		if !write_stream(stream, &samples) do return
 		metronome_position.store((run << 8) | u64(clock.beat), .Release)
 	}

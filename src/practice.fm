@@ -40,7 +40,7 @@ practice_melody :: proc(chord: jazz.Chord, note: int, down: bool) {
 	}
 
 	line := melody(p.step)
-	if p.outside != 0 || p.melody_held != 1 || p.melody_step == len(line) ||
+	if line[0] == 0 || p.outside != 0 || p.melody_held != 1 || p.melody_step == len(line) ||
 		note != line[p.melody_step] || (!solo && !held_harmony(chord)) {
 		p.matched = false
 		p.melody_step = 0

@@ -5,9 +5,16 @@ https://creativecommons.org/licenses/by/3.0/
 
 Source: https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404
 The FLAC edition and SFZ mappings are by kinwie.
-Ivoire uses velocity layers 4, 7, 10, 13 and 15. The recordings were trimmed, retuned,
-resampled to 32 kHz stereo, normalized and faded. The web piano uses MP3
-excerpts from layer 10.
+The web piano uses trimmed, retuned and normalized MP3 excerpts from layer 10.
+
+Accurate Salamander Grand Piano 6.3, live-flat
+Original Yamaha C5 recordings by Alexander Holm. Remaster by Chisato Yamauchi,
+tuning by Hiroharu Narikawa. 16-bit FLAC edition and mapping by Jeff Learman.
+https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
+https://github.com/jlearman/zynthian-salamander-grand/tree/418b44a00d7f5524d7e2d4255169f04a62754c44
+Audio: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
+Ivoire: decoded losslessly to interleaved stereo PCM, indexed with SFZ offsets,
+level and tuning adjustments. Excludes the four pedal noise recordings.
 
 Creative Commons Legal Code
 

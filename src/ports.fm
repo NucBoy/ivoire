@@ -3,6 +3,7 @@
 #import "base:target"
 #import "trame:i18n"
 
+#import "audio"
 #import "midi"
 #import "osc"
 #import "takefile"
@@ -35,7 +36,7 @@ receive :: proc(offset, channel, note, velocity: int) {
 	bit := u32(1) << uint(offset + channel)
 	if note == -2 { reset_channels(bit, true); return }
 	if note == -1 {
-		if velocity >= 64 { p.pedals |= bit }
+		if velocity >= 64 { p.pedals |= bit; audio.set_pedal(true) }
 		else { reset_channels(bit, false) }
 		return
 	}

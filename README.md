@@ -33,7 +33,7 @@ Select **Right hand** to play a three-note study derived from each chord. Follow
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
 
-Select **Metronome** to hear four beats with an accent on the first beat.
+Select **Metronome** to hear the beat. The first beat of each bar gets an accent.
 Use **−** and **+** beside the tempo to change speed. The click stays out of recordings and MIDI output.
 
 **Songbook** includes two cadences and passages from five standards.
@@ -42,7 +42,9 @@ To use a different collection for one session, launch Ivoire with that export.
 Type a title or composer in **Songbook**. Gold marks the matching text.
 Scroll with the wheel or drag the scrollbar. Use **↑** and **↓** to select a chart. Press **Enter** to open it.
 Use **Home** and **End** to reach the first and last results. Select **×** to clear the search.
-Imported sequences use four beats per chord and follow written order.
+Imported sequences follow the written order, chord spacing and meter.
+Ivoire uses the chart tempo when available. Otherwise, it suggests a tempo for recognized styles.
+The right hand plays a study based on the chord changes. The export contains no original melody.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 
 ## MIDI and OSC
@@ -91,6 +93,7 @@ The cabinet uses a tinted crop of [American Walnut Veneer](https://polyhaven.com
 The display typeface is Cormorant Garamond, under the [SIL Open Font License](src/assets/OFL.txt).
 The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.
 The website uses [Source Serif 4](web/source-serif-4-OFL.txt) and [DM Sans](web/dm-sans-OFL.txt).
-The piano uses [Salamander Grand Piano v3](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm.
+The desktop piano uses [Accurate Salamander 6.3](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), based on Alexander Holm’s Yamaha C5 recordings.
 See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
-Each recorded key has five stereo strikes. Play lower on a key or increase MIDI velocity for a harder attack.
+Each sampled key has 16 velocity layers. Play lower on a key or increase MIDI velocity for a harder attack.
+Keep `ivoire.ivp` (1.31 GB) beside the executable. The download includes the bank.

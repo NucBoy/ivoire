@@ -38,8 +38,13 @@
       };
     };
     runtime = with pkgs; [alsa-lib libpulseaudio vulkan-loader mesa libxkbcommon wayland libx11 libxcb libxcb-cursor fontconfig freetype dbus];
-    tools = [formula.packages.${system}.default pkgs.clang pkgs.lld];
+    tools = [formula.packages.${system}.default pkgs.clang pkgs.lld pkgs.pigz];
     native = trame.packages.${system}.native-rust;
+    bank = pkgs.fetchurl {
+      url = "https://github.com/sachahjkl/ivoire/releases/download/accurate-6.3/ivoire.ivp";
+      # Use the same hash as the Windows workflow.
+      sha256 = "d5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a";
+    };
     ivoire = pkgs.stdenv.mkDerivation {
       name = "ivoire";
       src = pkgs.lib.fileset.toSource {
@@ -50,6 +55,7 @@
       buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";
+      IVOIRE_BANK = "${bank}";
       buildPhase = ''
         export HOME="$TMPDIR"
         export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
@@ -59,6 +65,7 @@
       '';
       installPhase = ''
         install -Dm755 build/ivoire "$out/bin/ivoire"
+        ln -s "$IVOIRE_BANK" "$out/bin/ivoire.ivp"
         install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
         install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
         wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
@@ -79,6 +86,7 @@
       buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";
+      IVOIRE_BANK = "${bank}";
       shellHook =
         hooks.shellHook
         + ''

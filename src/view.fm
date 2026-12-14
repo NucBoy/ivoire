@@ -95,14 +95,14 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 	if p.hand == .Left { return }
 	line := melody(index)
 	left := p.hand == .Both ? w / 2 : w / 5
+	playing := p.mode == .Example || p.mode == .Sequence
+	step := playing ? p.cursor - 1 : p.melody_step
 	for note, i in line {
 		if note == 0 { continue }
 		head := x + left + i * (w-left) / len(line)
 		flat := staff_flat(note) ? head - 9 : 0
 		tint: u32 = 0x31634e
-		playing := p.mode == .Example || p.mode == .Sequence
-		step := playing ? p.cursor - 1 : p.melody_step
-		if current && i == step {
+		if current && i == step && (!playing || p.automatic[note]) {
 			rect(head-4, 278-3*staff_step(note), 20, 13, 3, 0xd4e8ce)
 			tint = 0x185239
 		}
@@ -161,16 +161,20 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	play := p.hand == .Left ? i18n.tr("Play chord") : (p.in_french ? "Écouter" : "Listen")
 	button(w-154, 130, 110, p.mode == .Example ? i18n.tr("Stop") : play, .Example, 0, p.mode == .Example)
 	limit := (w-440)/9
-	if len(c.tip) <= limit {
-		engrave(48, 161, 21, ink, c.tip)
+	tip := c.tip
+	if p.lesson >= jazz.lesson_count() && p.hand != .Left {
+		tip = p.in_french ? "Étude mélodique d’après les accords" : "Melodic study from the chords"
+	}
+	if len(tip) <= limit {
+		engrave(48, 161, 21, ink, tip)
 	} else {
 		split := limit
-		for split > 0 && c.tip[split] != 32 { split -= 1 }
+		for split > 0 && tip[split] != 32 { split -= 1 }
 		if split == 0 {
-			engrave(48, 161, 21, ink, short_text(c.tip, limit))
+			engrave(48, 161, 21, ink, short_text(tip, limit))
 		} else {
-			engrave(48, 158, 18, ink, c.tip[:split])
-			engrave(48, 177, 18, ink, short_text(c.tip[split+1:], limit))
+			engrave(48, 158, 18, ink, tip[:split])
+			engrave(48, 177, 18, ink, short_text(tip[split+1:], limit))
 		}
 	}
 	notes := ""
@@ -273,11 +277,12 @@ frame :: proc(width, height: int) {
 	button(104, h-36, 94, p.in_french ? "Français" : "English", .Language)
 	button(208, h-36, 112, p.in_french ? "Métronome" : "Metronome", .Metronome, 0, p.metronome)
 	beat := audio.metronome_beat()
-	for i in 1..=4 {
+	beat_count := min(12, workshop_meter())
+	for i in 1..=beat_count {
 		size := i == 1 ? 9 : 7
 		rect(322+14*i - size/2, h-19 - size/2, size, size, size/2, beat == i ? brass : 0x6a5546)
 	}
-	status_x := 398
+	status_x := 398 + 14 * (beat_count - 4)
 	if p.free {
 		x, y := 392, h-36
 		register_key(x, y, 28, "−", false, inside(x, y, 28, 34))

@@ -6,19 +6,20 @@ metronome_request: Atomic(u64)
 @(private)
 metronome_position: Atomic(u64)
 
-// The low byte holds the tempo. The upper bits distinguish separate runs.
-set_metronome :: proc(bpm: int) {
-	tempo := bpm > 0 ? u64(clamp(bpm, 40, 220)) : 0
+// Publish tempo and time signature together so a new bar cannot use the previous meter.
+set_metronome :: proc(bpm: int, beats: int = 4, beat_unit: int = 4) {
+	tempo := u64(clamp(bpm, 0, 999))
 	request := metronome_request.load(.Relaxed)
-	run := request >> 8
-	if (request & 0xff == 0) != (tempo == 0) { run += 1 }
-	metronome_request.store((run << 8) | tempo, .Release)
+	meter := (u64(clamp(beats,1,32)) << 12) | (u64(clamp(beat_unit,1,32)) << 18)
+	run := request >> 24
+	if (request & 0xfff == 0) != (tempo == 0) || request & 0xfff000 != meter { run += 1 }
+	metronome_request.store((run << 24) | meter | tempo, .Release)
 }
 
 metronome_beat :: proc() -> int {
 	request := metronome_request.load(.Acquire)
-	if request & 0xff == 0 || !available() do return 0
+	if request & 0xfff == 0 || !available() do return 0
 	position := metronome_position.load(.Acquire)
-	if request >> 8 != position >> 8 do return 0
+	if request >> 24 != position >> 8 do return 0
 	return int(position & 0xff)
 }

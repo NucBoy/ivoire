@@ -71,12 +71,17 @@ Voice :: struct {
 	last_frame, steal_tail: Stereo_Frame,
 	steal_frames: int,
 	piano: Piano_Playback,
+	velocity: int,
 	partial_count: int,
 	partials: [PARTIAL_COUNT]Partial,
 }
 
 Synth :: struct {
 	voices: [VOICE_COUNT]Voice,
+	tails: [32]Release,
+	next_tail: int,
+	room: Acoustics,
+	pedal: bool,
 	volume: f64,
 }
 
@@ -89,7 +94,7 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	if note < 0 || note >= MIDI_NOTES || velocity < 1 || velocity > 127 do return
 	if instrument < 0 || instrument > len(TIMBRES) do return
 	voice: ^Voice
-	quietest := f32(2)
+	quietest := f32(1e8)
 	for &candidate in synth.voices {
 		if !candidate.active {
 			voice = &candidate
@@ -112,6 +117,7 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	tail: Stereo_Frame
 	steal_frames := 0
 	if voice.active {
+		if !voice.released && voice.piano.step > 0 { acoustics_strike(&synth.room,voice.note,false) }
 		tail = voice.last_frame
 		steal_frames = STEAL_FADE_FRAMES
 	}
@@ -128,14 +134,13 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	}
 
 	if instrument == 0 {
-		// Match the recorded chord's level to the other instruments while preserving hammer peaks.
-		voice.level *= 2.8
-		voice.piano = piano_playback(note, velocity)
-		voice.attack_step = 1.0 / (0.0015 * SAMPLE_RATE)
-		// Lower strings take longer to damp when the key or pedal is released.
-		register := f64(clamp(note, FIRST_ROOT, LAST_ROOT) - FIRST_ROOT) / (LAST_ROOT - FIRST_ROOT)
-		release_seconds := 0.29 - 0.17 * register
-		voice.release_decay = math.exp_f64(-5.0 / (release_seconds * SAMPLE_RATE))
+		voice.piano = strike(note,velocity)
+		if voice.piano.frames == 0 { voice.active = false; return }
+		acoustics_strike(&synth.room,note,true)
+		voice.velocity = velocity
+		voice.level = 2.45 * math.pow_f64(force,1.97) * voice.piano.gain
+		voice.attack_step = 1.0 / 48
+		voice.release_decay = math.exp_f64(-9.21 / (f64(voice.piano.decay) * 0.001 * SAMPLE_RATE))
 		return
 	}
 
@@ -164,12 +169,24 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 }
 
 release_voice :: proc(synth: ^Synth, note: int) {
+	acoustics_strike(&synth.room,note,false)
 	for &voice in synth.voices {
-		if voice.active && voice.note == note do voice.released = true
+		if !voice.active || voice.note != note || voice.released do continue
+		voice.released = true
+		if voice.piano.step == 0 do continue
+		layer := voice.velocity >= 45 ? 16 : (voice.velocity >= 31 ? 17 : 18)
+		if note <= 88 {
+			synth.tails[synth.next_tail] = start_release(&voice,layer)
+			synth.next_tail = (synth.next_tail+1)%len(synth.tails)
+		}
+		synth.tails[synth.next_tail] = start_release(&voice,19)
+		synth.next_tail = (synth.next_tail+1)%len(synth.tails)
 	}
 }
 
 clear_voices :: proc(synth: ^Synth) {
+	synth.room = {}
+	synth.tails = {}
 	for &voice in synth.voices {
 		voice.active = false
 	}
@@ -191,9 +208,19 @@ read_partials :: proc(voice: ^Voice) -> Stereo_Frame {
 
 render :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 	for &frame in output do frame = {}
+	mix_voices(synth,output,true)
+	for &tail in synth.tails { mix_release(&tail,output) }
+	acoustics_mix(&synth.room,output,synth.pedal)
+	mix_voices(synth,output,false)
+	master(synth,output,volume)
+}
+
+@(private)
+mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano: bool) {
 	for &voice in synth.voices {
 		if !voice.active do continue
 		sampled := voice.piano.step > 0
+		if sampled != piano do continue
 		voice.peak = 0
 		for &frame in output {
 			wave := sampled ? read_piano(&voice.piano) : read_partials(&voice)
@@ -214,13 +241,17 @@ render :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 			if voice.released do voice.release *= voice.release_decay
 		}
 		if voice.steal_frames > 0 do continue
-		finished := sampled && voice.piano.position >= TAKE_FRAMES - 1
+		finished := sampled && voice.piano.position >= f64(voice.piano.frames-2)
 		if !sampled do finished = voice.partials[0].level < SILENT_GAIN
 		if finished || voice.level * voice.release < SILENT_GAIN {
 			voice.active = false
 		}
 	}
 
+}
+
+@(private)
+master :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 	// Link the limiter across channels so loud chords keep their stereo image.
 	target := f64(clamp(volume, 0, 100)) * 0.0025
 	for &frame in output {

@@ -17,6 +17,9 @@ jobs:
     timeout-minutes: 40
     env:
       TRAME: build/trame-src
+      BANK_URL: https://github.com/sachahjkl/ivoire/releases/download/accurate-6.3/ivoire.ivp
+      # Use the same hash as the Nix flake.
+      BANK_SHA256: 'd5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a'
     steps:
       - uses: actions/checkout@v4
 
@@ -46,6 +49,28 @@ jobs:
             build/LICENSE-WARP.txt
           key: ivoire-d3d12-windows-${{ steps.trame.outputs.revision }}
 
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/ivoire.ivp
+          key: ivoire-bank-windows-${{ env.BANK_SHA256 }}
+
+      - name: Fetch and verify the audio bank
+        shell: pwsh
+        run: |
+          $bank = Join-Path $env:RUNNER_TEMP 'ivoire.ivp'
+          $valid = (Test-Path -LiteralPath $bank -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $bank -Algorithm SHA256).Hash -eq $env:BANK_SHA256)
+          if (-not $valid) {
+            $download = "$bank.download"
+            curl.exe -fL --retry 3 --output $download $env:BANK_URL
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $env:BANK_SHA256) {
+              throw 'The downloaded ivoire.ivp does not match BANK_SHA256.'
+            }
+            Move-Item -LiteralPath $download -Destination $bank -Force
+          }
+          "IVOIRE_BANK=$bank" | Add-Content $env:GITHUB_ENV
+
       - name: Test and package
         shell: pwsh
         run: |
@@ -58,6 +83,7 @@ jobs:
         with:
           name: ivoire-windows-x86_64
           path: build/ivoire-windows-x86_64.zip
+          compression-level: 0
           if-no-files-found: error
 
   publish:
