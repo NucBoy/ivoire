@@ -11,10 +11,11 @@ Use Ivoire only if you accept the Microsoft Software License Terms in `licenses/
 2. Open the `ivoire-windows-x86_64` folder.
 3. Open `ivoire.exe`.
 
+Keep `ivoire.ivp` and `ivoire-vcsl.ivp` next to the executable.
+
 The executable contains the Direct3D 12 Agility SDK runtime. Ivoire extracts it to a local cache the first time Direct3D 12 starts.
 
 ## Licenses
 
 See `licenses/` for the third-party licenses.
-The piano uses edited recordings from Alexander Holm's Salamander Grand Piano v3 (CC BY 3.0).
-See `licenses/Salamander-LICENSE.txt` for the source and edits.
+See `licenses/Salamander-LICENSE.txt` for the audio sources and licenses.

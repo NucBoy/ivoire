@@ -5,6 +5,33 @@
 #import "../synth"
 
 @(test)
+test_acoustic_registers :: proc(t: ^testing.T) {
+	if !testing.expect(t,synth.open_piano(),"Open both piano banks.") do return
+	voices := [4]int{synth.STEINWAY, synth.YAMAHA, synth.KNIGHT, synth.KAWAI}
+	attacks: [4][9600]synth.Stereo_Frame
+	for instrument,i in voices {
+		mixer: synth.Synth
+		synth.start_voice(&mixer,69,94,instrument)
+		wave := attacks[i][:]
+		synth.render(&mixer,wave,80)
+		pitch := spectral_amplitude(wave,440)
+		adjacent := max(spectral_amplitude(wave,415.3),spectral_amplitude(wave,466.16))
+		testing.expect(t,pitch > 3*adjacent,"A4 stays in tune when the sample naming convention changes.")
+		for earlier in 0..<i {
+			difference := f64(0)
+			for frame,j in wave {
+				d := f64(frame.left-attacks[earlier][j].left)
+				difference += d*d
+			}
+			testing.expect(t,difference > 0.05*energy(wave),"Each instrument plays its own attack.")
+		}
+		synth.release_voice(&mixer,69)
+		synth.render(&mixer,wave[:480],80)
+		testing.expect(t,energy(wave[:480]) > 0,"Releasing the key leaves a tail.")
+	}
+}
+
+@(test)
 test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
 	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
 	soft, hard: synth.Synth
@@ -66,7 +93,7 @@ test_piano_pitch_and_extremes :: proc(t: ^testing.T) {
 	synth.start_voice(&mixer, synth.MIDI_NOTES, 100, 0)
 	synth.start_voice(&mixer, 60, 0, 0)
 	synth.start_voice(&mixer, 60, 128, 0)
-	synth.start_voice(&mixer, 60, 100, 3)
+	synth.start_voice(&mixer, 60, 100, 6)
 	synth.render(&mixer, wave[:], 100)
 	testing.expect_value(t, energy(wave[:]), 0.0)
 }

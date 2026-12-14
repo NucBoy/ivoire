@@ -71,7 +71,7 @@ Voice :: struct {
 	last_frame, steal_tail: Stereo_Frame,
 	steal_frames: int,
 	piano: Piano_Playback,
-	velocity: int,
+	velocity, instrument: int,
 	partial_count: int,
 	partials: [PARTIAL_COUNT]Partial,
 }
@@ -92,7 +92,7 @@ note_frequency :: proc(note: int) -> f64 {
 
 start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	if note < 0 || note >= MIDI_NOTES || velocity < 1 || velocity > 127 do return
-	if instrument < 0 || instrument > len(TIMBRES) do return
+	if instrument < 0 || instrument > KAWAI do return
 	voice: ^Voice
 	quietest := f32(1e8)
 	for &candidate in synth.voices {
@@ -103,7 +103,8 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 		}
 		if candidate.note == note && !candidate.released {
 			candidate.released = true
-			candidate.release_decay = 0.997
+			// A second hammer strike does not stop a freely vibrating string.
+			candidate.release_decay = candidate.piano.step > 0 && candidate.instrument == instrument ? 0.99972 : 0.997
 		}
 		strength := candidate.peak
 		if candidate.released do strength *= 0.5
@@ -125,6 +126,7 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	voice^ = Voice{
 		active = true,
 		note = note,
+		instrument = instrument,
 		level = force * (0.32 + 0.68 * force),
 		release = 1,
 		peak = f32(force),
@@ -133,8 +135,8 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 		steal_frames = steal_frames,
 	}
 
-	if instrument == 0 {
-		voice.piano = strike(note,velocity)
+	if instrument == YAMAHA || instrument >= STEINWAY {
+		voice.piano = strike(instrument,note,velocity)
 		if voice.piano.frames == 0 { voice.active = false; return }
 		acoustics_strike(&synth.room,note,true)
 		voice.velocity = velocity
@@ -175,12 +177,17 @@ release_voice :: proc(synth: ^Synth, note: int) {
 		voice.released = true
 		if voice.piano.step == 0 do continue
 		layer := voice.velocity >= 45 ? 16 : (voice.velocity >= 31 ? 17 : 18)
+		if voice.instrument != YAMAHA {
+			layer = voice.velocity >= 96 ? 16 : (voice.velocity >= 65 ? 17 : 18)
+		}
 		if note <= 88 {
 			synth.tails[synth.next_tail] = start_release(&voice,layer)
 			synth.next_tail = (synth.next_tail+1)%len(synth.tails)
 		}
-		synth.tails[synth.next_tail] = start_release(&voice,19)
-		synth.next_tail = (synth.next_tail+1)%len(synth.tails)
+		if voice.instrument == YAMAHA {
+			synth.tails[synth.next_tail] = start_release(&voice,19)
+			synth.next_tail = (synth.next_tail+1)%len(synth.tails)
+		}
 	}
 }
 

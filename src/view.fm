@@ -255,6 +255,8 @@ frame :: proc(width, height: int) {
 	w, h := screen_w, screen_h
 	at := now_ms()
 	hit_count = 0
+	pointer_x, pointer_y := hover_x, hover_y
+	if p.piano_cursor != nil { hover_x, hover_y = -1, -1 }
 	cabinet(w, h)
 	header(w)
 	c := target()
@@ -289,8 +291,10 @@ frame :: proc(width, height: int) {
 		status_x = x+134
 	}
 	label(status_x, h - 29, 13, muted, status)
-	stop_hint := i18n.tr("Esc   ·   Stop all sounds")
+	stop_hint := p.piano_cursor == nil ? i18n.tr("Esc   ·   Stop all sounds") : i18n.tr("Esc   ·   Close register")
 	hint_width := int(font.text_width(&surface.fonts, surface.face, 13, stop_hint))
 	label(w - 22 - hint_width, h - 29, 13, muted, stop_hint)
+	hover_x, hover_y = pointer_x, pointer_y
 	if p.menu || p.licence || p.ports { overlay(w, h) }
+	if cursor, open := p.piano_cursor.?; open { paint_piano_selector(cursor) }
 }

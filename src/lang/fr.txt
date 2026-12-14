@@ -33,6 +33,12 @@ fr Juste ! Relâche pour avancer.
 en REGISTER
 fr REGISTRE
 
+en Knight upright
+fr Knight droit
+
+en Kawai grand
+fr Kawai à queue
+
 en VOLUME
 fr VOLUME
 
@@ -110,6 +116,9 @@ fr Sortie audio indisponible
 
 en Esc   ·   Stop all sounds
 fr Échap   ·   Tout arrêter
+
+en Esc   ·   Close register
+fr Échap   ·   Fermer le registre
 
 en MIDI and OSC
 fr MIDI et OSC

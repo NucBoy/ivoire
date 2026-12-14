@@ -18,8 +18,10 @@ jobs:
     env:
       TRAME: build/trame-src
       BANK_URL: https://github.com/sachahjkl/ivoire/releases/download/accurate-6.3/ivoire.ivp
-      # Use the same hash as the Nix flake.
+      VCSL_URL: https://github.com/sachahjkl/ivoire/releases/download/vcsl-1/ivoire-vcsl.ivp
+      # Use the same hashes as the Nix flake.
       BANK_SHA256: 'd5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a'
+      VCSL_SHA256: '3ddcd4e86bbb53d2a8c2d43e0e7fe51583f9b1a7e7e8e00ce0ddb728d05fac62'
     steps:
       - uses: actions/checkout@v4
 
@@ -51,25 +53,33 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: ${{ runner.temp }}/ivoire.ivp
-          key: ivoire-bank-windows-${{ env.BANK_SHA256 }}
+          path: |
+            ${{ runner.temp }}/ivoire.ivp
+            ${{ runner.temp }}/ivoire-vcsl.ivp
+          key: ivoire-banks-windows-${{ env.BANK_SHA256 }}-${{ env.VCSL_SHA256 }}
 
-      - name: Fetch and verify the audio bank
+      - name: Fetch and verify the audio banks
         shell: pwsh
         run: |
-          $bank = Join-Path $env:RUNNER_TEMP 'ivoire.ivp'
-          $valid = (Test-Path -LiteralPath $bank -PathType Leaf) -and
-            ((Get-FileHash -LiteralPath $bank -Algorithm SHA256).Hash -eq $env:BANK_SHA256)
-          if (-not $valid) {
-            $download = "$bank.download"
-            curl.exe -fL --retry 3 --output $download $env:BANK_URL
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $env:BANK_SHA256) {
-              throw 'The downloaded ivoire.ivp does not match BANK_SHA256.'
+          $banks = @(
+            @{ Name = 'ivoire.ivp'; Variable = 'IVOIRE_BANK'; Url = $env:BANK_URL; Hash = $env:BANK_SHA256 }
+            @{ Name = 'ivoire-vcsl.ivp'; Variable = 'IVOIRE_VCSL'; Url = $env:VCSL_URL; Hash = $env:VCSL_SHA256 }
+          )
+          foreach ($bank in $banks) {
+            $path = Join-Path $env:RUNNER_TEMP $bank.Name
+            $valid = (Test-Path -LiteralPath $path -PathType Leaf) -and
+              ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $bank.Hash)
+            if (-not $valid) {
+              $download = "$path.download"
+              curl.exe -fL --retry 3 --output $download $bank.Url
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+              if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $bank.Hash) {
+                throw "The downloaded $($bank.Name) does not match the pinned SHA256."
+              }
+              Move-Item -LiteralPath $download -Destination $path -Force
             }
-            Move-Item -LiteralPath $download -Destination $bank -Force
+            "$($bank.Variable)=$path" | Add-Content $env:GITHUB_ENV
           }
-          "IVOIRE_BANK=$bank" | Add-Content $env:GITHUB_ENV
 
       - name: Test and package
         shell: pwsh

@@ -13,6 +13,8 @@ Mode :: enum { Idle, Record, Replay, Example, Sequence }
 Hand :: enum { Left, Right, Both }
 Piano :: struct {
 	lesson, step, shift, octave, instrument, volume, tempo: int,
+	piano_choice: int,
+	piano_cursor: Maybe(int),
 	manual_tempo: int,
 	free, pedal, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
@@ -51,13 +53,14 @@ key_name :: proc(index: int) -> string {
 }
 
 init_piano :: proc() {
+	p.instrument = pianos[0].instrument
 	p.volume = 72
 	p.tempo = 90
 	p.manual_tempo = p.tempo
 	p.boot = now_ms()
 	if headless { return }
 	audio.start()
-	audio.configure(0, p.volume)
+	audio.configure(p.instrument, p.volume)
 	support.start()
 	library.start()
 	midi.start()
@@ -240,6 +243,7 @@ halt :: proc() {
 }
 
 blur :: proc() {
+	p.piano_cursor = nil
 	book.drag = false
 	book.submit = false
 	p.pedal = false
@@ -253,6 +257,10 @@ interrupt :: proc() {
 }
 
 key :: proc(code: int, down: bool) {
+	if p.piano_cursor != nil && down {
+		piano_selector_key(code)
+		return
+	}
 	if code == 1 && down {
 		p.menu = false
 		p.licence = false

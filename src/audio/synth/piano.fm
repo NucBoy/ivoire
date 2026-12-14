@@ -3,6 +3,20 @@
 #import "../bank"
 #import "std:math"
 
+YAMAHA :: 0
+STEINWAY :: 3
+KNIGHT :: 4
+KAWAI :: 5
+
+@(private)
+INDEX_START :: 4096
+@(private)
+ENTRY_SIZE :: 24
+@(private)
+KEY_SIZE :: 20 * ENTRY_SIZE
+@(private)
+INDEX_SIZE :: 88 * KEY_SIZE
+
 @(private)
 Piano_Playback :: struct {
 	data: []i16,
@@ -15,29 +29,35 @@ STRIKES :: [16]int{26,32,37,42,47,52,58,64,71,79,87,95,103,111,119,127}
 
 open_piano :: proc() -> bool {
 	if !bank.open() do return false
-	data := bank.samples()
-	if len(data) < 46336 || string(data[:4]) != "IVP1" do return false
-	for key in 21..=108 {
-		for layer in 0..<20 {
-			if key > 88 && layer >= 16 && layer < 19 do continue
-			if take(key, layer).frames == 0 do return false
+	for instrument in ([4]int{YAMAHA, STEINWAY, KNIGHT, KAWAI}) {
+		vcsl := instrument != YAMAHA
+		data := bank.samples(vcsl)
+		if len(data) < 4 || string(data[:4]) != (vcsl ? "IVP2" : "IVP1") do return false
+		for key in 21..=108 {
+			for layer in 0..<20 {
+				if key > 88 && layer >= 16 && layer < 19 do continue
+				if vcsl && layer == 19 do continue
+				if take(instrument, key, layer).frames == 0 do return false
+			}
 		}
 	}
 	return true
 }
 
-// Every key has 16 strikes, three damper layers and one key return.
+// The velocity map can share a recording between several bands.
 // The recording rate encodes part of the tuning, even at the root key.
 @(private)
-take :: proc(note, layer: int) -> Piano_Playback {
-	bank_data := bank.samples()
+take :: proc(instrument, note, layer: int) -> Piano_Playback {
+	vcsl := instrument != YAMAHA
+	bank_data := bank.samples(vcsl)
 	key := clamp(note,21,108)
-	at := 4096 + ((key-21)*20+layer)*24
-	if len(bank_data) < at+24 do return {}
+	index := vcsl ? instrument-STEINWAY : 0
+	at := INDEX_START + index*INDEX_SIZE + (key-21)*KEY_SIZE + layer*ENTRY_SIZE
+	if len(bank_data) < at+ENTRY_SIZE do return {}
 	entry := transmute(^[6]i32) &bank_data[at]
 	start, frames := int(entry[0]), int(entry[1])
 	rate, cents := int(entry[2]), int(entry[3])
-	if start < 46336 || start%4 != 0 || frames < 4 || start+4*frames > len(bank_data) do return {}
+	if start < INDEX_START + (vcsl ? 3 : 1)*INDEX_SIZE || start%4 != 0 || frames < 4 || start+4*frames > len(bank_data) do return {}
 	if rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(int(entry[4])) > 6000 || entry[5] <= 0 do return {}
 	pitch := f64(note-key)/12 + f64(cents)/1200
 	data := ([^]i16)(&bank_data[start])[:frames*2]
@@ -46,9 +66,9 @@ take :: proc(note, layer: int) -> Piano_Playback {
 }
 
 @(private)
-strike :: proc(note, velocity: int) -> Piano_Playback {
+strike :: proc(instrument, note, velocity: int) -> Piano_Playback {
 	for ceiling, layer in STRIKES {
-		if velocity <= ceiling do return take(note,layer)
+		if velocity <= ceiling do return take(instrument,note,layer)
 	}
 	return {}
 }
@@ -77,7 +97,7 @@ Release :: struct {
 
 @(private)
 start_release :: proc(voice: ^Voice, layer: int) -> Release {
-	sound := take(voice.note,layer)
+	sound := take(voice.instrument,voice.note,layer)
 	seconds := voice.piano.position / (voice.piano.step * SAMPLE_RATE)
 	level := sound.gain * voice.level * math.pow_f64(10,-seconds*f64(sound.decay)/20)
 	return {sound,f32(level)}

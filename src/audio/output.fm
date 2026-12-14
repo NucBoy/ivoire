@@ -90,7 +90,7 @@ available :: proc() -> bool {
 }
 
 configure :: proc(instrument: int, volume: int) {
-	current_instrument = clamp(instrument, 0, 2)
+	current_instrument = clamp(instrument, synth.YAMAHA, synth.KAWAI)
 	current_volume.store(i32(clamp(volume, 0, 100)), .Relaxed)
 }
 

@@ -16,6 +16,12 @@ Audio: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
 Ivoire: decoded losslessly to interleaved stereo PCM, indexed with SFZ offsets,
 level and tuning adjustments. Excludes the four pedal noise recordings.
 
+Steinway B, Knight upright and Kawai grand — Versilian Community Sample Library
+https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+Ivoire: selected stereo strikes and key releases, removed subsonic noise,
+aligned attacks, balanced levels and mapped the takes to 88 keys.
+
 Creative Commons Legal Code
 
 Attribution 3.0 Unported

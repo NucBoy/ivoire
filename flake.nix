@@ -45,6 +45,11 @@
       # Use the same hash as the Windows workflow.
       sha256 = "d5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a";
     };
+    vcsl = pkgs.fetchurl {
+      url = "https://github.com/sachahjkl/ivoire/releases/download/vcsl-1/ivoire-vcsl.ivp";
+      # Use the same hash as the Windows workflow.
+      sha256 = "3ddcd4e86bbb53d2a8c2d43e0e7fe51583f9b1a7e7e8e00ce0ddb728d05fac62";
+    };
     ivoire = pkgs.stdenv.mkDerivation {
       name = "ivoire";
       src = pkgs.lib.fileset.toSource {
@@ -56,6 +61,7 @@
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";
       IVOIRE_BANK = "${bank}";
+      IVOIRE_VCSL = "${vcsl}";
       buildPhase = ''
         export HOME="$TMPDIR"
         export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
@@ -66,6 +72,7 @@
       installPhase = ''
         install -Dm755 build/ivoire "$out/bin/ivoire"
         ln -s "$IVOIRE_BANK" "$out/bin/ivoire.ivp"
+        ln -s "$IVOIRE_VCSL" "$out/bin/ivoire-vcsl.ivp"
         install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
         install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
         wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
@@ -87,6 +94,7 @@
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";
       IVOIRE_BANK = "${bank}";
+      IVOIRE_VCSL = "${vcsl}";
       shellHook =
         hooks.shellHook
         + ''

@@ -13,25 +13,29 @@ initialization: sync.Once
 @(private)
 mapped_samples: []u8
 
+@(private)
+mapped_vcsl: []u8
+
 // Call on a worker before starting the audio stream. The first call fixes the result for the process.
 open :: proc() -> bool {
 	if sync.once_begin(&initialization) {
-		mapped_samples = open_bank()
+		mapped_samples = open_bank("IVOIRE_BANK", "ivoire.ivp")
+		mapped_vcsl = open_bank("IVOIRE_VCSL", "ivoire-vcsl.ivp")
 		sync.once_complete(&initialization)
 	}
-	return len(mapped_samples) != 0
+	return len(mapped_samples) != 0 && len(mapped_vcsl) != 0
 }
 
 // The OS protects this view from writes. It stays valid until process exit.
 // Return an empty view if initialization has not completed or failed.
-samples :: proc "contextless" () -> []u8 {
+samples :: proc "contextless" (vcsl: bool) -> []u8 {
 	if !sync.once_is_done(&initialization) do return nil
-	return mapped_samples
+	return vcsl ? mapped_vcsl : mapped_samples
 }
 
 @(private)
-open_bank :: proc() -> []u8 {
-	override := os.get_env("IVOIRE_BANK")
+open_bank :: proc(variable, name: string) -> []u8 {
+	override := os.get_env(variable)
 	if len(override) != 0 {
 		defer memory.free(override)
 		return map_file(override)
@@ -42,7 +46,7 @@ open_bank :: proc() -> []u8 {
 	defer memory.free(executable)
 	separator := strings.last_index_any(executable, EXECUTABLE_SEPARATORS)
 	if separator < 0 do return nil
-	bank_path, path_error := strings.join([]string{executable[:separator + 1], "ivoire.ivp"}, "")
+	bank_path, path_error := strings.join([]string{executable[:separator + 1], name}, "")
 	if path_error != .None do return nil
 	defer memory.free(bank_path)
 	return map_file(bank_path)

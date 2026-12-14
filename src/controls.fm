@@ -53,10 +53,7 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.hand = Hand(v)
 	case .Voice:
-		if v >= 0 && v < len(voices) && p.instrument != v {
-			p.instrument = v
-			audio.configure(p.instrument, p.volume)
-		}
+		select_instrument(v)
 	case .Volume:
 		volume := clamp(v, 0, 100)
 		if volume != p.volume {
@@ -149,6 +146,7 @@ pointer :: proc(x, y: int, down: bool) {
 	// A focus loss resets pointer_down even when no release event arrives.
 	if !pointer_down { volume_drag = nil }
 	pointer_down = down
+	if piano_selector_pointer(pressed) { return }
 	if p.menu && book_pointer(x, y, pressed, down) { return }
 	if drag, active := volume_drag.?; active {
 		if x != -1 || y != -1 { fader_move(drag, x) }

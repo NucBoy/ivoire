@@ -5,6 +5,9 @@
 #import "trame:font"
 
 walnut: render.Texture
+key_surfaces: render.Texture
+key_pixels :: #load("assets/key-surfaces.rgba")
+#assert(len(key_pixels) == 1536 * 896 * 4)
 serif: font.Font_Id
 music: font.Font_Id
 grain :: #load("assets/walnut.rgba")
@@ -18,6 +21,8 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
+	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
+	render.update_texture_rgba(&surface.renderer, key_surfaces, 0, 0, 1536, 896, key_pixels)
 	return true
 }
 

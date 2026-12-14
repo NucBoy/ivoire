@@ -1,6 +1,10 @@
 # Ivoire
 
 The keyboard is the main surface. A shared key layout keeps pointer hits and painted keys aligned.
+Give each playing surface one uninterrupted reflection. Joining translucent strips left dark seams
+on the sharps at fractional scales. Bake fine grain and distant reflections into a shared material
+atlas. Draw the front lip, bevel and cast shadow at the key's current travel. The physical outline
+stays under the pointer while the playing surface sinks.
 Group the workshop transports like adjacent keys on a tape deck. A recessed key and lit lens
 identify the running transport. Keep the stop mark on that key so stopping needs no second target.
 Computer keys and pointer gestures can hold the same pitch. Release it only after the last source lets go.
@@ -11,9 +15,17 @@ visible after key release, separate from held notes so it cannot change the work
 Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
 Share the stereo mixer, metronome and note transport between Linux and Windows. Only the device
-adapter and native window operations depend on the host. Ship the same embedded samples offline.
+adapter and native window operations depend on the host. Ship the same offline recordings.
 Build and test each desktop package on its target system before publishing it.
-Use Accurate Salamander 6.3 for the acoustic piano. Preserve its recorded stereo envelopes, sample
+The piano register opens a dropdown. Start with the Steinway B. Let the player switch between
+the Steinway B, Yamaha C5, Knight upright and Kawai grand during a song. Keep each sounding
+voice tied to its own recordings until release. Rhodes and organ remain separate register keys.
+The three VCSL instruments use their own recordings and release noises. Match the audition
+levels across sampled keys without flattening the dynamics of the performance. A rapid
+restrike can meet a string still in motion. Preserve part of that decay rather than restarting
+the same isolated attack. Keep MIDI velocity under the player's control.
+
+Use Accurate Salamander 6.3 for the Yamaha C5. Preserve its recorded stereo envelopes, sample
 rates, key tuning and level corrections. Select an actual strike at each velocity. Mixing different
 strikes introduces phase cancellation as the strings drift. Let bass notes ring beyond seven seconds.
 The damper leaves a short recorded resonance. The undamped treble continues after key release.

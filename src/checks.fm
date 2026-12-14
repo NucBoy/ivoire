@@ -3,6 +3,51 @@
 #import "jazz"
 #import "audio/synth"
 
+test_piano_selector :: proc() -> bool {
+	before := p
+	defer p = before
+	if p.instrument != 3 || p.piano_choice != 0 { return false }
+	transport(.Sequence)
+	started, deadline, step := p.started, p.deadline, p.step
+	notes := p.automatic
+	x, y := REGISTER_X+8, piano_key_top()+10
+	pointer(x, y, true)
+	pointer(x, y, false)
+	if p.piano_cursor != 0 { return false }
+	render_piano(MINIMUM_SIZE, layout_for(MINIMUM_SIZE), false)
+	yamaha := piano_popup_top()+PIANO_POPUP_INSET+PIANO_ROW_HEIGHT+13
+	pointer(x, yamaha, false)
+	if p.piano_cursor != 1 || p.instrument != 3 { return false }
+	pointer(x, yamaha, true)
+	pointer(x, yamaha, false)
+	if p.piano_cursor != nil || p.instrument != 0 || p.step != step { return false }
+
+	activate(.Voice, 1)
+	pointer(x, y, true)
+	pointer(x, y, false)
+	if p.piano_cursor != 1 { return false }
+	key(piano_key_code(.Down), true)
+	key(piano_key_code(.Return), true)
+	if p.piano_cursor != nil || p.instrument != 4 { return false }
+	pointer(x, y, true)
+	pointer(x, y, false)
+	key(piano_key_code(.Up), true)
+	key(piano_key_code(.Escape), true)
+	if p.piano_cursor != nil || p.instrument != 4 { return false }
+
+	pointer(x, y, true)
+	pointer(x, y, false)
+	loop_x, loop_y := MINIMUM_SIZE.x - 100, 146
+	pointer(loop_x, loop_y, true)
+	pointer(loop_x, loop_y, false)
+	if p.piano_cursor != nil || p.mode != .Sequence || p.started != started ||
+	p.deadline != deadline || p.step != step || p.automatic != notes { return false }
+	pointer(x, y, true)
+	pointer(x, y, false)
+	blur()
+	return p.piano_cursor == nil
+}
+
 test_piano :: proc() -> bool {
 	defer p = {}
 	if !synth.open_piano() { return false }

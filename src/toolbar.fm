@@ -5,7 +5,6 @@ fmt :: #import "std:format"
 #import "trame:font"
 #import "trame:draw"
 
-voices :: [3]string{"Piano", "Rhodes", "Organ"}
 VOLUME_TRAVEL :: 176
 VOLUME_THUMB_WIDTH :: 21
 VOLUME_THUMB_HEIGHT :: 20
@@ -20,7 +19,7 @@ toolbar :: proc(w: int) {
 	slotted_pin(31, y+23)
 	slotted_pin(w-31, y+23)
 
-	voice_register(47, y)
+	voice_register(y)
 	rail_divider(293, y)
 	volume_fader(312, y)
 	rail_divider(514, y)
@@ -45,31 +44,48 @@ rail_mark :: proc(x, y: int, text: string) {
 	label(x, y, 11, 0xcfb695, text)
 }
 
-voice_register :: proc(x, y: int) {
-	key_w :: 76
-	width :: key_w * len(voices)
+voice_register :: proc(y: int) {
+	x :: REGISTER_X
+	width :: REGISTER_WIDTH
+	other_width :: (width - PIANO_KEY_WIDTH) / 2
 	rail_mark(x, y+2, i18n.tr("REGISTER"))
 	rect(x-2, y+15, width+4, 27, 3, 0x71583d)
 	rect(x-1, y+16, width+2, 25, 2, 0x170e0c)
 	rect(x+1, y+17, width-2, 4, 1, 0x541e23)
-	for voice, index in voices {
-		left := x + index*key_w
-		selected := p.instrument == index
-		hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, key_w, 27)
-		top := y + (selected ? 21 : 17)
-		face: u32 = selected ? 0xdfc79f : hover ? 0xf6e8cd : 0xe9dcc3
-		shadow(left+1, top+2, key_w-2, y+40-top, 2, 2, 0x12090788)
-		shade(left+1, top, key_w-2, y+40-top, 2, 0xb18d60ff, 0x72583dff)
-		shade(left+1, top, key_w-2, 18, 2, (face << 8) | 255, selected ? 0xd1b48cff : 0xd9c7a9ff)
-		if selected {
-			shade(left+1, top, key_w-2, 4, 1, 0x45312344, 0x45312300)
-			rect(left+key_w/2-9, y+18, 18, 2, 1, 0xad6650)
-		} else {
-			rect(left+3, top, key_w-6, 1, 0, 0xf7ebd3)
-		}
-		center_label(left, top, key_w, 18, 13, selected ? 0x562b26 : ink, i18n.tr(voice))
-		region(left, y+15, key_w, 27, .Voice, index)
+	piano := pianos[p.piano_choice]
+	paint_voice_stop(x, y, PIANO_KEY_WIDTH, i18n.tr(piano.name),
+		p.instrument == piano.instrument, selector = true)
+	for voice, index in other_voices {
+		left := x + PIANO_KEY_WIDTH + index * other_width
+		paint_voice_stop(left, y, other_width, i18n.tr(voice.name), p.instrument == voice.instrument)
+		region(left, y+15, other_width, 27, .Voice, voice.instrument)
 	}
+}
+
+paint_voice_stop :: proc(left, y, width: int, name: string, selected: bool, selector: bool = false) {
+	open := selector && p.piano_cursor != nil
+	hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, width, 27)
+	top := y + (selected || open ? 21 : 17)
+	face: u32 = hover || open ? 0xf7ead0 : selected ? 0xe2caa4 : 0xe9dcc3
+	shadow(left+1, top+2, width-2, y+40-top, 2, 2, 0x12090788)
+	shade(left+1, top, width-2, y+40-top, 2, 0xb18d60ff, 0x72583dff)
+	shade(left+1, top, width-2, 18, 2, (face << 8) | 255, selected ? 0xd1b48cff : 0xd9c7a9ff)
+	if selected || open {
+		shade(left+1, top, width-2, 4, 1, 0x45312344, 0x45312300)
+		rect(left+width/2-9, y+18, 18, 2, 1, 0xad6650)
+	} else {
+		rect(left+3, top, width-6, 1, 0, 0xf7ebd3)
+	}
+	color: u32 = selected || open ? 0x562b26 : ink
+	if !selector {
+		center_label(left, top, width, 18, 13, color, name)
+		return
+	}
+	label(left+8, top+1, 13, color, name)
+	a, b := f32(left+width-12), f32(top+9)
+	direction: f32 = open ? 1 : -1
+	draw.triangle(&surface.drawing, {a-3,b+2*direction}, {a+3,b+2*direction}, {a,b-2*direction},
+		draw.hex((color << 8) | 255))
 }
 
 volume_position :: proc() -> int { return (p.volume*VOLUME_TRAVEL+50)/100 }

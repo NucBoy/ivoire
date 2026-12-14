@@ -17,6 +17,8 @@ nix run . -- "/path/to/playlist.html"
 ## Play
 
 Select **Free Play**. Use the mouse or the letters on the keys.
+Open **Steinway B** in the register to choose a piano. You can switch during a loop.
+Use **↑** and **↓** to highlight a piano. Press **Enter** to select it or **Esc** to cancel.
 Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
 On QWERTY, play the white keys with **A S D F G H J K L M**.
 On AZERTY, play the white keys with **Q S D F G H J K L M**.
@@ -93,7 +95,8 @@ The cabinet uses a tinted crop of [American Walnut Veneer](https://polyhaven.com
 The display typeface is Cormorant Garamond, under the [SIL Open Font License](src/assets/OFL.txt).
 The score uses Steinberg's [Bravura](src/assets/Bravura-LICENSE.txt) music font.
 The website uses [Source Serif 4](web/source-serif-4-OFL.txt) and [DM Sans](web/dm-sans-OFL.txt).
-The desktop piano uses [Accurate Salamander 6.3](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), based on Alexander Holm’s Yamaha C5 recordings.
+The Steinway B, Knight upright and Kawai grand use recordings from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) (CC0).
+The Yamaha C5 uses [Accurate Salamander 6.3](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), based on Alexander Holm’s recordings.
 See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
-Each sampled key has 16 velocity layers. Play lower on a key or increase MIDI velocity for a harder attack.
-Keep `ivoire.ivp` (1.31 GB) beside the executable. The download includes the bank.
+Play lower on a key or increase MIDI velocity for a harder attack.
+Keep both included banks, `ivoire.ivp` and `ivoire-vcsl.ivp`, beside the executable.

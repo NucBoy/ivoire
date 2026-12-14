@@ -77,6 +77,7 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 window_loop :: proc(window: ^platform.Window) {
 	chrome_layout := layout_for(window.size, window.dpi_scale)
 	set_title_regions(window, chrome_layout)
+	selector_open := false
 	platform.show_window(window)
 	left_down := false
 	title_pressed: Maybe(platform.Caption_Button)
@@ -95,19 +96,32 @@ window_loop :: proc(window: ^platform.Window) {
 		for event in events {
 			#partial switch event.kind {
 			case .Key_Press, .Key_Release:
-				if event.repeat && !p.menu { continue }
+				if event.repeat && !p.menu &&
+				!(p.piano_cursor != nil && (event.key == .Up || event.key == .Down)) { continue }
 				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
 			case .Text:
 				bytes, count := utf8.encode_rune(event.text)
 				if count > 0 { search_text(string(bytes[:count])) }
 			case .Mouse_Press, .Mouse_Release:
-				if event.button != .Left { continue }
 				pos := event.pos / layout.scale
 				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
+				if event.button != .Left {
+					if p.piano_cursor != nil && event.kind == .Mouse_Press {
+						hover_x, hover_y = x, y
+						if !over_piano_popup() { p.piano_cursor = nil }
+					}
+					continue
+				}
 				if event.lost {
 					left_down = false
 					title_pressed = nil
+					p.piano_cursor = nil
 					pointer(-1, -1, false)
+					continue
+				}
+				if p.piano_cursor != nil {
+					left_down = event.kind == .Mouse_Press
+					pointer(x, y, left_down)
 					continue
 				}
 				button := title_button_at(layout.size.x, pos)
@@ -135,6 +149,7 @@ window_loop :: proc(window: ^platform.Window) {
 			case .Frame_Press:
 				left_down = false
 				title_pressed = nil
+				p.piano_cursor = nil
 				pointer(-1, -1, false)
 			}
 		}
@@ -144,6 +159,10 @@ window_loop :: proc(window: ^platform.Window) {
 			blur()
 		}
 		focused = window.focused
+		if selector_open != (p.piano_cursor != nil) {
+			selector_open = p.piano_cursor != nil
+			set_title_regions(window, layout)
+		}
 		if platform.is_closed(window) { break }
 		if pixels != last_size && layout.scale < window.dpi_scale &&
 		!platform.is_maximized(window) && !platform.is_fullscreen(window) {
@@ -258,6 +277,7 @@ run :: proc(options: Options) -> bool {
 	defer draw.destroy(&surface.drawing)
 	if !load_finish() { return false }
 	defer render.destroy_texture(&surface.renderer, walnut)
+	defer render.destroy_texture(&surface.renderer, key_surfaces)
 	init_piano()
 	defer close_piano()
 
@@ -277,6 +297,10 @@ run :: proc(options: Options) -> bool {
 			activate(.Ports, 0)
 			render_piano(MINIMUM_SIZE, layout, false)
 			activate(.Close, 0)
+			if !test_piano_selector() {
+				_ = os.write_standard_error("Ivoire: piano selector check failed.\n")
+				return false
+			}
 		}
 		return render_offscreen(options.screenshot_path)
 	}
