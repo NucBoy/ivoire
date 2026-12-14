@@ -51,7 +51,7 @@ generate_bank :: proc(bank: Audio_Bank, vcsl: bool) -> bool {
 }
 
 write_compressed_bank :: proc(path, source: string, source_size: i64, encoded: string, header: []u8) -> bool {
-	output, open_error := os.open(path, {.Write, .Create})
+	output, open_error := os.open(path, {.Write, .Create, .Excl})
 	if open_error != .None do return false
 	defer _ = os.close(output)
 	if !write_bank_bytes(output, header) do return false

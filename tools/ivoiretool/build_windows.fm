@@ -75,7 +75,7 @@ build_windows :: proc(trame, program: string, release: bool = false) -> bool {
 }
 
 compile_decoder_windows :: proc(object: string, release: bool = false) -> bool {
-	return execute({"cl.exe", "/nologo", "/c", "/MT", "/std:c11", "/experimental:c11atomics",
+	return execute({"clang-cl.exe", "/nologo", "/c", "/MT", "/std:c11",
 		release ? "/O2" : "/Od", fmt.temp("/Fo{}", object), DECODER_SOURCE})
 }
 

@@ -10,7 +10,7 @@ fmt :: #import "std:format"
 @(test)
 test_streaming_polyphony :: proc(t: ^testing.T) {
 	if os.get_env("IVOIRE_TEST_REALTIME", context.temp_allocator) != "1" do return
-	if !testing.expect(t, synth.open_piano(), "Prime both instruments banks.") do return
+	if !testing.expect(t, synth.open_piano(), "Prime both instrument banks.") do return
 
 	instruments := [4]int{synth.YAMAHA, synth.STEINWAY, synth.KNIGHT, synth.KAWAI}
 	live: synth.Synth
