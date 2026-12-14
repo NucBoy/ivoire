@@ -100,7 +100,7 @@ pickup and answer as a piano exercise. The preview of The Best of Bobby Timmons 
 roughly 420 ms pulse. Keep a supplied tempo. Split the call into playable gestures and
 leave the left hand silent during them. The pickup precedes the first full bar.
 Mix the wooden click after the instrument voices. Only note events go to takes and MIDI output.
-Keep the Songbook local. Discover the player's installed collection at startup when no export is specified.
+Open the Songbook offline. Discover the player's installed collection at startup when no export is specified.
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.
 Advance once per gesture. Distinguish the suggested keys from the player's correct notes and mistakes.
 Short, labelled study passages keep harmonic changes visible without scrolling a score.
@@ -119,6 +119,20 @@ Development builds show the same countdown and expiry card but always allow play
 Keep their records separate. Select enforcement at compile time for distributed builds.
 On expiry, stop sound and playback and keep licence instructions, the site and exit available.
 Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
+
+The Songbook keeps browsing separate from changes to the library. A dropped iReal file
+opens a review sheet. Local imports, online downloads and removal share the same selection
+model. Confirm before changing the library. Keep an existing launch file read-only.
+Store the selected decoded iReal records, not rendered voicings. Identify a chart by the
+SHA-256 of its decoded record so two arrangements with the same title remain distinct.
+Prepare a new library on a worker and publish it between frames. Never change a playing
+song's identity when a batch changes the order. Reclaim obsolete snapshots off the UI thread.
+
+The private catalogue is a static HTTPS directory. Fetch its index only on request.
+Each line in index.tsv holds a lowercase SHA-256, title, composer and playlist, separated by tabs.
+Fetch charts/<digest>.ireal only for selected rows. Verify the digest before parsing.
+Publish chart files before the index. Keep the server address in local settings and keep
+private charts out of the source tree, downloads and public site.
 
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
 on a worker. Index both title and composer. Only display matches for the current query so that

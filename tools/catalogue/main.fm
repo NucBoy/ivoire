@@ -1,0 +1,51 @@
+#module catalogue
+
+#import "../../src/library"
+#import "std:collections"
+fmt :: #import "std:format"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+#import "trame:fsx"
+
+// Each export can be discarded once its files and index lines have been written.
+append_export :: proc(path, directory: string, index: ^strings.Builder,
+		seen: ^collections.Map(string, bool)) -> bool {
+	arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&arena)
+	temp := memory.growing_arena_allocator(&arena)
+	data, read := fsx.read_all(path, temp, 16*1024*1024)
+	if !read do return false
+	rows, ok := library.entries_from_html(string(data), temp, temp)
+	if !ok || len(rows) == 0 do return false
+	for row in rows {
+		if _, exists := collections.get(seen,row.id); exists do continue
+		if !library.valid_field(row.title) || !library.valid_field(row.composer) ||
+			!library.valid_field(row.playlist) || len(row.raw) > library.CHART_LIMIT do return false
+		id, err := strings.clone(row.id,context.allocator)
+		if err != .None || collections.set(seen,id,true) != .None do return false
+		file := fmt.temp("{}/charts/{}.ireal",directory,id)
+		if !fsx.write_atomic(file,transmute([]u8)row.raw,{private=true}) do return false
+		line := fmt.temp("{}\t{}\t{}\t{}\n",id,row.title,row.composer,row.playlist)
+		_ = strings.builder_write_string(index,line)
+		if len(strings.to_string(index)) > library.INDEX_LIMIT do return false
+	}
+	return true
+}
+
+main :: proc() {
+	if len(os.args) < 3 do os.exit(2)
+	out := os.args[1]
+	if !fsx.make_dirs(fmt.temp("{}/charts",out)) do os.exit(1)
+	index := strings.builder_make(0, context.allocator)
+	seen := collections.map_make(string,bool,allocator=context.allocator)
+	for path in os.args[2:] {
+		if !append_export(path,out,&index,&seen) {
+			_ = os.write_standard_error(fmt.temp("Cannot publish {}. Check the export and output directory.\n",path))
+			os.exit(1)
+		}
+	}
+	text := strings.to_string(&index)
+	if !fsx.write_atomic(fmt.temp("{}/index.tsv",out),transmute([]u8)text,{private=true}) do os.exit(1)
+	_ = os.write_standard_output(fmt.temp("{} charts in {}\n",seen.count,out))
+}

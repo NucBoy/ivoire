@@ -8,6 +8,8 @@
 #import "std:temporal"
 #import "std:testing"
 #import "std:threads"
+#import "trame:fsx"
+#import "trame:platform"
 
 // The modern link has a 50-character scrambled block followed by a plain tail.
 @(private)
@@ -59,6 +61,10 @@ test_playlists :: proc(t: ^testing.T) {
 		}
 		return
 	}
+	if len(args) == 4 && args[1] == "--transactions" {
+		check_transactions(t, args[3])
+		return
+	}
 
 	dir, dir_err := os.make_directory_temp("", "ivoire-library-*", context.temp_allocator)
 	if !testing.expect(t, dir_err == .None, "create the export directory") do return
@@ -88,15 +94,16 @@ test_playlists :: proc(t: ^testing.T) {
 	defer _ = os.remove(path)
 
 	// Reuse the test executable to exercise the real launch argument path.
+	env := [?]string{format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir),
+		format.temp("XDG_DATA_HOME={}", dir), format.temp("LOCALAPPDATA={}", dir)}
 	command := [2]string{args[0], path}
-	check_child(t, {command = command[:]}, "the import checks pass")
+	check_child(t, {command = command[:], env = env[:]}, "the import checks pass")
 
 	failed_command := [3]string{args[0], "--failed-library", format.temp("{}/missing.html", dir)}
-	check_child(t, {command = failed_command[:]}, "the failed library checks pass")
+	check_child(t, {command = failed_command[:], env = env[:]}, "the failed library checks pass")
 
 	empty_command := [2]string{args[0], "--empty-library"}
-	empty_env := [2]string{format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir)}
-	check_child(t, {command = empty_command[:], env = empty_env[:]}, "the empty library checks pass")
+	check_child(t, {command = empty_command[:], env = env[:]}, "the empty library checks pass")
 
 	category_path := format.temp("{}/playlists.html", dir)
 	category_html := "<a href='irealbook://Shared=Author=Swing=C=n=C===Indie%20%26%20Folk'>Folk</a>" +
@@ -113,7 +120,7 @@ test_playlists :: proc(t: ^testing.T) {
 		"write the multi-playlist export") do return
 	defer _ = os.remove(category_path)
 	category_command := [3]string{args[0], "--category-library", category_path}
-	check_child(t, {command = category_command[:]}, "the category checks pass")
+	check_child(t, {command = category_command[:], env = env[:]}, "the category checks pass")
 
 	// This local export is not stored in the repository.
 	jazz_path :: "build/Jazz.html"
@@ -121,8 +128,111 @@ test_playlists :: proc(t: ^testing.T) {
 	if jazz_err != .Not_Found {
 		if !testing.expect(t, jazz_err == .None, "find the local Jazz 1400 export") do return
 		jazz_command := [3]string{args[0], "--jazz-library", jazz_path}
-		check_child(t, {command = jazz_command[:]}, "the local Jazz 1400 export checks pass")
+		check_child(t, {command = jazz_command[:], env = env[:]}, "the local Jazz 1400 export checks pass")
 	}
+
+	incoming := format.temp("{}/incoming.data", dir)
+	html_batch := "<a href='irealbook://Loose=Author=Swing=C=n=F'>Existing</a>" +
+		"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C===Blue=Ren%C3%A9=Swing=C=n=D===Holiday'>Two arrangements</a>" +
+		"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C'>Duplicate</a>" +
+		"<a href='irealbook://Green=Sam=Swing=C=n=G'>Another song</a>"
+	if !testing.expect(t, os.write_entire_file(incoming, transmute([]u8) html_batch) == .None, "write the batch") do return
+	defer _ = os.remove(incoming)
+	defer _ = os.remove(format.temp("{}/ivoire", dir))
+	defer _ = os.remove(format.temp("{}/ivoire/songbook.lock", dir))
+	defer _ = os.remove(format.temp("{}/ivoire/songbook.ivr", dir))
+	transaction := [?]string{args[0], "--transactions", category_path, incoming}
+	check_child(t, {command = transaction[:], env = env[:]}, "transactions preserve the launch file")
+}
+
+@(private)
+await_review :: proc(stage: library.Stage, count: int = 0) -> bool {
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+	for os.monotonic_nanoseconds() < deadline {
+		changed := library.poll_review()
+		view := library.review()
+		if changed != (view.stage == .Done) do return false
+		if view.stage == stage && !view.pending && view.count == count do return true
+		if view.stage == .Failed do return false
+		threads.yield()
+	}
+	return false
+}
+
+@(private)
+check_transactions :: proc(t: ^testing.T, incoming: string) {
+	library.start()
+	defer library.stop()
+	if !testing.expect(t, await_load(), "load the read-only export") do return
+	library.begin_review(.File, incoming)
+	_ = library.poll_review()
+	library.cancel_review()
+	library.begin_review(.File, incoming)
+	if !testing.expect(t, await_review(.Review, 5), "replace a cancelled review") do return
+	testing.expect_value(t, library.review().duplicates, 2)
+	testing.expect_value(t, library.review().selected, 3)
+	library.toggle_row(0)
+	testing.expect_value(t, library.review().selected, 3)
+	library.select_rows(false)
+	library.filter_rows("loose")
+	_ = library.poll_review()
+	library.filter_rows("RENE")
+	if !testing.expect(t, await_review(.Review, 3), "keep only the latest filter") do return
+	testing.expect_value(t, library.review().selected, 0)
+	library.select_rows(true)
+	testing.expect_value(t, library.review().pending, true)
+	if !testing.expect(t, await_review(.Review, 3), "select only filtered new charts") do return
+	testing.expect_value(t, library.review().selected, 2)
+	library.filter_rows("green")
+	if !testing.expect(t, await_review(.Review, 1), "find a chart by title") do return
+	testing.expect_value(t, library.review_row(0).selected, false)
+	library.select_rows(false)
+	library.filter_rows("blue")
+	if !testing.expect(t, await_review(.Review, 3), "keep selection outside the previous filter") do return
+	testing.expect_value(t, library.review().selected, 2)
+	library.toggle_row(0)
+	chosen := library.review_row(1).entry.id
+	library.filter_rows("holiday")
+	if !testing.expect(t, await_review(.Review, 2), "filter by playlist") do return
+	testing.expect_value(t, library.review_row(1).entry.id, chosen)
+	testing.expect_value(t, library.review_row(1).selected, true)
+	library.confirm_review()
+	testing.expect_value(t, library.total(), 9)
+	if !testing.expect(t, await_review(.Done), "publish a selected arrangement") do return
+	testing.expect_value(t, library.review().completed, 1)
+	testing.expect_value(t, library.poll_review(), false)
+	testing.expect_value(t, library.total(), 10)
+	library.search("rene")
+	testing.expect(t, await_result_count(1), "search the new snapshot")
+	library.stop()
+	library.start()
+	if !testing.expect(t, await_load(), "reload a committed batch") do return
+	testing.expect_value(t, library.total(), 10)
+	library.begin_review(.Managed)
+	if !testing.expect(t, await_review(.Review, 1), "only imported charts can be removed") do return
+	testing.expect_value(t, library.review().selected, 0)
+	testing.expect_value(t, library.review_row(0).entry.title, "Blue")
+	library.select_rows(true)
+	if !testing.expect(t, await_review(.Review, 1), "select all imported charts") do return
+	dir := platform.user_dir(.Data, "ivoire", context.temp_allocator)
+	lock, result := fsx.file_lock(fsx.path_join(dir, "songbook.lock"), 0)
+	if !testing.expect(t, result == .Locked, "simulate another writer") do return
+	library.confirm_review()
+	rejected := await_review(.Failed)
+	fsx.file_unlock(&lock)
+	if !testing.expect(t, rejected && library.review().problem == .Busy, "reject a conflicting write") do return
+	testing.expect_value(t, library.total(), 10)
+	library.begin_review(.Managed)
+	if !testing.expect(t, await_review(.Review, 1), "retry after the writer releases the lock") do return
+	library.toggle_row(0)
+	library.confirm_review()
+	if !testing.expect(t, await_review(.Done), "remove the last imported chart") do return
+	testing.expect_value(t, library.total(), 9)
+	library.stop()
+	library.start()
+	if !testing.expect(t, await_load(), "reload after removal") do return
+	testing.expect_value(t, library.total(), 9)
+	testing.expect_value(t, library.title(3), "Loose")
 }
 
 @(private)

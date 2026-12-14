@@ -1,0 +1,325 @@
+#module library
+
+#import "std:collections"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+#import "std:temporal"
+#import "std:threads"
+
+@(private)
+Sheet :: struct {
+	arena: memory.Growing_Arena,
+	status: Review,
+	rows: []Review_Row,
+	keys: []string,
+	visible: []int,
+}
+
+@(private)
+Action :: enum { None, Open, Update, Save, Close }
+
+@(private)
+Request :: struct {
+	action: Action,
+	source: Source,
+	path: [4096]u8,
+	length: int,
+	filter: Query,
+	select_all, selected: bool,
+}
+
+@(private)
+Owner :: enum u32 { Interface, Worker, Returned }
+
+// The interface owns the sheet only between jobs. While a job runs it reads
+// the status copy and coalesces new edits into one pending request.
+@(private)
+owner: Atomic(Owner)
+@(private)
+cancelled: Atomic(bool)
+@(private)
+downloaded: Atomic(int)
+@(private)
+sheet: Sheet
+@(private)
+status: Review
+@(private)
+job, queued: Request
+@(private)
+filter: Query
+
+@(private)
+reset_review :: proc() {
+	owner.store(.Interface, .Relaxed)
+	cancelled.store(false, .Relaxed)
+	sheet = {}
+	status = {}
+	queued = {}
+	filter = {}
+}
+
+begin_review :: proc(source: Source, path: string = "") {
+	cancel_review()
+	if worker == nil || failed() {
+		status = {source = source, stage = .Failed, problem = .Busy}
+		return
+	}
+	if len(path) > len(queued.path) {
+		status = {source = source, stage = .Failed, problem = .File}
+		return
+	}
+	status = {source = source, stage = .Loading}
+	queued = {action = .Open, source = source, length = len(path)}
+	_ = copy(queued.path[:], path)
+}
+
+review :: proc() -> Review {
+	if status.stage == .Saving && status.source == .Online do status.completed = downloaded.load(.Acquire)
+	return status
+}
+
+review_row :: proc(index: int) -> Review_Row {
+	if status.stage != .Review || index < 0 || index >= status.count do return {}
+	return sheet.rows[sheet.visible[index]]
+}
+
+toggle_row :: proc(index: int) {
+	if status.stage != .Review || index < 0 || index >= status.count do return
+	row := &sheet.rows[sheet.visible[index]]
+	if row.duplicate do return
+	row.selected = !row.selected
+	status.selected += row.selected ? 1 : -1
+	sheet.status.selected = status.selected
+}
+
+select_rows :: proc(selected: bool) {
+	if status.stage != .Review || status.pending do return
+	queued.action = .Update
+	queued.select_all = true
+	queued.selected = selected
+	status.pending = true
+	status.count = 0
+}
+
+filter_rows :: proc(query: string) {
+	if status.stage != .Review do return
+	filter.length = -1
+	if len(query) <= len(filter.bytes) {
+		filter.length = copy(filter.bytes[:], query)
+	}
+	queued.action = .Update
+	status.pending = true
+	status.count = 0
+}
+
+confirm_review :: proc() {
+	if status.stage != .Review || status.selected == 0 || queued.action != .None ||
+		owner.load(.Acquire) != .Interface do return
+	downloaded.store(0, .Release)
+	status.stage = .Saving
+	status.count = 0
+	queued = {action = .Save}
+}
+
+cancel_review :: proc() {
+	if status.stage == .Closed do return
+	cancelled.store(true, .Release)
+	queued = {action = .Close}
+	status = {}
+	filter = {}
+}
+
+poll_review :: proc() -> bool {
+	replaced := false
+	phase := owner.load(.Acquire)
+	if phase == .Worker do return false
+	if phase == .Returned {
+		// Once the atomic write succeeded, even a late close must adopt the new book.
+		if job.action == .Save && sheet.status.stage == .Done {
+			adopt_snapshot(1-active)
+			search("")
+			replaced = true
+		}
+		if !cancelled.load(.Acquire) {
+			status = sheet.status
+			if queued.action == .Update && status.stage == .Failed {
+				queued = {}
+			} else if queued.action == .Update {
+				status.count = 0
+				status.pending = true
+			}
+		}
+		owner.store(.Interface, .Release)
+	}
+	if queued.action != .None {
+		if failed() {
+			if status.stage != .Closed do status = {stage = .Failed, source = status.source, problem = .Busy}
+			queued = {}
+		} else if ready() {
+			job = queued
+			job.filter = filter
+			queued = {}
+			cancelled.store(false, .Release)
+			owner.store(.Worker, .Release)
+		}
+	}
+	return replaced
+}
+
+@(private)
+interrupted :: proc() -> bool {
+	return stopping.load(.Acquire) || cancelled.load(.Acquire)
+}
+
+@(private)
+process_review :: proc() -> bool {
+	if owner.load(.Acquire) != .Worker do return false
+	problem: Problem
+	switch job.action {
+	case .None:
+	case .Open:
+		memory.growing_arena_destroy(&sheet.arena)
+		sheet = {arena = memory.growing_arena_make(os.page_allocator()), status = {source = job.source, stage = .Review}}
+		problem = open_sheet(memory.growing_arena_allocator(&sheet.arena))
+	case .Update:
+		problem = update_sheet()
+	case .Save:
+		problem = save_sheet()
+	case .Close:
+		sheet.status = {}
+	}
+	if problem != .None {
+		sheet.status = {stage = .Failed, source = sheet.status.source, problem = problem}
+	}
+	if sheet.status.stage != .Review {
+		memory.growing_arena_destroy(&sheet.arena)
+		sheet = {status = sheet.status}
+	}
+	memory.free_all(context.temp_allocator)
+	retire := job.action == .Save && problem == .None
+	old := active
+	owner.store(.Returned, .Release)
+	if retire {
+		// Only the interface can release the previous songs and search buffers.
+		for owner.load(.Acquire) == .Returned && !stopping.load(.Acquire) {
+			threads.sleep(temporal.Millisecond)
+		}
+		destroy_snapshot(&snapshots[old])
+	}
+	return true
+}
+
+@(private)
+open_sheet :: proc(allocator: Allocator) -> Problem {
+	if interrupted() do return .Busy
+	scratch := context.temp_allocator
+	managed := snapshots[active].managed
+	entries: []Entry
+	switch job.source {
+	case .File:
+		html, ok := read_export(string(job.path[:job.length]), scratch)
+		if !ok do return .File
+		entries, ok = entries_from_html(html, allocator, scratch, &cancelled)
+		if !ok do return .File
+	case .Online:
+		problem: Problem
+		entries, problem = catalogue_entries(allocator)
+		if problem != .None do return problem
+	case .Managed:
+		entries = managed
+	}
+	if len(entries) == 0 do return .Empty
+	known := collections.map_make(string, bool, allocator = scratch)
+	if job.source != .Managed {
+		for entry in launch_entries {
+			if collections.set(&known, entry.id, true) != .None do return .Storage
+		}
+		for entry in managed {
+			if collections.set(&known, entry.id, true) != .None do return .Storage
+		}
+	}
+	err: memory.Allocator_Error
+	sheet.rows, err = memory.make_slice(Review_Row, len(entries), allocator)
+	if err != .None do return .Storage
+	sheet.visible, err = memory.make_slice_non_zeroed(int, len(entries), allocator)
+	if err != .None do return .Storage
+	sheet.keys, err = memory.make_slice_non_zeroed(string, len(entries), allocator)
+	if err != .None do return .Storage
+	for entry, i in entries {
+		if interrupted() do return .Busy
+		_, duplicate := collections.get(&known, entry.id)
+		if collections.set(&known, entry.id, true) != .None do return .Storage
+		selected := job.source == .File && !duplicate
+		if selected do sheet.status.selected += 1
+		if duplicate do sheet.status.duplicates += 1
+		sheet.rows[i] = {entry, selected, duplicate}
+		sheet.visible[i] = i
+		label, label_err := strings.concatenate([]string{entry.title, "\n", entry.composer, "\n", entry.playlist}, scratch)
+		if label_err != .None do return .Storage
+		sheet.keys[i], err = search_key(label, allocator)
+		if err != .None do return .Storage
+	}
+	sheet.status.count = len(entries)
+	return .None
+}
+
+@(private)
+update_sheet :: proc() -> Problem {
+	query := &job.filter
+	needle, err := search_key(strings.trim_space(string(query.bytes[:max(0, query.length)])), context.temp_allocator)
+	if err != .None do return .Storage
+	// A later edit can change the filter before this job starts. Apply the
+	// selection to the rows the player saw when pressing All or None.
+	if job.select_all {
+		for i in sheet.visible[:sheet.status.count] {
+			sheet.rows[i].selected = job.selected && !sheet.rows[i].duplicate
+		}
+	}
+	sheet.status.count = 0
+	sheet.status.selected = 0
+	for row, i in sheet.rows {
+		if interrupted() do return .Busy
+		if row.selected do sheet.status.selected += 1
+		if query.length >= 0 && (needle == "" || strings.contains(sheet.keys[i], needle)) {
+			sheet.visible[sheet.status.count] = i
+			sheet.status.count += 1
+		}
+	}
+	return .None
+}
+
+@(private)
+save_sheet :: proc() -> Problem {
+	book := &snapshots[1-active]
+	book.arena = memory.growing_arena_make(os.page_allocator())
+	defer if sheet.status.stage != .Done do destroy_snapshot(book)
+	allocator := memory.growing_arena_allocator(&sheet.arena)
+	managed := snapshots[active].managed
+	entries, err := memory.make_slice(Entry, len(managed)+sheet.status.selected, allocator)
+	if err != .None do return .Storage
+	n := 0
+	size := max(4, len(snapshots[active].records))
+	if sheet.status.source != .Managed do n = copy(entries, managed)
+	for row in sheet.rows {
+		if interrupted() do return .Busy
+		if row.selected == (sheet.status.source == .Managed) do continue
+		entry := row.entry
+		if sheet.status.source == .Online {
+			raw, problem := download_entry(entry, allocator)
+			memory.free_all(context.temp_allocator)
+			if problem != .None do return problem
+			entry.raw = raw
+			size += 8 + len(entry.playlist) + len(raw)
+			if size > STORE_LIMIT do return .Storage
+			downloaded.store(n-len(managed)+1, .Release)
+		}
+		entries[n] = entry
+		n += 1
+	}
+	data, ok := encode_records(entries[:n], memory.growing_arena_allocator(&book.arena))
+	if !ok || interrupted() || !prepare_snapshot(book, data, &cancelled) do return .Storage
+	if problem := commit_snapshot(book); problem != .None do return problem
+	sheet.status = {stage = .Done, source = sheet.status.source, completed = sheet.status.selected}
+	return .None
+}

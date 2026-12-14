@@ -1,8 +1,14 @@
 # Imported repertoire
 
-Pass the path to one local iReal Pro HTML export when you launch Ivoire.
+Drop an iReal Pro HTML file into Ivoire to review and save a selection.
+The Songbook shortcuts are **Ctrl+O** for a file, **Ctrl+L** for the online catalogue and **Ctrl+M** for saved imports.
+An identical decoded chart appears once in saved imports. Different arrangements can share a title.
+The library file is `$XDG_DATA_HOME/ivoire/songbook.ivr` (normally `~/.local/share/ivoire/songbook.ivr`)
+or `%LOCALAPPDATA%\ivoire\songbook.ivr`. Close Ivoire before restoring a backup.
+
+For a read-only collection, pass the path to one local iReal Pro HTML export when you launch Ivoire.
 Ivoire reads the first argument with an `.html` or `.htm` suffix, ignoring case.
-It imports each iReal link in the file in order. It does not open a browser, follow external links or contact a service.
+It reads each iReal link in the file in order. Opening a local file does not contact the server.
 The Songbook starts on All. Each named playlist supplies a category.
 The Jazz 1400 playlist appears in Jazz. Playlists named Jazz, Pop or Classical join those categories.
 Individual links and unnamed playlists appear in Uncategorized. The chart format and style do not set its category.
@@ -11,12 +17,40 @@ Several links with the same playlist name share a category. Each chart occurrenc
 The worker reads the file, decodes the playlist, prepares the practice voicings and indexes the titles.
 Each playable occurrence receives an ID in import order. Duplicate titles are allowed.
 IDs stay the same across searches and across imports of the same file.
-Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. If it is absent, only the built-in pieces appear.
+Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. The built-in pieces and saved imports remain available without this file.
 An unreadable file or a file without playable songs gives an import failure.
+
+## Publish a catalogue
+
+On Linux, build a directory from one or more exports. Use a fresh directory for each publication.
+Include all collections that you want in the index.
+
+```sh
+nix develop
+./build.sh catalogue build/catalogue first.html second.html
+```
+
+Serve this directory over HTTPS. Restrict access to your private network.
+Upload `charts/` first. Replace `index.tsv` last so every listed chart is available.
+The directory contains the chart data. Keep it outside public repositories.
+For example, to update an existing directory over SSH:
+
+```sh
+rsync -a build/catalogue/charts user@server:catalogue/
+rsync -a build/catalogue/index.tsv user@server:catalogue/
+```
+
+Set the client address as described in the [README](../../README.md).
+The index has four tab-separated fields per line: lowercase SHA-256, title, composer and playlist.
+Each file at `charts/<sha256>.ireal` contains one decoded chart without the playlist name.
+The client rejects redirects, malformed rows and downloads that do not match the index.
+
+## Library API
 
 Call `start()` before entering the interface loop and `stop()` during shutdown.
 Keep search and lifecycle calls on the interface thread. `ready()` and `failed()` are false while the worker loads the file.
-After publication, the audio worker can read immutable song data. Stop audio lookups before calling `stop()`.
+Call `poll_review()` between frames. If it returns true, discard old song IDs and search results.
+Do not retain references to rows after the next review operation.
 After `ready()`, use `total()`, `title(id)`, `count(id)` and `chord(id, step, transpose)` to read the imported data.
 IDs and steps start at zero. Invalid IDs and steps return empty values.
 Transposition is in semitones.

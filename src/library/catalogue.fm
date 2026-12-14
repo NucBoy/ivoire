@@ -1,0 +1,98 @@
+#module library
+
+#import "std:collections"
+fmt :: #import "std:format"
+#import "std:os"
+#import "std:strings"
+time :: #import "std:temporal"
+#import "std:text/utf8"
+#import "trame:fsx"
+#import "trame:http"
+#import "trame:platform"
+
+INDEX_LIMIT :: 8 * 1024 * 1024
+CHART_LIMIT :: 256 * 1024
+
+@(private)
+catalogue_url :: proc() -> string {
+	url := os.get_env("IVOIRE_CATALOGUE_URL", context.temp_allocator)
+	if url == "" {
+		dir := platform.user_dir(.Config, "ivoire", context.temp_allocator)
+		if dir == "" do return ""
+		data, ok := fsx.read_all(fmt.temp("{}/catalogue-url", dir), context.temp_allocator, 2048)
+		if !ok do return ""
+		url = strings.trim_space(string(data))
+	}
+	if len(url) <= 8 || !strings.has_prefix(url,"https://") do return ""
+	for c in url {
+		if c <= ' ' || c == '?' || c == '#' || c == '@' || c == '\\' do return ""
+	}
+	if url[len(url)-1] == '/' do return url[:len(url)-1]
+	return url
+}
+
+@(private)
+catalogue_get :: proc(path: string, limit: int, allocator: Allocator) -> (string, Problem) {
+	url := catalogue_url()
+	if url == "" do return "", .Configuration
+	code, data, err := http.get(fmt.temp("{}/{}",url,path), {
+		max_bytes = limit, timeout = 6*time.Second, connect_timeout = 3*time.Second,
+		no_redirects = true,
+	}, allocator)
+	if err != .None || code != 200 || !utf8.is_valid(data) do return "", .Network
+	return string(data), .None
+}
+
+@(private)
+valid_id :: proc(id: string) -> bool {
+	if len(id) != 64 do return false
+	for c in id {
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') do return false
+	}
+	return true
+}
+
+valid_field :: proc(field: string) -> bool {
+	if len(field) > 1024 do return false
+	for c in field {
+		if c < ' ' || c == 127 do return false
+	}
+	return true
+}
+
+@(private)
+parse_index :: proc(text: string, allocator: Allocator) -> ([]Entry, Problem) {
+	rows := collections.array_make(Entry, allocator = allocator)
+	seen := collections.map_make(string, bool, allocator = context.temp_allocator)
+	rest := text
+	for rest != "" {
+		line, tail, _ := strings.cut_byte(rest, '\n')
+		rest = tail
+		id, fields, a := strings.cut_byte(line, '\t')
+		title, metadata, b := strings.cut_byte(fields, '\t')
+		composer, playlist, c := strings.cut_byte(metadata, '\t')
+		if !a || !b || !c || !valid_id(id) || title == "" || !valid_field(title) ||
+			!valid_field(composer) || !valid_field(playlist) do return nil, .Network
+		if _, exists := collections.get(&seen,id); exists do return nil, .Network
+		row := Entry{id=id,title=title,composer=composer,playlist=playlist}
+		if collections.set(&seen,id,true) != .None || collections.append(&rows,row) != .None do return nil, .Storage
+	}
+	if rows.count == 0 do return nil, .Empty
+	return rows.data[:rows.count], .None
+}
+
+catalogue_entries :: proc(allocator: Allocator) -> ([]Entry, Problem) {
+	text, problem := catalogue_get("index.tsv",INDEX_LIMIT,allocator)
+	if problem != .None do return nil, problem
+	return parse_index(text,allocator)
+}
+
+download_entry :: proc(entry: Entry, allocator: Allocator) -> (string, Problem) {
+	if !valid_id(entry.id) do return "", .Network
+	raw, problem := catalogue_get(fmt.temp("charts/{}.ireal",entry.id),CHART_LIMIT,allocator)
+	if problem != .None do return "", problem
+	if entry_id(raw,context.temp_allocator) != entry.id do return "", .Network
+	song := split_song(raw)
+	if song.title != entry.title || song.composer != entry.composer || song.music == "" do return "", .Network
+	return raw, .None
+}

@@ -102,6 +102,9 @@ fr Répertoire
 en Search by title or composer…
 fr Saisis un titre ou un compositeur…
 
+en Search by title, composer or playlist…
+fr Saisis un titre, un compositeur ou une playlist…
+
 en All
 fr Tout
 
@@ -129,8 +132,137 @@ fr Aucun titre trouvé
 en ↑ ↓  Select     Enter  Open
 fr ↑ ↓  Sélectionner     Entrée  Ouvrir
 
-en To import a playlist, open an iReal Pro HTML export with Ivoire.
-fr Pour importer une playlist, ouvre son fichier HTML iReal Pro avec Ivoire.
+en Drop an iReal Pro HTML file anywhere in the window.
+fr Dépose un fichier HTML iReal Pro dans la fenêtre.
+
+en Import iReal HTML…
+fr Importer un fichier iReal…
+
+en Ctrl+O  Choose a file or drop it into the window.
+fr Ctrl+O  Choisis un fichier ou dépose-le dans la fenêtre.
+
+en Ctrl+L  Choose songs to download.
+fr Ctrl+L  Choisis les morceaux à télécharger.
+
+en Ctrl+M  Choose imported songs to remove.
+fr Ctrl+M  Choisis les morceaux importés à supprimer.
+
+en Select matches · Ctrl+Shift+A
+fr Cocher les résultats · Ctrl+Maj+A
+
+en Clear matches · Ctrl+Shift+N
+fr Décocher les résultats · Ctrl+Maj+N
+
+en Import from iReal Pro
+fr Import depuis iReal Pro
+
+en Online catalog
+fr Catalogue en ligne
+
+en Manage imports
+fr Gérer les imports
+
+en Drop one iReal Pro HTML file at a time.
+fr Dépose un seul fichier HTML iReal Pro à la fois.
+
+en The file picker is unavailable. Drop the HTML file into Ivoire.
+fr Sélecteur indisponible. Dépose le fichier HTML dans Ivoire.
+
+en Choose an iReal Pro HTML file…
+fr Choisis un fichier HTML iReal Pro…
+
+en There are no imported songs to remove.
+fr Aucun morceau importé à supprimer.
+
+en The catalog is empty.
+fr Le catalogue est vide.
+
+en This file contains no readable iReal Pro songs.
+fr Ivoire ne trouve aucun morceau iReal Pro lisible dans ce fichier.
+
+en Download failed. Check your connection and try again.
+fr Échec du téléchargement. Vérifie ta connexion et réessaie.
+
+en Cannot update the Songbook. Check disk space and permissions.
+fr Échec de la mise à jour. Vérifie l’espace libre et les droits d’accès.
+
+en The Songbook is busy. Try again in a moment.
+fr Le répertoire est occupé. Réessaie dans un instant.
+
+en Set the catalog address before downloading songs.
+fr Indique l’adresse du catalogue avant de télécharger des morceaux.
+
+en Could not complete the operation.
+fr Impossible de terminer l’opération.
+
+en Remove from the Songbook?
+fr Supprimer du répertoire ?
+
+en Add to the Songbook?
+fr Ajouter au répertoire ?
+
+en Selected:
+fr Sélection :
+
+en This removes all selected imports. Your HTML files stay on disk.
+fr Ivoire supprime les morceaux sélectionnés et conserve tes fichiers HTML.
+
+en Ivoire saves all selected songs on this computer.
+fr Ivoire enregistre les morceaux sélectionnés sur cet ordinateur.
+
+en Back
+fr Retour
+
+en Remove
+fr Supprimer
+
+en Import
+fr Importer
+
+en Cancel
+fr Annuler
+
+en Loading the catalog…
+fr Chargement du catalogue…
+
+en Reading songs…
+fr Lecture des morceaux…
+
+en Removing songs…
+fr Suppression des morceaux…
+
+en Saving songs…
+fr Enregistrement des morceaux…
+
+en Downloading and saving songs…
+fr Téléchargement et enregistrement des morceaux…
+
+en Songs removed:
+fr Morceaux supprimés :
+
+en Songs imported:
+fr Morceaux importés :
+
+en Back to Songbook
+fr Retour au répertoire
+
+en Already added
+fr Déjà ajouté
+
+en Matches:
+fr Résultats :
+
+en Duplicates skipped:
+fr Doublons ignorés :
+
+en None
+fr Aucun
+
+en ↑ ↓  Move     Enter  Toggle
+fr ↑ ↓  Parcourir     Entrée  Cocher ou décocher
+
+en Continue · Ctrl+Enter
+fr Continuer · Ctrl+Entrée
 
 en Import failed. Check the iReal Pro HTML file.
 fr Import impossible. Vérifie le fichier HTML iReal Pro.

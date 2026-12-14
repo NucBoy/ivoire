@@ -348,6 +348,7 @@ overlay :: proc(w, h: int) {
 	shadow(x - 5, y, 714, height+10, 10, 14, 0x000000cc)
 	shade(x - 4, y - 4, 712, height+8, 10, 0xecd29aff, 0x74512aff)
 	paper_sheet(x,y,704,height,7)
+	if p.menu && paint_review(x,y,height) { return }
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
 	engrave(x + 24, y + 16, 32, ink, i18n.tr("Songbook"))

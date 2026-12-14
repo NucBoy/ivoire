@@ -9,7 +9,7 @@ fmt :: #import "std:format"
 
 ROW_HEIGHT :: 38
 BOOK_TOP :: 122
-BOOK_FOOT :: 48
+BOOK_FOOT :: 94
 
 Book :: struct {
 	offset: f32,
@@ -21,7 +21,7 @@ Book :: struct {
 book: Book
 
 book_height :: proc(h: int) -> int {
-	rows := clamp((h-112-BOOK_TOP-BOOK_FOOT)/ROW_HEIGHT, 10, 21)
+	rows := clamp((h-112-BOOK_TOP-BOOK_FOOT)/ROW_HEIGHT, 9, 21)
 	return BOOK_TOP + rows*ROW_HEIGHT + BOOK_FOOT
 }
 
@@ -60,13 +60,13 @@ move_book :: proc(v: Book_View, position: f32) {
 }
 
 scroll_book :: proc(delta: f32) {
-	if delta == 0 || book.drag { return }
+	if delta == 0 || book.drag || !book_list_visible() { return }
 	v := book_view(found())
 	if v.limit > 0 { move_book(v, book.offset + delta * (3*ROW_HEIGHT)) }
 }
 
 book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
-	if !pressed && !book.drag { return false }
+	if !book_list_visible() || (!pressed && !book.drag) { return false }
 	v := book_view(found())
 	if book.drag {
 		if y >= 0 && v.travel > 0 {
@@ -88,6 +88,11 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 	}
 	index := (y-v.y+int(book.offset))/ROW_HEIGHT
 	if index < v.count {
+		if library.review().stage == .Review {
+			book.cursor = index
+			library.toggle_row(index)
+			return true
+		}
 		id := result_id(index)
 		if id >= 0 { activate(.Lesson, id); hit_count = 0 }
 	}
@@ -98,12 +103,16 @@ navigate_book :: proc(key: platform.Key) {
 	count := found()
 	book.submit = false
 	if count == 0 {
-		book.submit = key == .Return && !headless && library.pending()
+		book.submit = key == .Return && library.review().stage == .Closed && !headless && library.pending()
 		return
 	}
 	v := book_view(count)
 	#partial switch key {
 	case .Return:
+		if library.review().stage == .Review {
+			library.toggle_row(book.cursor)
+			return
+		}
 		id := result_id(book.cursor)
 		if id >= 0 { activate(.Lesson, id) }
 		return
@@ -121,16 +130,21 @@ navigate_book :: proc(key: platform.Key) {
 
 paint_book :: proc(x, y, height: int) {
 	paint_search()
+	review := library.review()
 	v := book_view(found())
 	draw.push_clip(&surface.drawing, box(v.x,v.y,642,v.height))
 	first := int(book.offset)/ROW_HEIGHT
 	end := min(v.count, (int(book.offset)+v.height+ROW_HEIGHT-1)/ROW_HEIGHT)
 	for i in first..<end {
-		id := result_id(i)
-		if id < 0 { continue }
 		row := v.y+i*ROW_HEIGHT-int(book.offset)
 		selected := book.cursor == i
 		hover := !book.drag && !category_menu.open && inside(v.x,row,642,ROW_HEIGHT)
+		if review.stage == .Review {
+			paint_review_row(v.x,row,library.review_row(i),selected,hover)
+			continue
+		}
+		id := result_id(i)
+		if id < 0 { continue }
 		author := library.composer(id-jazz.lesson_count())
 		search_label(v.x+13,row+9,author == "" ? 610 : 380,16,selected ? wine : ink,song(id),selected,hover)
 		if author != "" { search_label(v.x+404,row+10,226,14,quiet,author) }
@@ -141,17 +155,28 @@ paint_book :: proc(x, y, height: int) {
 		rect(v.x+650,v.y,3,v.height,1,0xd2bd9e)
 		rect(v.x+647,v.y+v.top,9,v.thumb,4,h ? wine : 0x937557)
 	}
+	book.painted_count = v.count
+	book.painted_offset = book.offset
+	footer := y+height-BOOK_FOOT
+	rect(v.x,footer+2,660,1,0,0xbca989)
+	if review.stage == .Review {
+		paint_review_footer(v,footer,review)
+		return
+	}
 	if v.count == 0 {
 		pending := !headless && library.pending()
 		label(v.x+14,v.y+20,17,quiet,pending ? i18n.tr("Searching…") : i18n.tr("No songs found"))
 	}
-	footer := y+height-35
-	if v.count > 0 { label(v.x+12,footer,15,ink,fmt.temp("{} / {}",book.cursor+1,v.count)) }
+	if v.count > 0 { label(v.x+12,footer+10,15,ink,fmt.temp("{} / {}",book.cursor+1,v.count)) }
 	info := i18n.tr("↑ ↓  Select     Enter  Open")
-	if library.total() == 0 { info = i18n.tr("To import a playlist, open an iReal Pro HTML export with Ivoire.") }
+	if library.total() == 0 { info = i18n.tr("Drop an iReal Pro HTML file anywhere in the window.") }
+	if inside(v.x,footer+41,212,34) { info = i18n.tr("Ctrl+O  Choose a file or drop it into the window.") }
+	if inside(v.x+224,footer+41,212,34) { info = i18n.tr("Ctrl+L  Choose songs to download.") }
+	if inside(v.x+448,footer+41,212,34) { info = i18n.tr("Ctrl+M  Choose imported songs to remove.") }
 	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
-	center_label(v.x+100,footer-5,550,30,14,quiet,info)
-	book.painted_count = v.count
-	book.painted_offset = book.offset
+	center_label(v.x+125,footer+5,535,30,15,quiet,info)
+	review_button(v.x,footer+41,212,i18n.tr("Import iReal HTML…"),.Pick)
+	review_button(v.x+224,footer+41,212,i18n.tr("Online catalog"),.Online)
+	review_button(v.x+448,footer+41,212,i18n.tr("Manage imports"),.Manage)
 	paint_category(x, y)
 }

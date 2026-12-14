@@ -66,7 +66,7 @@ state: Atomic(State)
 @(private)
 stopping: Atomic(bool)
 @(private)
-arena: memory.Growing_Arena
+launch_entries: []Entry
 @(private)
 songs: []Song
 @(private)
@@ -97,9 +97,11 @@ start :: proc() {
 
 stop :: proc() {
 	stopping.store(true, .Release)
+	cancelled.store(true, .Release)
 	threads.destroy(worker)
 	worker = nil
-	memory.growing_arena_destroy(&arena)
+	reset_review()
+	launch_entries = nil
 	songs = nil
 	categories = nil
 	state.store(.Loading, .Release)
@@ -283,43 +285,35 @@ launch_path :: proc(allocator: Allocator) -> (string, bool) {
 }
 
 @(private)
-load :: proc(allocator: Allocator) -> bool {
-	scratch := memory.growing_arena_make(os.page_allocator())
-	defer memory.growing_arena_destroy(&scratch)
-	temporary := memory.growing_arena_allocator(&scratch)
+load_launch :: proc(allocator, temporary: Allocator) -> bool {
 	path, path_ok := launch_path(temporary)
 	if !path_ok do return false
 	if path == "" do return true
 
 	html, ok := read_export(path, temporary)
 	if !ok do return false
-	songs, categories, ok = import_html(html, allocator, temporary)
-	return ok && len(songs) > 0
+	launch_entries, ok = entries_from_html(html, allocator, temporary, &stopping)
+	return ok && len(launch_entries) > 0
 }
 
 @(private)
 import_worker :: proc() {
-	arena = memory.growing_arena_make(os.page_allocator())
-	allocator := memory.growing_arena_allocator(&arena)
-	if !load(allocator) {
+	launch_arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&launch_arena)
+	defer destroy_snapshots()
+	if !load_launch(memory.growing_arena_allocator(&launch_arena), context.temp_allocator) ||
+		!load_snapshot() {
 		state.store(.Failed, .Release)
 		return
 	}
-	for &slot in matches.slots {
-		ids, err := memory.make_slice_non_zeroed(int, len(songs), allocator)
-		if err != .None {
-			state.store(.Failed, .Release)
-			return
-		}
-		slot = {ids = ids}
-	}
+	memory.free_all(context.temp_allocator)
 	state.store(.Ready, .Release)
-	if len(songs) == 0 do return
 
 	scratch := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&scratch)
 	temporary := memory.growing_arena_allocator(&scratch)
 	search_loop: for !stopping.load(.Acquire) {
+		if process_review() do continue
 		if !adopt(&requests) {
 			threads.sleep(8 * temporal.Millisecond)
 			continue

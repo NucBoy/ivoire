@@ -1,0 +1,114 @@
+#module library
+
+#import "std:collections"
+#import "std:crypto/sha256"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+
+entry_id :: proc(raw: string, allocator: Allocator) -> string {
+	digits :: "0123456789abcdef"
+	digest := sha256.hash(raw)
+	text, err := memory.allocate_bytes_non_zeroed(2 * len(digest), 1, allocator)
+	if err != .None do return ""
+	for byte, index in digest {
+		text[2 * index] = digits[byte >> 4]
+		text[2 * index + 1] = digits[byte & 15]
+	}
+	return string(text)
+}
+
+entry_from_raw :: proc(raw, playlist: string, allocator, scratch: Allocator) -> (Entry, bool) {
+	if strings.contains(raw, "===") do return {}, false
+	export := split_song(raw)
+	if export.music == "" do return {}, false
+	music := export.music
+	if export.scrambled do music = unscramble(music, scratch)
+	_, _, playable := parse_chart(music, export.meter, nil, scratch, scratch)
+	if !playable do return {}, false
+
+	saved, raw_err := strings.clone(raw, allocator)
+	title, title_err := strings.clone(export.title, allocator)
+	composer, composer_err := strings.clone(export.composer, allocator)
+	group, group_err := strings.clone(playlist, allocator)
+	if raw_err != .None || title_err != .None || composer_err != .None || group_err != .None do return {}, false
+	id := entry_id(saved, allocator)
+	return {id, title, composer, group, saved}, id != ""
+}
+
+@(private)
+Export_Reader :: struct {
+	html, remaining, playlist: string,
+	cursor: int,
+}
+
+@(private)
+next_record :: proc(reader: ^Export_Reader, scratch: Allocator) -> (string, bool) {
+	for reader.remaining == "" {
+		found: bool
+		reader.remaining, reader.playlist, found = next_export(reader.html, &reader.cursor, scratch)
+		if !found do return "", false
+	}
+	raw, rest, _ := strings.cut(reader.remaining, "===")
+	reader.remaining = rest
+	return raw, true
+}
+
+entries_from_html :: proc(html: string, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil) -> ([]Entry, bool) {
+	entries := collections.array_make(Entry, allocator = allocator)
+	reader := Export_Reader{html = html}
+	chart_arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&chart_arena)
+	chart_scratch := memory.growing_arena_allocator(&chart_arena)
+	for {
+		if cancel != nil && cancel.load(.Acquire) do return nil, false
+		raw, found := next_record(&reader, scratch)
+		if !found do break
+		entry, ok := entry_from_raw(raw, reader.playlist, allocator, chart_scratch)
+		memory.growing_arena_clear(&chart_arena)
+		if !ok do continue
+		if collections.append(&entries, entry) != .None do return nil, false
+	}
+	return entries.data[:entries.count], true
+}
+
+@(private)
+import_html :: proc(html: string, allocator, scratch: Allocator) -> ([]Song, []Category_Info, bool) {
+	reader := Export_Reader{html = html}
+	records := collections.array_make(Entry, allocator = scratch)
+	for {
+		raw, found := next_record(&reader, scratch)
+		if !found do break
+		record := Entry{raw = raw, playlist = reader.playlist}
+		if collections.append(&records, record) != .None do return nil, nil, false
+	}
+	return songs_from_entries(records.data[:records.count], allocator, scratch)
+}
+
+songs_from_entries :: proc(
+	entries: []Entry, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil,
+) -> ([]Song, []Category_Info, bool) {
+	catalog := collections.array_make(Song, allocator = allocator)
+	cache := collections.map_make(string, ^Voicings, allocator = scratch)
+	names := collections.map_make(string, Category, allocator = scratch)
+	groups := collections.array_make(Category_Info, allocator = allocator)
+	for _ in 0..=int(Category.Uncategorized) {
+		if collections.append(&groups, Category_Info{}) != .None do return nil, nil, false
+	}
+	chart_arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&chart_arena)
+	for entry in entries {
+		if cancel != nil && cancel.load(.Acquire) do return nil, nil, false
+		id := catalog.count
+		import_song(entry.raw, &catalog, &cache, &chart_arena, allocator)
+		if catalog.count == id do continue
+		category, ok := import_category(entry.playlist, &names, &groups, allocator)
+		if !ok do return nil, nil, false
+		group := &groups.data[category].ids
+		if group.count == 0 do group^ = collections.array_make(int, allocator = allocator)
+		catalog.data[id].category = category
+		catalog.data[id].category_position = group.count
+		if collections.append(group, id) != .None do return nil, nil, false
+	}
+	return catalog.data[:catalog.count], groups.data[:groups.count], true
+}

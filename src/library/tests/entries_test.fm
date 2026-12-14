@@ -1,0 +1,64 @@
+#module library_test
+
+#import ".."
+#import "std:memory"
+#import "std:os"
+#import "std:testing"
+
+@(test)
+test_decoded_entries :: proc(t: ^testing.T) {
+	html :: "<a href='irealb://%20%C3%89t%C3%A9%20&amp;%20Co%20=%20A%20=Swing=C=n=%7CC7%7C%20===Rest=A=Swing=C=n=*A%3CCoda%3En%7Cx===Bad===Set%201'></a><a href='irealbook://Other=B=Swing=C=n=C7'></a>"
+	arena := memory.growing_arena_make(os.page_allocator())
+	defer memory.growing_arena_destroy(&arena)
+	allocator := context.temp_allocator
+	entries, ok := library.entries_from_html(html, allocator, memory.growing_arena_allocator(&arena))
+	memory.growing_arena_clear(&arena)
+	if !testing.expect(t, ok && len(entries) == 2, "keep only playable records") do return
+	first := entries[0]
+	testing.expect_value(t, first.raw, " Été & Co = A =Swing=C=n=|C7| ")
+	testing.expect_value(t, first.title, "Été & Co")
+	testing.expect_value(t, first.composer, "A")
+	testing.expect_value(t, first.playlist, "Set 1")
+	testing.expect_value(t, first.id, "9c751e368d9b6f8f1eac7bedd09ef66fb8702df51e66d1ebb3fa809dfba55f55")
+	testing.expect_value(t, entries[1].playlist, "")
+	copy, valid := library.entry_from_raw(first.raw, "Pop", allocator, allocator)
+	if !testing.expect(t, valid && copy.id == first.id, "exclude playlist from identity") do return
+	songs, groups, built := library.songs_from_entries(entries, allocator, memory.growing_arena_allocator(&arena))
+	memory.growing_arena_clear(&arena)
+	if !testing.expect(t, built && len(songs) == 2, "rebuild both charts") do return
+	testing.expect_value(t, groups[songs[0].category].name, "Set 1")
+	testing.expect_value(t, songs[1].category, library.Category.Uncategorized)
+	testing.expect(t, songs[0].steps[0].voicings == songs[1].steps[0].voicings, "share C7 voicings across categories")
+}
+
+@(test)
+test_cancel_conversion :: proc(t: ^testing.T) {
+	allocator := context.temp_allocator
+	cancel: Atomic(bool)
+	cancel.store(true, .Release)
+	entries, ok := library.entries_from_html("<a href='irealbook://Song=A=Swing=C=n=C7'>", allocator, allocator, &cancel)
+	testing.expect(t, !ok && len(entries) == 0, "cancel before reading a playable record")
+	records := [1]library.Entry{{raw = "Song=A=Swing=C=n=C7"}}
+	songs, groups, built := library.songs_from_entries(records[:], allocator, allocator, &cancel)
+	testing.expect(t, !built && len(songs) == 0 && len(groups) == 0, "discard the cancelled catalogue")
+}
+
+@(test)
+test_jazz_entries :: proc(t: ^testing.T) {
+	allocator := context.temp_allocator
+	data, err := os.read_entire_file("build/Jazz.html", allocator)
+	if err == .Not_Found do return
+	if !testing.expect(t, err == .None, "read the local Jazz export") do return
+	entries, ok := library.entries_from_html(string(data), allocator, allocator)
+	if !testing.expect(t, ok && len(entries) == 1400, "extract 1400 playable records") do return
+	songs, groups, built := library.songs_from_entries(entries, allocator, allocator)
+	if !testing.expect(t, built && len(songs) == len(entries), "rebuild every Jazz chart") do return
+	ids := groups[library.Category.Jazz].ids
+	if !testing.expect(t, ids.count == len(entries), "restore the Jazz category") do return
+	for song, index in songs {
+		testing.expect_value(t, song.title, entries[index].title)
+		testing.expect_value(t, song.composer, entries[index].composer)
+		testing.expect_value(t, song.category_position, index)
+		testing.expect_value(t, ids.data[index], index)
+	}
+}

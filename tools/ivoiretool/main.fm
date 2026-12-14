@@ -203,25 +203,42 @@ test :: proc(trame: string) -> bool {
 	}
 	tests := []string{"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 	for path in tests {
-		if !execute({ "formula", "test", path, "--mode", "debug" }) { return false }
+		if !execute({"formula", "test", path, "--mode", "debug", "--collection",
+				fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame)}) { return false }
 	}
 	return offscreen()
+}
+
+catalogue :: proc(trame: string, args: []string) -> bool {
+	object :: "build/catalogue.o"
+	program :: "build/catalogue"
+	if !compile_object(trame, "tools/catalogue", object) { return false }
+	defer os.remove(object)
+	if !execute({"cc","-no-pie",object,"-lm","-ldl","-lpthread","-o",program}) { return false }
+	args[0] = program
+	return execute(args)
 }
 
 main :: proc() {
 	args := os.args[1:]
 	if len(args) == 0 { args = { "build" } }
+	trame := os.get_env("TRAME", context.temp_allocator)
+	if trame == "" { trame = "../trame" }
+	#if target.OS == .Linux {
+		if args[0] == "catalogue" && len(args) >= 3 {
+			if !catalogue(trame,args) { os.exit(1) }
+			return
+		}
+	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
 	(args[0] != "build" && args[0] != "test" && args[0] != "test-distribution" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks\n")
+		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | catalogue OUT FILE.html...\n")
 		os.exit(2)
 	}
 	if args[0] == "banks" {
 		if !generate_banks() { os.exit(1) }
 		return
 	}
-	trame := os.get_env("TRAME", context.temp_allocator)
-	if trame == "" { trame = "../trame" }
 	#if target.OS == .Windows {
 		if !run_windows(trame, args) { os.exit(1) }
 	} else {

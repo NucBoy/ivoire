@@ -295,6 +295,7 @@ update_access :: proc(state: support.State) {
 		p.metronome = false
 		audio.set_metronome(0)
 		blur()
+		if p.menu { discard_review() }
 		p.menu, p.ports = false, false
 		p.licence = true
 		hit_count = 0

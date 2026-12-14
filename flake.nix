@@ -11,7 +11,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     trame = {
-      url = "github:sachahjkl/trame/7b20e3a68a57603debe312a4f2aeb806fde16954";
+      url = "github:sachahjkl/trame/fb9b6807d0da4c65113d29b71f3ffdeb02e4aa90";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         formula.follows = "formula";

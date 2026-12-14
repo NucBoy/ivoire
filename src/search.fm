@@ -37,6 +37,7 @@ search_init :: proc() {
 	})
 	ui.theme_set(&search.theme, "cursor", draw.hex(wine<<8|0xff))
 	ui.init(&search.state, &surface.fonts, &search.theme)
+	ui.set_file_dialogs(&search.state, .System)
 }
 
 search_destroy :: proc() {
@@ -80,8 +81,10 @@ build_search_boxes :: proc(size: [2]int) {
 		if ui.focus_key() == 0 { ui.focus_next_field() }
 		ui.next({width = ui.fill(), height = ui.pct(1)})
 		if ui.tags("bare") {
+			hint := i18n.tr("Search by title or composer…")
+			if library.review().stage == .Review { hint = i18n.tr("Search by title, composer or playlist…") }
 			result := ui.line_edit("###query", &search.field, {
-				placeholder = i18n.tr("Search by title or composer…"), placeholder_focused = true,
+				placeholder = hint, placeholder_focused = true,
 				clearable = true, own_menu = true,
 			})
 			if result.changed {
@@ -195,7 +198,9 @@ search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
 
 route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 	if !p.menu { return false }
-	if route_category(event, size) { return true }
+	if route_review(event) { return true }
+	if !book_list_visible() { return false }
+	if library.review().stage == .Closed && route_category(event, size) { return true }
 	#partial switch event.kind {
 	case .Key_Press:
 		ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
@@ -248,6 +253,10 @@ builtin_ids: [jazz.LESSON_COUNT]int
 
 filter_songs :: proc() {
 	book = {}
+	if library.review().stage != .Closed {
+		if library.review().stage == .Review { library.filter_rows(search_query()) }
+		return
+	}
 	chart_matches = 0
 	result_count = 0
 	text := search_query()

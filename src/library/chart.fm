@@ -187,7 +187,7 @@ skip_annotation :: proc "contextless" (text: string, terminator: u8) -> int {
 @(private)
 parse_chart :: proc(
 	body: string, meter: Meter, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator,
-) -> ([]Step, Meter) {
+) -> ([]Step, Meter, bool) {
 	music := body
 	chart := Chart{
 		steps = collections.array_make(Step, allocator = scratch),
@@ -222,8 +222,10 @@ parse_chart :: proc(
 			if !chart.ok do break
 			harmony, width := read_harmony(music, chart.previous)
 			if harmony.root != "" {
+				// Review needs only the first playable change, before voicing or arrangement.
+				if cache == nil do return nil, {}, true
 				voicings := chord_voicings(harmony, cache, allocator, scratch)
-				if voicings == nil do return nil, {}
+				if voicings == nil do return nil, {}, false
 				add_cell(&chart, voicings)
 				chart.previous = harmony
 			} else if byte == 'W' {
@@ -261,9 +263,9 @@ parse_chart :: proc(
 	}
 	finish_repeat(&chart)
 	end_measure(&chart)
-	if !chart.ok do return nil, {}
+	if !chart.ok || cache == nil do return nil, {}, false
 	steps := chart.steps.data[:chart.steps.count]
-	return steps, chart.opening_meter
+	return steps, chart.opening_meter, len(steps) > 0
 }
 
 @(private)
@@ -296,8 +298,8 @@ import_song :: proc(
 	defer memory.growing_arena_clear(chart_arena)
 	music := export.music
 	if export.scrambled do music = unscramble(music, scratch)
-	steps, opening_meter := parse_chart(music, export.meter, cache, allocator, scratch)
-	if len(steps) == 0 do return
+	steps, opening_meter, ok := parse_chart(music, export.meter, cache, allocator, scratch)
+	if !ok do return
 	steps = apply_arrangement(steps, &export, scratch)
 	if !index_changes(steps) do return
 

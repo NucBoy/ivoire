@@ -49,6 +49,17 @@ Open **Songbook** and select a category. **All** includes the built-in pieces an
 **Studies** has two cadences. **Jazz** includes passages from five standards.
 Try the four-chord loop in **Pop** or the chord sequence from Pachelbel’s Canon in **Classical**.
 Named playlists add categories. Individual charts without a playlist appear in **Uncategorized**.
+Drop one iReal Pro HTML export onto Ivoire. You can also select **Import iReal HTML…** in **Songbook**.
+Review the selection before saving. Local files start with all new charts selected. Online charts start unchecked.
+Search by title, composer or playlist. **All** and **None** affect only matching rows.
+Press **Enter** to toggle a row. Press **Ctrl+Enter** to review the total. Confirm with **Import**.
+Use **Manage imports** to remove saved charts. Ivoire keeps your original files.
+
+For a private server, put its HTTPS base URL in `~/.config/ivoire/catalogue-url` on Linux or
+`%APPDATA%\ivoire\catalogue-url` on Windows. The environment variable `IVOIRE_CATALOGUE_URL` overrides this file.
+Open **Online catalog** to browse the index. Ivoire downloads only the selected charts and keeps them available offline.
+See [Publish a catalogue](src/library/README.md#publish-a-catalogue) for server setup.
+
 Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at every start.
 To use a different collection for one session, launch Ivoire with that export.
 Type a title or composer in **Songbook**. Gold marks the matching text.

@@ -12,6 +12,7 @@ Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
 	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
+	Review,
 }
 Hit :: struct {
 	x, y, w, h: int,
@@ -41,6 +42,7 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 activate :: proc(a: Action, v: int) {
 	if play_blocked() && a != .Site && a != .Language && a != .Licence { return }
 	switch a {
+	case .Review: review_action(Review_Action(v))
 	case .Language:
 		p.in_french = !p.in_french
 		i18n.use(p.in_french ? french : nil)
@@ -221,6 +223,7 @@ pointer :: proc(x, y: int, down: bool) {
 }
 
 found :: proc() -> int {
+	if library.review().stage == .Review { return library.review().count }
 	result_count = builtin_count
 	if !headless {
 		chart_matches = library.results()

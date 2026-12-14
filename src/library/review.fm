@@ -1,0 +1,22 @@
+#module library
+
+Source :: enum { File, Online, Managed }
+Stage :: enum { Closed, Loading, Review, Saving, Done, Failed }
+Problem :: enum { None, File, Empty, Network, Storage, Busy, Configuration }
+
+Entry :: struct {
+	id, title, composer, playlist, raw: string,
+}
+
+Review_Row :: struct {
+	entry: Entry,
+	selected, duplicate: bool,
+}
+
+Review :: struct {
+	stage: Stage,
+	source: Source,
+	problem: Problem,
+	pending: bool,
+	count, selected, duplicates, completed: int,
+}

@@ -7,6 +7,7 @@
 #import "audio/demo"
 #import "audio/synth"
 #import "base:target"
+#import "std:collections"
 #import "std:format"
 #import "std:os"
 #import "std:strings"
@@ -571,6 +572,13 @@ test_practice_tempo :: proc() -> bool {
 		"<a href='irealbook://Fallback=Test=Unknown=C=44=C%7CG7'>Fallback</a>"
 	if os.write_entire_file(format.temp("{}/Songbook.html", folder), transmute([]u8) html) != .None { return false }
 	home :: target.OS == .Windows ? "USERPROFILE" : "HOME"
+	data_home :: target.OS == .Windows ? "LOCALAPPDATA" : "XDG_DATA_HOME"
+	data, had_data := os.lookup_env(data_home, context.temp_allocator)
+	if os.set_env(data_home, dir) != .None { return false }
+	defer {
+		if had_data { _ = os.set_env(data_home, data) }
+		else { _ = os.unset_env(data_home) }
+	}
 	previous, found := os.lookup_env(home, context.temp_allocator)
 	if os.set_env(home, dir) != .None { return false }
 	defer {
@@ -598,7 +606,71 @@ test_practice_tempo :: proc() -> bool {
 	activate(.Lesson, first+2)
 	if p.tempo != 90 || !p.suggested_tempo { return false }
 	activate(.Lesson, first)
-	return p.tempo == 137 && !p.suggested_tempo
+	if p.tempo != 137 || p.suggested_tempo { return false }
+	test_import_sheet(dir)
+	return true
+}
+
+test_import_sheet :: proc(dir: string) {
+	window := platform.open_window_offscreen("Import check", MINIMUM_SIZE)
+	assert(window != nil)
+	defer platform.destroy_window(window)
+	wait_for :: proc(window: ^platform.Window, stage: library.Stage) {
+		deadline := now_ms()+5000
+		for now_ms() < deadline {
+			poll_songbook(window)
+			state := library.review()
+			if state.stage == stage && !state.pending { return }
+			assert(state.stage != .Failed)
+			threads.yield()
+		}
+		assert(false)
+	}
+	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}) {
+		assert(route_search({kind = .Key_Press, key = symbol, mods = mods}, MINIMUM_SIZE))
+	}
+	path := format.temp("{}/Dropped.HTM",dir)
+	html := "<a href='irealbook://Style=Test=Bossa%20Nova=C=44=C%7CG7'>Style</a>" +
+		"<a href='irealbook://New=Test=Swing=C=44=C%7CG7'>New</a>"
+	assert(os.write_entire_file(path, transmute([]u8) html) == .None)
+	drag: platform.Drag_Data
+	drag.files = collections.array_make(string,1,context.temp_allocator)
+	collections.append(&drag.files,path)
+	assert(!p.menu)
+	assert(platform.drop_inject(window,.Drop_Enter,{},&drag))
+	assert(platform.drop_inject(window,.Drop,{}))
+	drop_export(window)
+	wait_for(window,.Review)
+	assert(p.menu && library.review().duplicates == 1 && library.review().selected == 1)
+	build_search(MINIMUM_SIZE)
+	assert(route_search({kind = .Text, text = 'n'}, MINIMUM_SIZE))
+	wait_for(window,.Review)
+	assert(found() == 1 && library.review_row(0).entry.title == "New")
+	press(.N,{.Ctrl,.Shift})
+	wait_for(window,.Review)
+	assert(library.review().selected == 0)
+	press(.A,{.Ctrl,.Shift})
+	wait_for(window,.Review)
+	assert(library.review().selected == 1)
+	press(.Return,{.Ctrl})
+	assert(panel.confirming)
+	press(.Escape)
+	assert(!panel.confirming && library.total() == 3 && search_query() == "n")
+	press(.Return,{.Ctrl})
+	press(.Return)
+	wait_for(window,.Done)
+	assert(library.total() == 4 && library.review().completed == 1 && p.lesson == 0 && search_query() == "")
+	press(.Return)
+	press(.M,{.Ctrl})
+	wait_for(window,.Review)
+	assert(found() == 1 && library.review().selected == 0)
+	press(.Return)
+	press(.Return,{.Ctrl})
+	press(.Return)
+	wait_for(window,.Done)
+	assert(library.total() == 3 && library.review().completed == 1)
+	press(.Return)
+	activate(.Close,0)
 }
 
 test_demo_transport :: proc() -> bool {
