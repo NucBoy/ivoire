@@ -25,7 +25,7 @@ en Loop
 fr Boucle
 
 en Play chord
-fr Écouter l’accord
+fr Jouer l’accord
 
 en Correct! Release to continue.
 fr Juste ! Relâche pour avancer.

@@ -1,0 +1,63 @@
+#module main
+
+#import "trame:draw"
+#import "trame:font"
+#import "trame:i18n"
+
+transport_keys :: proc(x, y: int) {
+	// Both keys share a brass surround and a deep, continuous key well.
+	shadow(x, y+1, 240, 36, 5, 4, 0x46220e55)
+	shade(x-2, y-2, 244, 39, 5, 0x896438ff, 0xf0d4a0ff)
+	rect(x-1, y-1, 242, 37, 4, 0x281a11)
+	rect(x, y, 240, 34, 3, 0x0d0a08)
+	play := p.hand == .Left ? i18n.tr("Play chord") : (p.in_french ? "Écouter" : "Listen")
+	deck_key(x+2, y, 128, .Example, play, p.mode == .Example)
+	deck_key(x+132, y, 106, .Sequence, i18n.tr("Loop"), p.mode == .Sequence)
+}
+
+deck_key :: proc(x, y, w: int, action: Action, title: string, running: bool) {
+	hover := inside(x,y,w,34) && !(p.menu || p.licence || p.ports)
+	down := running || (hover && pointer_down && !dragging && volume_drag == nil)
+	top := y + (down ? 6 : 1)
+	shade(x, top, w, y+33-top, 3, 0x514839ff, 0x171412ff)
+	shade(x+1, top+23, w-2, y+33-top-23, 2, 0x463d33ff, 0x201c19ff)
+	shade(x, top, w, 26, 3, 0x867a6bff, 0x1b1715ff)
+	shade(x+1, top+1, w-2, 24, 2, hover ? 0x574f46ff : 0x463f39ff, 0x2a2623ff)
+	if down {
+		shade(x+1, top, w-2, 7, 2, 0x000000a0, 0x00000000)
+	} else {
+		shade(x+3, top, w-6, 1, 0, 0xe9dac7a0, 0x88786644, true)
+		shade(x+3, top+25, w-6, 1, 0, 0x70685fff, 0x4b433aff, true)
+	}
+	cy := top+13
+	text := running ? i18n.tr("Stop") : title
+	size := font.text_width(&surface.fonts,surface.face,14,text) > f32(w-44) ? 12 : 14
+	center_label(x+24, top+1, w-39, 26, size, 0x120e0b, text)
+	center_label(x+24, top, w-39, 26, size, paper, text)
+	transport_mark(action, x+15, cy+1, running, 0x100d0bff)
+	transport_mark(action, x+15, cy, running, running ? 0xffc98aff : 0xeee3cbff)
+	lens := x+w-13
+	shade(lens-1,cy-7,7,15,3,0x15120fff,0x74695aff)
+	rect(lens,cy-6,5,12,2,0x10100e)
+	if running { shadow(lens,cy-6,5,12,2,8,0xffac3099) }
+	shade(lens+1,cy-5,3,10,1,running ? 0xfff9aaff : 0x8c633fff,running ? 0xff8a15ff : 0x472910ff)
+	region(x,y,w,34,action)
+}
+
+transport_mark :: proc(action: Action, x, y: int, stop: bool, rgba: u32) {
+	dc := &surface.drawing
+	c := draw.hex(rgba)
+	a,b := f32(x), f32(y)
+	if stop {
+		draw.rect(dc,box(x-5,y-5,10,10),c,1,0)
+	} else if action == .Example {
+		draw.triangle(dc,{a-4,b-7},{a+7,b},{a-4,b+7},c)
+	} else {
+		draw.line(dc,{a-6,b-4},{a+3,b-4},1.7,c)
+		draw.line(dc,{a-6,b-4},{a-6,b+1},1.7,c)
+		draw.triangle(dc,{a+2,b-7},{a+7,b-4},{a+2,b-1},c)
+		draw.line(dc,{a+6,b+4},{a-3,b+4},1.7,c)
+		draw.line(dc,{a+6,b+4},{a+6,b-1},1.7,c)
+		draw.triangle(dc,{a-2,b+1},{a-7,b+4},{a-2,b+7},c)
+	}
+}

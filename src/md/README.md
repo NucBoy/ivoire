@@ -1,6 +1,8 @@
 # Ivoire
 
 The keyboard is the main surface. A shared key layout keeps pointer hits and painted keys aligned.
+Group the workshop transports like adjacent keys on a tape deck. A recessed key and lit lens
+identify the running transport. Keep the stop mark on that key so stopping needs no second target.
 Computer keys and pointer gestures can hold the same pitch. Release it only after the last source lets go.
 The walnut header is the window title bar. The center moves the window; instrument controls must
 never begin a window drag. Use the same layout for pointer coordinates and window controls at every scale.

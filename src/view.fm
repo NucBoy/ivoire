@@ -17,7 +17,7 @@ muted :: 0xd1bfa4
 wine :: 0x822f35
 
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
-	light := a == .Menu || a == .Tempo || a == .Shift || a == .Sequence || a == .Example || a == .Back ||
+	light := a == .Menu || a == .Tempo || a == .Shift || a == .Back ||
 		a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
 	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
 	if a == .Language || a == .Keyboard {
@@ -136,9 +136,7 @@ hand_selection :: proc(x: int) {
 		left := x + int(hand) * 90
 		on := p.hand == hand
 		hover := inside(left, 130, 88, 34)
-		rect(left, 130, 88, 32, 3, on ? 0xdfc9ad : 0xede0cb)
-		center_label(left, 130, 88, 32, 13, on || hover ? wine : quiet,
-			p.in_french ? french_names[hand] : english[hand])
+		register_key(left, 130, 88, p.in_french ? french_names[hand] : english[hand], on, hover, light = true, symbol = .Hand)
 		region(left, 130, 88, 34, .Hand, int(hand))
 	}
 }
@@ -150,17 +148,15 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	shade(24, 64, w-48, 10, 1, 0x6031131a, 0x60311300)
 	button(34, 79, 125, i18n.tr("Songbook"), .Menu)
 	rect(165, 84, 1, 22, 0, 0xcfbaa4)
-	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-669)/13))
+	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-574)/13))
 	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
-	adjust(w-463, 79, 168, fmt.temp(unit, p.shift), .Shift, 1)
-	adjust(w-283, 79, 154, fmt.temp("{} bpm", p.tempo), .Tempo, 5)
-	button(w-119, 79, 87, p.mode == .Sequence ? i18n.tr("Stop") : i18n.tr("Loop"), .Sequence, 0, p.mode == .Sequence)
+	adjust(w-378, 79, 168, fmt.temp(unit, p.shift), .Shift, 1)
+	adjust(w-198, 79, 154, fmt.temp("{} bpm", p.tempo), .Tempo, 5)
 	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
 	engrave(48, 132, 22, wine, short_text(c.function == "" ? c.symbol : c.function, 25))
-	hand_selection(w-433)
-	play := p.hand == .Left ? i18n.tr("Play chord") : (p.in_french ? "Écouter" : "Listen")
-	button(w-154, 130, 110, p.mode == .Example ? i18n.tr("Stop") : play, .Example, 0, p.mode == .Example)
-	limit := (w-440)/9
+	hand_selection(w-566)
+	transport_keys(w-284, 130)
+	limit := (w-620)/9
 	tip := c.tip
 	if p.lesson >= jazz.lesson_count() && p.hand != .Left {
 		tip = p.in_french ? "Étude mélodique d’après les accords" : "Melodic study from the chords"
@@ -189,11 +185,11 @@ workshop :: proc(w: int, c: jazz.Chord) {
 			notes = fmt.temp("{}  ·  {}  ·  {}", pitch_name(line[0]), pitch_name(line[1]), pitch_name(line[2]))
 		}
 	}
-	label(w-433, 174, 14, p.hand == .Left || p.matched ? quiet : 0x31634e, notes)
+	label(w-566, 174, 14, p.hand == .Left || p.matched ? quiet : 0x31634e, notes)
 	if p.hand != .Left && !p.matched {
 		hint := p.in_french ? "Une note à la fois" : "One note at a time"
 		if p.hand == .Both { hint = p.in_french ? "Gardez l’accord enfoncé" : "Hold the chord down" }
-		label(w-291, 174, 14, quiet, hint)
+		label(w-424, 174, 14, quiet, hint)
 	}
 	n := steps()
 	if n == 0 { return }

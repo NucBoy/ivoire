@@ -103,17 +103,18 @@ register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool 
 	shade(x+2, top, w-4, 26, 2, (face_top << 8) | 255, (face_bottom << 8) | 255)
 	if down { shade(x+3, top, w-6, 6, 1, 0x301c174f, 0x301c1700) }
 	else { rect(x+4, top, w-8, 1, 0, edge) }
-	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome || action == .Sequence || action == .Example) {
+	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome) {
 		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w-26) ? 12 : 14
 		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20)/2
-		control_icon(action, left+7, top+13, fg, on)
+		control_icon(action, left+7, top+13, fg)
 		center_label(x+20, top, w-20, 26, size, fg, text)
 	} else {
-		center_label(x, top, w, 26, w <= 34 ? 19 : 14, fg, text)
+		size := w <= 34 ? 19 : (symbol == .Hand ? 13 : 14)
+		center_label(x, top, w, 26, size, fg, text)
 	}
 }
 
-control_icon :: proc(action: Action, x, y: int, color: u32, on: bool) {
+control_icon :: proc(action: Action, x, y: int, color: u32) {
 	dc := &surface.drawing
 	c := draw.hex((color << 8) | 255)
 	a, b := f32(x), f32(y)
@@ -129,15 +130,6 @@ control_icon :: proc(action: Action, x, y: int, color: u32, on: bool) {
 		draw.line(dc, {a-2,b-7}, {a+2,b-7}, 1.5, c)
 		draw.line(dc, {a,b+4}, {a+7,b-6}, 1.5, c)
 		rect(x+3,y-4,4,4,1,color)
-	case .Sequence, .Example:
-		if on { rect(x-5,y-5,10,10,1,color) }
-		else if action == .Sequence {
-			draw.rect(dc, {{a-6,b-4},{a+6,b+4}}, c, 3, 1.5)
-			draw.line(dc, {a-2,b-7}, {a+1,b-4}, 1.6, c)
-			draw.line(dc, {a+2,b+7}, {a-1,b+4}, 1.6, c)
-		} else {
-			for i in 0..<10 { rect(x-4+i, y-5+i/2, 1, 11-i/2*2, 0, color) }
-		}
 	}
 }
 
