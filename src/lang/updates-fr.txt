@@ -1,0 +1,13 @@
+language fr
+
+en Check for updates automatically
+fr Vérifier automatiquement les mises à jour
+
+en Check the stable channel daily. You choose when to install an update.
+fr Vérifier le canal stable chaque jour. Vous choisissez quand installer une mise à jour.
+
+en Development builds cannot update themselves.
+fr Les versions de développement ne peuvent pas se mettre à jour.
+
+en This build has no public key for signed updates.
+fr Cette version ne contient pas la clé publique des mises à jour signées.

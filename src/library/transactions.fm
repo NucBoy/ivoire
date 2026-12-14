@@ -14,6 +14,7 @@ Sheet :: struct {
 	rows: []Review_Row,
 	keys: []string,
 	visible: []int,
+	private_url: string,
 }
 
 @(private)
@@ -57,6 +58,10 @@ reset_review :: proc() {
 	status = {}
 	queued = {}
 	filter = {}
+	device.store(0, .Relaxed)
+	disconnect.store(false, .Relaxed)
+	connected.store(false, .Relaxed)
+	configured.store(false, .Relaxed)
 }
 
 begin_review :: proc(source: Source, path: string = "") {
@@ -75,7 +80,10 @@ begin_review :: proc(source: Source, path: string = "") {
 }
 
 review :: proc() -> Review {
-	if status.stage == .Saving && status.source == .Online do status.completed = downloaded.load(.Acquire)
+	if status.stage == .Saving && (status.source == .Online || status.source == .Private) {
+		status.completed = downloaded.load(.Acquire)
+		status.device_code = current_device_code()
+	}
 	return status
 }
 
@@ -174,6 +182,11 @@ interrupted :: proc() -> bool {
 
 @(private)
 process_review :: proc() -> bool {
+	if disconnect.exchange(false, .Acq_Rel) {
+		revoke_session()
+		memory.free_all(context.temp_allocator)
+		return true
+	}
 	if owner.load(.Acquire) != .Worker do return false
 	problem: Problem
 	switch job.action {
@@ -222,9 +235,15 @@ open_sheet :: proc(allocator: Allocator) -> Problem {
 		if !ok do return .File
 		entries, ok = entries_from_html(html, allocator, scratch, &cancelled)
 		if !ok do return .File
-	case .Online:
+	case .Online, .Private:
+		if job.source == .Private {
+			url := catalogue_url()
+			if url == "" do return .Configuration
+			sheet.private_url = strings.clone(url, allocator) or_else ""
+			if sheet.private_url == "" do return .Storage
+		}
 		problem: Problem
-		entries, problem = catalogue_entries(allocator)
+		entries, problem = catalogue_entries(sheet.private_url, allocator)
 		if problem != .None do return problem
 	case .Managed:
 		entries = managed
@@ -261,6 +280,7 @@ open_sheet :: proc(allocator: Allocator) -> Problem {
 		if err != .None do return .Storage
 	}
 	sheet.status.count = len(entries)
+	if !index_playlists(allocator) do return .Storage
 	return .None
 }
 
@@ -281,7 +301,8 @@ update_sheet :: proc() -> Problem {
 	for row, i in sheet.rows {
 		if interrupted() do return .Busy
 		if row.selected do sheet.status.selected += 1
-		if query.length >= 0 && (needle == "" || strings.contains(sheet.keys[i], needle)) {
+		if query.length >= 0 && playlist_matches(query, row.entry.playlist) &&
+			(needle == "" || strings.contains(sheet.keys[i], needle)) {
 			sheet.visible[sheet.status.count] = i
 			sheet.status.count += 1
 		}
@@ -301,12 +322,16 @@ save_sheet :: proc() -> Problem {
 	n := 0
 	size := max(4, len(snapshots[active].records))
 	if sheet.status.source != .Managed do n = copy(entries, managed)
+	session: Download_Session
+	if sheet.status.source == .Online {
+		if problem := start_download(&session, allocator); problem != .None do return problem
+	}
 	for row in sheet.rows {
 		if interrupted() do return .Busy
 		if row.selected == (sheet.status.source == .Managed) do continue
 		entry := row.entry
-		if sheet.status.source == .Online {
-			raw, problem := download_entry(entry, allocator)
+		if sheet.status.source == .Online || sheet.status.source == .Private {
+			raw, problem := download_entry(entry, sheet.private_url, &session, allocator)
 			memory.free_all(context.temp_allocator)
 			if problem != .None do return problem
 			entry.raw = raw

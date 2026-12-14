@@ -7,11 +7,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     formula = {
-      url = "github:sachahjkl/formula/bbef3a5df11ffb6f86ba3d9afafa85baea810e7d";
+      url = "github:sachahjkl/formula/9c619568ca4076af180aa64b2c7235b8397be9d2";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     trame = {
-      url = "github:sachahjkl/trame/fb9b6807d0da4c65113d29b71f3ffdeb02e4aa90";
+      url = "github:sachahjkl/trame/4d85751fbdb1a12aa0c94867fb329d32934c42b4";
       inputs = {
         nixpkgs.follows = "nixpkgs";
         formula.follows = "formula";
@@ -40,6 +40,13 @@
     runtime = with pkgs; [alsa-lib libpulseaudio vulkan-loader mesa libxkbcommon wayland libx11 libxcb libxcb-cursor fontconfig freetype dbus];
     tools = [formula.packages.${system}.default pkgs.clang pkgs.lld pkgs.pigz];
     native = trame.packages.${system}.native-rust;
+    registry = pkgs.buildGoModule {
+      pname = "ivoire-songbook";
+      version = "0.1.0";
+      src = ./registry;
+      vendorHash = "sha256-GXwfVopAnA2xLk1Gv0IoDVtXN0k4QiPqOoWA0YpRD90=";
+      env.CGO_ENABLED = "0";
+    };
     bank = pkgs.fetchurl {
       url = "https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire.ivp";
       # Use the same hash as the Windows workflow.
@@ -92,16 +99,18 @@
       };
   in {
     packages.${system} = {
+      inherit registry;
       default = ivoire false;
       dev = ivoire true;
     };
     checks.${system} = {
+      inherit registry;
       build = ivoire false;
       pre-commit = hooks;
     };
     formatter.${system} = pkgs.alejandra;
     devShells.${system}.default = pkgs.mkShell {
-      packages = tools ++ hooks.enabledPackages ++ [pkgs.alsa-utils pkgs.flac];
+      packages = tools ++ hooks.enabledPackages ++ [pkgs.alsa-utils pkgs.flac pkgs.go];
       buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";

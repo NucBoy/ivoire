@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ivoire · Songbook</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #31221f;
+      color: #382723;
+      font: 1.05rem/1.5 system-ui;
+    }
+    main {
+      width: min(94%, 31rem);
+      margin: 7vh auto;
+      padding: clamp(1rem, 5vw, 2rem);
+      background: #fff9eb;
+      box-shadow: 0 1rem 3rem #180c08;
+    }
+    h1 {
+      margin: 0;
+      font:
+        small-caps 2.2rem Georgia,
+        serif;
+    }
+    h2 {
+      font:
+        1.6rem Georgia,
+        serif;
+    }
+    section {
+      margin-top: 1rem;
+    }
+    input,
+    button {
+      display: block;
+      width: 100%;
+      font: inherit;
+      margin: 0.6rem 0;
+      padding: 0.65rem;
+      border-radius: 0.25rem;
+      border: 1px solid #755949;
+    }
+    button {
+      cursor: pointer;
+      color: white;
+      background: #802c36;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    .secondary {
+      background: transparent;
+      color: #702330;
+    }
+    #language {
+      float: right;
+      width: auto;
+      margin: 0;
+      padding: 0.35rem 0.7rem;
+    }
+    #identity {
+      overflow-wrap: anywhere;
+    }
+    #status {
+      color: #802c36;
+      font-weight: bold;
+    }
+    #code {
+      text-align: center;
+      font: bold 1.8rem monospace;
+      letter-spacing: 0.12em;
+    }
+    [hidden] {
+      display: none;
+    }
+  </style>
+  <main>
+    <button class="secondary" id="language">FR</button>
+    <h1>Ivoire</h1>
+    Songbook
+    <p id="identity"></p>
+    <p role="status" id="status"></p>
+    <section id="pairing" hidden>
+      <h2 data-fr="Associer cet appareil">Link this device</h2>
+      <p id="code"></p>
+      <p
+        data-fr="Vérifiez que ce code s’affiche dans votre application Ivoire. Refusez toute demande reçue par message."
+      >
+        Match this code with the one in your Ivoire app. Reject requests sent by
+        message.
+      </p>
+      <button
+        id="approve"
+        hidden
+        data-fr="Autoriser les téléchargements pendant 30 jours"
+      >
+        Allow downloads for 30 days
+      </button>
+      <button class="secondary" id="cancel" data-fr="Annuler">Cancel</button>
+    </section>
+    <section id="guest" hidden>
+      <h2 data-fr="Créer un compte ou se connecter">
+        Create an account or sign in
+      </h2>
+      <form id="send">
+        <label
+          ><span data-fr="Adresse e-mail">Email address</span>
+          <input
+            id="email"
+            type="email"
+            required
+            autocomplete="email"
+            maxlength="254"
+          />
+        </label>
+        <button data-fr="Recevoir un code">Send a code</button>
+      </form>
+    </section>
+    <section id="otp" hidden>
+      <form id="verify">
+        <label
+          ><span data-fr="Code reçu par e-mail (10 minutes)"
+            >Email code (10 minutes)</span
+          >
+          <input
+            id="digits"
+            autocomplete="one-time-code"
+            inputmode="numeric"
+            pattern="[0-9]{8}"
+            required
+            maxlength="8"
+          />
+        </label>
+        <button data-fr="Vérifier le code">Verify code</button>
+      </form>
+    </section>
+    <section id="mfa" hidden>
+      <button id="authenticate" data-fr="Utiliser une clé d’accès">
+        Use a passkey
+      </button>
+    </section>
+    <section id="web" hidden>
+      <h2>
+        <span data-fr="Clés d’accès">Passkeys</span> · <span id="count"></span>
+      </h2>
+      <p
+        data-fr="Dès la première clé, chaque connexion exige le code reçu par e-mail et une clé. Ajoutez une clé de secours. Sans clé, vous perdez l’accès."
+      >
+        After you add a key, each sign-in requires the email code and a passkey.
+        Add a backup key. If you lose all keys, you lose access.
+      </p>
+      <p
+        data-fr="Chaque ajout déconnecte les autres sessions, y compris les applications."
+      >
+        Adding a key signs out all other sessions, including apps.
+      </p>
+      <button id="register" data-fr="Ajouter une clé">Add a passkey</button>
+      <button
+        id="revoke"
+        class="secondary"
+        data-fr="Déconnecter tous les appareils"
+      >
+        Sign out all devices
+      </button>
+    </section>
+    <button
+      class="secondary"
+      id="logout"
+      hidden
+      data-fr="Quitter cette session"
+    >
+      End this session
+    </button>
+  </main>
+  <script src="/account.js"></script>
+</html>

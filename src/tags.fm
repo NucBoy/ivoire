@@ -1,0 +1,57 @@
+#module main
+
+#import "library"
+#import "trame:i18n"
+#import "trame:ui"
+
+saved_query: ui.Line_Edit
+tag_song: int
+tag_error: bool
+
+toggle_favorite :: proc(id: int) {
+	if library.tags_busy() || !library.ready() { return }
+	value := library.personal(id)
+	value.favorite = !value.favorite
+	tag_error = !library.save_tags(id,value)
+}
+
+edit_tags :: proc(id: int) {
+	if !library.ready() || library.tags_busy() || id < 0 { return }
+	cancel_search_input()
+	book.submit = false
+	saved_query = search.field
+	search.field = {}
+	search.size = {}
+	search.state.last_click_key = 0
+	tag_song = id
+	panel.editing = true
+	hit_count = 0
+	names := library.personal(id).names
+	if names != "" { ui.line_edit_insert(&search.field,names) }
+}
+
+finish_tags :: proc(save: bool) {
+	cancel_search_input()
+	if save {
+		value := library.personal(tag_song)
+		value.names = search_query()
+		tag_error = !library.save_tags(tag_song,value)
+	}
+	ui.line_edit_destroy(&search.field)
+	search.field = saved_query
+	saved_query = {}
+	search.size = {}
+	search.state.last_click_key = 0
+	panel.editing = false
+	hit_count = 0
+}
+
+paint_tag_editor :: proc(x,y,height: int) {
+	mid := y+height/2
+	engrave(x+24,y+16,30,ink,i18n.tr("Personal tags"))
+	center_label(x+22,mid-112,660,38,23,wine,fit_label(song(tag_song),640,23))
+	center_label(x+22,mid-68,660,32,16,quiet,i18n.tr("Separate tags with commas"))
+	paint_search()
+	review_button(x+176,mid+56,168,i18n.tr("Cancel"),.Back)
+	review_button(x+360,mid+56,168,i18n.tr("Save"),.Save_Tags)
+}

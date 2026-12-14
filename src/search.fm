@@ -41,6 +41,7 @@ search_init :: proc() {
 }
 
 search_destroy :: proc() {
+	ui.line_edit_destroy(&saved_query)
 	ui.task_cancel(&search.paste_task)
 	ui.line_edit_destroy(&search.field)
 	ui.destroy(&search.state)
@@ -50,7 +51,9 @@ search_destroy :: proc() {
 search_query :: proc() -> string { return ui.line_edit_string(&search.field) }
 
 search_origin :: proc(size: [2]int) -> [2]int {
-	return {(size.x-704)/2+22, (size.y-book_height(size.y))/2+67}
+	at := book_origin(size)
+	if panel.editing { return {at.x-SIDEBAR/2+22,at.y+book_height(size.y)/2-20} }
+	return {at.x+22,at.y+67}
 }
 
 build_search :: proc(size: [2]int, events: []platform.Event = nil) {
@@ -76,12 +79,13 @@ build_search_boxes :: proc(size: [2]int) {
 		if ui.tags("weak") {
 			ui.next({width = ui.px(SEARCH_ICON_WIDTH), height = ui.pct(1), font = ui.lucide_icons(),
 				text_align = .Center, text_pad = 0})
-			ui.build_box({.Draw_Text, .No_Text_Trunc}, lucide.SEARCH+"###search-icon")
+			ui.build_box({.Draw_Text, .No_Text_Trunc}, panel.editing ? lucide.TAG+"###search-icon" : lucide.SEARCH+"###search-icon")
 		}
 		if ui.focus_key() == 0 { ui.focus_next_field() }
 		ui.next({width = ui.fill(), height = ui.pct(1)})
 		if ui.tags("bare") {
 			hint := i18n.tr("Search by title or composer…")
+			if panel.editing { hint = i18n.tr("Personal tags") }
 			if library.review().stage == .Review { hint = i18n.tr("Search by title, composer or playlist…") }
 			result := ui.line_edit("###query", &search.field, {
 				placeholder = hint, placeholder_focused = true,
@@ -199,8 +203,8 @@ search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
 route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 	if !p.menu { return false }
 	if route_review(event) { return true }
-	if !book_list_visible() { return false }
-	if library.review().stage == .Closed && route_category(event, size) { return true }
+	if !book_list_visible() && !panel.editing { return false }
+	if !panel.editing && route_category(event, size) { return true }
 	#partial switch event.kind {
 	case .Key_Press:
 		ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
@@ -208,7 +212,7 @@ route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 			if !event.repeat { key(1, true) }
 			return true
 		}
-		if event.mods == {} {
+		if !panel.editing && event.mods == {} {
 			#partial switch event.key {
 			case .Up, .Down, .Page_Up, .Page_Down: navigate_book(event.key); return true
 			case .Return: if !event.repeat { navigate_book(.Return) }; return true
@@ -252,6 +256,7 @@ chart_first: bool
 builtin_ids: [jazz.LESSON_COUNT]int
 
 filter_songs :: proc() {
+	if panel.editing { return }
 	book = {}
 	if library.review().stage != .Closed {
 		if library.review().stage == .Review { library.filter_rows(search_query()) }
@@ -263,11 +268,12 @@ filter_songs :: proc() {
 	builtin_count = 0
 	// Only the fixed set of bundled titles is matched here. The worker scans imported titles.
 	for i in 0..<jazz.LESSON_COUNT {
-		if (category_choice == .All || category_choice == jazz.category(i)) && search_matches(song(i), text) {
+		if (category_choice == .All || category_choice == jazz.category(i)) &&
+			library.matches_facets(i,facets) && search_matches(song(i), text) {
 			builtin_ids[builtin_count] = i
 			builtin_count += 1
 		}
 	}
 	chart_first = strings.trim_space(text) != ""
-	if !headless { library.search(text, category_choice) }
+	if !headless { library.search(text, category_choice, facets) }
 }

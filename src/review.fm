@@ -10,9 +10,9 @@ fmt :: #import "std:format"
 #import "trame:platform"
 #import "trame:ui"
 
-Review_Action :: enum { Pick, Online, Manage, All, None, Continue, Confirm, Back }
+Review_Action :: enum { Pick, Online, Private, Manage, All, None, Continue, Confirm, Back, Sign_Out, Reset, Save_Tags }
 Review_Panel :: struct {
-	picking, confirming: bool,
+	picking, confirming, editing: bool,
 	error: string,
 }
 panel: Review_Panel
@@ -23,10 +23,18 @@ book_list_visible :: proc() -> bool {
 }
 
 can_import :: proc() -> bool {
-	return !play_blocked() && !p.licence && !p.ports && panel == {} && library.review().stage == .Closed
+	return !play_blocked() && !p.licence && !p.ports && panel == {} && !library.tags_busy() && library.review().stage == .Closed
 }
 
 poll_songbook :: proc(window: ^platform.Window) {
+	active_tag := library.tag_group(facets.tag).name
+	if changed,ok := library.poll_tags(); changed {
+		tag_error = !ok
+		if ok && (facets.tag != 0 || facets.favorite) {
+			facets.tag = library.tag_number(active_tag)
+			filter_songs()
+		}
+	}
 	if panel.picking { _ = ui.drain_posts(&search.state) }
 	before := library.review().stage
 	if library.poll_review() {
@@ -41,6 +49,7 @@ poll_songbook :: proc(window: ^platform.Window) {
 			update_metronome()
 		}
 		category_choice = .All
+		facets = {}
 		category_menu = {}
 		reset_search()
 	}
@@ -54,6 +63,7 @@ open_review :: proc(source: library.Source, path: string = "") {
 	blur()
 	p.menu = true
 	hit_count = 0
+	playlist_choice = 0
 	library.begin_review(source,path)
 	reset_search()
 }
@@ -87,7 +97,9 @@ picked_export :: proc(result: platform.Dialog_Result, user: rawptr) {
 }
 
 discard_review :: proc() {
+	if panel.editing { finish_tags(false) }
 	panel = {}
+	category_menu = {}
 	if library.review().stage != .Closed { library.cancel_review() }
 	hit_count = 0
 }
@@ -108,6 +120,14 @@ review_action :: proc(action: Review_Action) {
 			all_files = true, remember_id = "ivoire-ireal",
 		},picked_export)
 	case .Online: open_review(.Online)
+	case .Private: open_review(.Private)
+	case .Sign_Out: library.sign_out()
+	case .Reset:
+		category_menu = {}
+		category_choice = .All
+		facets = {}
+		filter_songs()
+	case .Save_Tags: finish_tags(true)
 	case .Manage: open_review(.Managed)
 	case .All, .None:
 		if review.stage == .Review && !review.pending && review.count > 0 && !panel.confirming {
@@ -124,6 +144,7 @@ review_action :: proc(action: Review_Action) {
 		panel.confirming = false
 		library.confirm_review()
 	case .Back:
+		if panel.editing { finish_tags(false); return }
 		if panel.confirming { panel.confirming = false; return }
 		discard_review()
 		reset_search()
@@ -132,12 +153,22 @@ review_action :: proc(action: Review_Action) {
 
 route_review :: proc(event: platform.Event) -> bool {
 	stage := library.review().stage
+	if panel.editing {
+		if event.kind == .Key_Press && (event.key == .Escape || event.key == .Return) {
+			if !event.repeat { finish_tags(event.key == .Return) }
+			return true
+		}
+		return false
+	}
+	if category_menu.open && book_list_visible() { return false }
 	if panel == {} && stage == .Closed {
-		if category_menu.open || event.kind != .Key_Press || event.mods != {.Ctrl} { return false }
+		if event.kind != .Key_Press || event.mods != {.Ctrl} { return false }
 		#partial switch event.key {
 		case .O: if !event.repeat { review_action(.Pick) }
 		case .L: if !event.repeat { review_action(.Online) }
 		case .M: if !event.repeat { review_action(.Manage) }
+		case .T: if !event.repeat && found() > 0 { edit_tags(result_id(book.cursor)) }
+		case .D: if !event.repeat && found() > 0 { toggle_favorite(result_id(book.cursor)) }
 		case: return false
 		}
 		return true
@@ -173,7 +204,7 @@ route_review :: proc(event: platform.Event) -> bool {
 
 review_button :: proc(x,y,w: int, text: string, action: Review_Action, enabled: bool = true) {
 	hot := enabled && !category_menu.open && inside(x,y,w,34)
-	primary := action == .Continue || action == .Confirm
+	primary := action == .Continue || action == .Confirm || action == .Save_Tags
 	register_key(x,y,w,text,false,hot,enabled,light = !primary)
 	if enabled { region(x,y,w,34,.Review,int(action)) }
 }
@@ -182,6 +213,7 @@ review_title :: proc(source: library.Source) -> string {
 	switch source {
 	case .File: return i18n.tr("Import from iReal Pro")
 	case .Online: return i18n.tr("Online catalog")
+	case .Private: return i18n.tr("Personal server")
 	case .Managed: return i18n.tr("Manage imports")
 	}
 }
@@ -191,9 +223,10 @@ review_problem :: proc(review: library.Review) -> string {
 	case .File: return i18n.tr("Import failed. Check the iReal Pro HTML file.")
 	case .Empty:
 		if review.source == .Managed { return i18n.tr("There are no imported songs to remove.") }
-		if review.source == .Online { return i18n.tr("The catalog is empty.") }
+		if review.source == .Online || review.source == .Private { return i18n.tr("The catalog is empty.") }
 		return i18n.tr("This file contains no readable iReal Pro songs.")
 	case .Network: return i18n.tr("Download failed. Check your connection and try again.")
+	case .Authentication: return i18n.tr("Sign-in failed. Try again in your browser.")
 	case .Storage: return i18n.tr("Cannot update the Songbook. Check disk space and permissions.")
 	case .Busy: return i18n.tr("The Songbook is busy. Try again in a moment.")
 	case .Configuration: return i18n.tr("Set the catalog address before downloading songs.")
@@ -201,9 +234,11 @@ review_problem :: proc(review: library.Review) -> string {
 	}
 }
 
-paint_review :: proc(x,y,height: int) -> bool {
+paint_review :: proc(right,y,height: int) -> bool {
 	review := library.review()
 	if panel == {} && review.stage == .Closed { return false }
+	x := book_list_visible() ? right : right-SIDEBAR/2
+	if panel.editing { paint_tag_editor(x,y,height); return true }
 	mid := y+height/2
 	title := review_title(review.source)
 	if panel.picking || panel.error != "" { title = review_title(.File) }
@@ -228,10 +263,16 @@ paint_review :: proc(x,y,height: int) -> bool {
 		paint_book(x,y,height)
 		return true
 	case review.stage == .Loading:
-		message = review.source == .Online ? i18n.tr("Loading the catalog…") : i18n.tr("Reading songs…")
+		message = review.source == .Online || review.source == .Private ? i18n.tr("Loading the catalog…") : i18n.tr("Reading songs…")
 	case review.stage == .Saving:
 		message = managed ? i18n.tr("Removing songs…") : i18n.tr("Saving songs…")
-		if review.source == .Online {
+		if review.device_code != "" {
+			center_label(x+22,mid-96,660,38,19,ink,i18n.tr("Check this code in your browser to sign in."))
+			center_label(x+22,mid-48,660,60,38,wine,review.device_code)
+			review_button(x+252,mid+46,200,i18n.tr("Cancel"),.Back)
+			return true
+		}
+		if review.source == .Online || review.source == .Private {
 			message = fmt.temp("{}  {} / {}",i18n.tr("Downloading and saving songs…"),review.completed,review.selected)
 		}
 	case review.stage == .Failed: message = review_problem(review)
@@ -240,13 +281,13 @@ paint_review :: proc(x,y,height: int) -> bool {
 	}
 	center_label(x+22,mid-55,660,40,18,ink,message)
 	if review.problem == .Configuration {
-		center_label(x+22,mid-12,660,28,16,quiet,"IVOIRE_CATALOGUE_URL")
+		center_label(x+22,mid-12,660,28,16,quiet,"ivoire/catalogue-url")
 	}
 	if panel.picking { return true }
 	busy := review.stage == .Loading || review.stage == .Saving
 	if busy {
 		rect(x+202,mid+4,300,4,2,0xd2bd9e)
-		if review.stage == .Saving && review.source == .Online && review.selected > 0 {
+		if review.stage == .Saving && (review.source == .Online || review.source == .Private) && review.selected > 0 {
 			rect(x+202,mid+4,300*review.completed/review.selected,4,2,wine)
 		} else {
 			rect(x+202+abs(now_ms()/5%480-240),mid+4,60,4,2,wine)

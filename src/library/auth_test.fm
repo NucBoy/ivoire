@@ -1,0 +1,42 @@
+#module library
+
+#import "std:os"
+#import "std:testing"
+#import "trame:fsx"
+
+@(private)
+TEST_TOKEN :: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
+@(test)
+test_device_response :: proc(t: ^testing.T) {
+	secret, label, ok := parse_device(TEST_TOKEN + "\tAB12cd34")
+	testing.expect(t, ok && secret == TEST_TOKEN && label == "AB12cd34", "accept the registry device response")
+	invalid := [?]string{
+		TEST_TOKEN + "\tAB12&d34", TEST_TOKEN + "\tAB12cd34\n",
+		TEST_TOKEN + "\t1234567", TEST_TOKEN + "\tAB12\t345",
+		"A123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\tAB12cd34",
+	}
+	for body in invalid {
+		_, _, accepted := parse_device(body)
+		testing.expect(t, !accepted, "reject malformed credentials before opening the browser")
+	}
+}
+
+@(test)
+test_session_conflict :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "ivoire-session-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create a temporary state folder") do return
+	defer _ = os.remove(dir)
+	folder := fsx.path_join(dir, "songbook")
+	defer _ = os.remove(folder)
+	path := fsx.path_join(folder, "session")
+	defer _ = os.remove(fsx.path_join(folder, "session.lock"))
+	defer _ = os.remove(path)
+	testing.expect_value(t, replace_session(path, "", TEST_TOKEN), Problem.None)
+	testing.expect_value(t, replace_session(path, "", ""), Problem.Busy)
+	token, problem := read_session(path, context.temp_allocator)
+	testing.expect_value(t, problem, Problem.None)
+	testing.expect_value(t, token, TEST_TOKEN)
+	testing.expect_value(t, replace_session(path, TEST_TOKEN, ""), Problem.None)
+	testing.expect(t, !signed_in(), "remove the local session")
+}

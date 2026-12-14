@@ -61,7 +61,6 @@ init_piano :: proc() {
 	if headless { return }
 	audio.start()
 	audio.configure(p.instrument, p.volume)
-	support.start()
 	p.licence = play_blocked()
 	library.start()
 	midi.start()
@@ -298,6 +297,7 @@ update_access :: proc(state: support.State) {
 		if p.menu { discard_review() }
 		p.menu, p.ports = false, false
 		p.licence = true
+		settings.show_licence = true
 		hit_count = 0
 	} else if was_blocked {
 		p.licence = false

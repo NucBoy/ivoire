@@ -19,7 +19,7 @@ wine :: 0x822f35
 
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
 	light := a == .Menu || a == .Tempo || a == .Shift || a == .Back ||
-		a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
+		a == .Close || a == .Output || a == .Listen || a == .Export
 	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
 	register_key(x, y, w, text, on, hover, light = light, symbol = a)
 	region(x, y, w, 34, a, v)
@@ -87,7 +87,7 @@ header :: proc(w: int) {
 	header_switch(record_x,87,recording ? i18n.tr("Stop") : i18n.tr("Record"),.Record,recording)
 	header_switch(record_x+88,82,p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"),.Replay,p.mode == .Replay,p.length>0)
 	slotted_pin(record_x+177,32)
-	header_switch(record_x+184,71,i18n.tr("License"),.Licence)
+	header_switch(record_x+184,71,i18n.tr("Settings"),.Licence)
 }
 
 staff_step :: proc(note: int) -> int {
@@ -309,34 +309,6 @@ licence_status :: proc() -> string {
 	}
 }
 
-licence_card :: proc(x,y: int) {
-	active := access == .Licensed
-	failed := !headless && support.failed()
-	shadow(x,y+6,704,318,5,16,0x0c0604da)
-	rect(x,y,704,318,4,0x180d08)
-	paper_sheet(x+4,y+4,696,310,2)
-	brushed(x+3,y+3,698,61,0xd5cfcbff)
-	slotted_pin(x+17,y+33)
-	slotted_pin(x+687,y+33)
-	inscription(x+38,y+15,31,0xe6b464,i18n.tr("Ivoire License"),.Brass,face=serif)
-	if !play_blocked() { button(x+579,y+16,88,i18n.tr("Close"),.Close) }
-	shade(x+3,y+62,698,3,0,0xccab6bff,0x392012ff)
-	shade(x+4,y+65,696,9,0,0x39201248,0x39201200)
-	engrave(x+40,y+91,27,wine,licence_status())
-	if failed {
-		label(x+40,y+141,16,wine,i18n.tr("Could not verify the license."))
-	}
-	if !active && access != .Loading {
-		label(x+40,y+175,16,ink,i18n.tr("To activate your license, open the .ivoirelicence file with Ivoire."))
-		if !failed { label(x+40,y+141,16,ink,i18n.tr("After 30 days, you need a license to play.")) }
-	} else if active && !failed {
-		engrave(x+40,y+147,22,ink,p.in_french ? "Merci de soutenir Ivoire." : "Thank you for supporting Ivoire.")
-	}
-	rect(x+40,y+223,624,1,0,0xbca888)
-	engrave(x+40,y+245,30,quiet,"I V O I R E")
-	button(x+330,y+244,104,p.in_french ? "Français" : "English",.Language)
-	button(x+448,y+244,216,i18n.tr("Visit the Ivoire website"),.Site)
-}
 
 overlay :: proc(w, h: int) {
 	hit_count = 0
@@ -344,10 +316,16 @@ overlay :: proc(w, h: int) {
 	height := p.menu ? book_height(h) : 554
 	y := (h - height) / 2
 	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
-	if p.licence { licence_card(x,(h-318)/2); return }
-	shadow(x - 5, y, 714, height+10, 10, 14, 0x000000cc)
-	shade(x - 4, y - 4, 712, height+8, 10, 0xecd29aff, 0x74512aff)
-	paper_sheet(x,y,704,height,7)
+	width := 704
+	if p.menu {
+		at := book_origin({w,h})
+		x,y = at.x,at.y
+		width = BOOK_WIDTH
+	}
+	left := (w-width)/2
+	shadow(left-5,y,width+10,height+10,10,14,0x000000cc)
+	shade(left-4,y-4,width+8,height+8,10,0xecd29aff,0x74512aff)
+	paper_sheet(left,y,width,height,7)
 	if p.menu && paint_review(x,y,height) { return }
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
@@ -400,6 +378,6 @@ frame :: proc(width, height: int) {
 		label(w-22-hint_width,footer+7,13,muted,stop_hint)
 	}
 	hover_x, hover_y = pointer_x, pointer_y
-	if p.menu || p.licence || p.ports { overlay(w, h) }
+	if p.menu || p.ports { overlay(w, h) }
 	if cursor, open := p.piano_cursor.?; open { paint_piano_selector(cursor) }
 }

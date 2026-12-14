@@ -107,14 +107,13 @@ compile_decoder_linux :: proc(object: string) -> bool {
 	return execute({"cc", "-std=c11", "-pthread", "-c", DECODER_SOURCE, "-o", object})
 }
 
-test_trial_linux :: proc(trame: string, development: bool) -> bool {
-	program :: "build/trial"
-	object :: "build/trial.o"
+test_module_linux :: proc(trame, source, program: string, development: bool) -> bool {
+	object := fmt.temp("{}.o", program)
 	defer os.remove(object)
-	if !execute({"formula", "build", "src/support", "--test", "--emit", "obj",
+	if !execute({"formula", "build", source, "--test", "--emit", "obj",
 			"--collection", fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame),
 			"--define", development_define(development), "-o", object}) { return false }
-	if !execute({"cc", "-no-pie", object, "-lm", "-ldl", "-lpthread", "-o", program}) { return false }
+	if !execute({"cc", "-no-pie", object, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program}) { return false }
 	return execute({program})
 }
 
@@ -203,16 +202,16 @@ test :: proc(trame: string) -> bool {
 	}
 	tests := []string{"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 	for path in tests {
-		if !execute({"formula", "test", path, "--mode", "debug", "--collection",
+		if !execute({"formula", "test", path, "--mode", "debug", "--define", "THREADS_PTHREAD=true", "--collection",
 				fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame)}) { return false }
 	}
 	return offscreen()
 }
 
-catalogue :: proc(trame: string, args: []string) -> bool {
-	object :: "build/catalogue.o"
-	program :: "build/catalogue"
-	if !compile_object(trame, "tools/catalogue", object) { return false }
+run_tool_linux :: proc(trame, source: string, args: []string) -> bool {
+	object := fmt.temp("build/{}.o", args[0])
+	program := fmt.temp("build/{}", args[0])
+	if !compile_object(trame, source, object) { return false }
 	defer os.remove(object)
 	if !execute({"cc","-no-pie",object,"-lm","-ldl","-lpthread","-o",program}) { return false }
 	args[0] = program
@@ -225,14 +224,18 @@ main :: proc() {
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
 	#if target.OS == .Linux {
+		if args[0] == "update" {
+			if !run_tool_linux(trame, "tools/ivoiretool/update", args) { os.exit(1) }
+			return
+		}
 		if args[0] == "catalogue" && len(args) >= 3 {
-			if !catalogue(trame,args) { os.exit(1) }
+			if !run_tool_linux(trame, "tools/catalogue", args) { os.exit(1) }
 			return
 		}
 	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
 	(args[0] != "build" && args[0] != "test" && args[0] != "test-distribution" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | catalogue OUT FILE.html...\n")
+		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | catalogue OUT FILE.html... | update ...\n")
 		os.exit(2)
 	}
 	if args[0] == "banks" {
@@ -265,7 +268,10 @@ run_linux :: proc(trame: string, args: []string) -> bool {
 	if !build(trame, development) { return false }
 	switch args[0] {
 	case "test", "test-distribution":
-		return test_trial_linux(trame, development) && test(trame)
+		if !test_module_linux(trame, "src/support", "build/trial", development) { return false }
+		if !test_module_linux(trame, "src/library", "build/library-tests", development) { return false }
+		if !test_module_linux(trame, "src/updates.fm", "build/updates", development) { return false }
+		return test(trame)
 	case "screenshot":
 		path := len(args) == 2 ?args[1]: SCREENSHOT
 		return offscreen(path)

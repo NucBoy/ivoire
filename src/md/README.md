@@ -16,8 +16,8 @@ brass clips. Keep the notation on warm pressed paper.
 Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
 engraving must move together. Reserve the richest contrast for the keyboard and current notes.
 Show the active ivory key by its recessed position and shadow. Leave the socket unmarked.
-Seat the header switches in two shared metal plates. Keep the licence on a short paper
-certificate with an engraved maker's plate. Show activation instructions only when needed.
+Seat the header switches in two shared metal plates. Open the Trame licence card
+from Settings. Show activation instructions only when needed.
 The red felt runs behind the case cheeks and lies over the key pivots. Draw it last so
 individual key shadows never break its edge. Fade the contact shadow across the entire bed.
 Let Trame own the window zoom. Apply it once, alongside DPI, to the drawing, pointer and
@@ -128,11 +128,32 @@ SHA-256 of its decoded record so two arrangements with the same title remain dis
 Prepare a new library on a worker and publish it between frames. Never change a playing
 song's identity when a batch changes the order. Reclaim obsolete snapshots off the UI thread.
 
-The private catalogue is a static HTTPS directory. Fetch its index only on request.
+The default catalogue is a public HTTPS registry. Anyone can browse the index.
+Run one Go service on the homelab behind an HTTPS reverse proxy. Keep account
+state in a local database, outside the read-only chart directory. Send codes
+through Cloudflare's Email Sending API. The browser only handles the account UI.
+Require a verified account to download public charts. Keep publishing outside the
+reader API. Only publish charts that are cleared for redistribution. A private
+directory remains a separate source and never receives a public session token.
+Use the system browser to verify email and enrol a passkey. Require the passkey
+after email verification on subsequent logins if the reader enabled it. Pair the app
+with a short-lived one-use device code. Keep access independent of the piano licence.
+Fetch the index only on request.
 Each line in index.tsv holds a lowercase SHA-256, title, composer and playlist, separated by tabs.
 Fetch charts/<digest>.ireal only for selected rows. Verify the digest before parsing.
-Publish chart files before the index. Keep the server address in local settings and keep
+Publish chart files before the index. Keep private addresses in local settings and keep
 private charts out of the source tree, downloads and public site.
+
+Show sidebar selection with paper and ink colors only. Never add a decorative edge stripe.
+Give the Songbook a permanent sidebar. Separate collections, musical filters and
+personal tags. Keep tags local and key them by chart digest, not by row number.
+Compute counts and filter results when the index changes. Draw only visible rows.
+
+Use Trame's settings registry and standard pages. Apply the same preferences to
+the piano and settings, save on a worker and use the standard per-user folders.
+Keep licence verification, trial status and signed updates in the same settings
+surface. Never replace a package managed by Nix. Trust only signed releases for
+the matching product and platform. Keep development builds outside automatic installs.
 
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
 on a worker. Index both title and composer. Only display matches for the current query so that

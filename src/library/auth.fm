@@ -1,0 +1,197 @@
+#module library
+
+#import "std:bytes"
+fmt :: #import "std:format"
+#import "std:memory"
+#import "std:os"
+filepath :: #import "std:path"
+#import "std:strings"
+time :: #import "std:temporal"
+#import "std:threads"
+#import "trame:fsx"
+#import "trame:http"
+#import "trame:platform"
+
+@(private)
+REGISTRY :: "https://songbook.froment.software"
+
+@(private)
+Download_Session :: struct {
+	token: string,
+	paired: bool,
+}
+
+@(private)
+connected, configured, disconnect: Atomic(bool)
+@(private)
+device: Atomic(u64)
+@(private)
+display_code: [8]u8
+
+signed_in :: proc() -> bool {
+	return connected.load(.Acquire)
+}
+
+private_available :: proc() -> bool {
+	return configured.load(.Acquire)
+}
+
+sign_out :: proc() {
+	if !ready() || !signed_in() do return
+	if status.source == .Online && status.stage == .Saving do cancel_review()
+	disconnect.store(true, .Release)
+}
+
+@(private)
+current_device_code :: proc() -> string {
+	value := device.load(.Acquire)
+	if value == 0 do return ""
+	_ = bytes.put_u64(display_code[:], value, .Little)
+	return string(display_code[:])
+}
+
+@(private)
+session_path :: proc() -> string {
+	dir := platform.user_dir(.State, "ivoire", context.temp_allocator)
+	if dir == "" do return ""
+	return fsx.path_join(fsx.path_join(dir, "songbook"), "session")
+}
+
+@(private)
+read_session :: proc(path: string, allocator: Allocator) -> (string, Problem) {
+	if path == "" do return "", .Storage
+	dir := filepath.parent(path)
+	_, dir_err := os.lstat(dir, context.temp_allocator)
+	if dir_err == .Not_Found do return "", .None
+	if dir_err != .None || !fsx.private_dir(dir) do return "", .Storage
+	info, err := os.lstat(path, context.temp_allocator)
+	if err == .Not_Found do return "", .None
+	if err != .None || info.type != .Regular do return "", .Storage
+	if info.size != 64 do return "", .None
+	data, ok := fsx.read_all(path, allocator, 64)
+	if !ok do return "", .Storage
+	if !valid_id(string(data)) do return "", .None
+	return string(data), .None
+}
+
+@(private)
+load_session :: proc() {
+	configured.store(catalogue_url() != "", .Release)
+	token, _ := read_session(session_path(), context.temp_allocator)
+	connected.store(token != "", .Release)
+}
+
+// Do not replace a session that another instance created during browser login.
+@(private)
+replace_session :: proc(path, previous, token: string) -> Problem {
+	if path == "" || !fsx.private_dir(filepath.parent(path)) do return .Storage
+	lock, result := fsx.file_lock(fmt.temp("{}.lock", path), 0)
+	if result == .Busy do return .Busy
+	if result != .Locked do return .Storage
+	defer fsx.file_unlock(&lock)
+	current, problem := read_session(path, context.temp_allocator)
+	if problem != .None do return problem
+	connected.store(current != "", .Release)
+	if previous != current do return .Busy
+	if token == "" {
+		if current != "" && os.remove(path) != .None do return .Storage
+	} else if !fsx.write_atomic(path, transmute([]u8)token, {private = true, flush = true}) {
+		return .Storage
+	}
+	connected.store(token != "", .Release)
+	return .None
+}
+
+@(private)
+revoke_session :: proc() {
+	path := session_path()
+	token, problem := read_session(path, context.temp_allocator)
+	if problem != .None || replace_session(path, token, "") != .None || token == "" do return
+	_, _ = registry_request("DELETE", "session", token, 1024, context.temp_allocator)
+}
+
+// Authenticated requests have no configurable origin.
+@(private)
+registry_request :: proc(method, path, token: string, limit: int, allocator: Allocator) -> (int, string) {
+	options := request_options(limit)
+	headers: [1]http.Header
+	if token != "" {
+		headers[0] = {"Authorization", fmt.temp("Bearer {}", token)}
+		options.headers = headers[:]
+	}
+	response, err := http.request(method, fmt.temp("{}/{}", REGISTRY, path), options, allocator)
+	if err != .None do return 0, ""
+	return response.status, string(response.body)
+}
+
+@(private)
+parse_device :: proc(body: string) -> (string, string, bool) {
+	secret, code, found := strings.cut_byte(body, '\t')
+	if !found || !valid_id(secret) || len(code) != 8 do return "", "", false
+	for c in code {
+		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') do return "", "", false
+	}
+	return secret, code, true
+}
+
+@(private)
+pair_device :: proc(session: ^Download_Session, allocator: Allocator) -> Problem {
+	if interrupted() do return .Busy
+	start := time.monotonic_now()
+	code, body := registry_request("POST", "device/start", "", 1024, allocator)
+	if code != 200 do return .Network
+	secret, label, ok := parse_device(body)
+	if !ok do return .Authentication
+	if interrupted() do return .Busy
+	value, _ := bytes.get_u64(transmute([]u8)label, .Little)
+	device.store(value, .Release)
+	defer device.store(0, .Release)
+	if !platform.open_url(fmt.temp("{}/activate?code={}", REGISTRY, label)) do return .Authentication
+	for {
+		next := time.monotonic_now()
+		for time.monotonic_since(next) < 3*time.Second {
+			if interrupted() do return .Busy
+			threads.sleep(50*time.Millisecond)
+		}
+		if interrupted() do return .Busy
+		if time.monotonic_since(start) >= 10*time.Minute do return .Authentication
+		memory.free_all(context.temp_allocator)
+		result, token := registry_request("POST", "device/poll", secret, 1024, context.temp_allocator)
+		if interrupted() do return .Busy
+		switch result {
+		case 202: continue
+		case 410: return .Authentication
+		case 200:
+			if !valid_id(token) do return .Authentication
+			session.token = strings.clone(token, allocator) or_else ""
+			if session.token == "" do return .Storage
+			session.paired = true
+			return replace_session(session_path(), "", token)
+		case: return .Network
+		}
+	}
+}
+
+@(private)
+start_download :: proc(session: ^Download_Session, allocator: Allocator) -> Problem {
+	token, problem := read_session(session_path(), allocator)
+	if problem != .None do return problem
+	connected.store(token != "", .Release)
+	if token == "" do return pair_device(session, allocator)
+	session.token = token
+	return .None
+}
+
+@(private)
+public_chart :: proc(session: ^Download_Session, id: string, allocator: Allocator) -> (string, Problem) {
+	for {
+		if interrupted() do return "", .Busy
+		path := fmt.temp("charts/{}.ireal", id)
+		code, raw := registry_request("GET", path, session.token, CHART_LIMIT, allocator)
+		if code == 200 do return raw, .None
+		if code != 401 do return "", .Network
+		if problem := replace_session(session_path(), session.token, ""); problem != .None do return "", problem
+		if session.paired do return "", .Authentication
+		if problem := pair_device(session, allocator); problem != .None do return "", problem
+	}
+}

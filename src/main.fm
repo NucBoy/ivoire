@@ -11,9 +11,8 @@ time :: #import "std:temporal"
 #import "trame:platform"
 #import "trame:png"
 #import "trame:render"
-#import "trame:i18n"
+#import "trame:config"
 #import "trame:ui"
-#import "support"
 
 WINDOW_SIZE :: [2]int{1200, 760}
 MINIMUM_SIZE :: [2]int{960, 660}
@@ -29,7 +28,6 @@ Surface :: struct {
 
 surface: Surface
 headless: bool
-french: ^i18n.Language
 
 now_ms :: proc() -> int {
 	return int(i64(time.monotonic_now()) / i64(time.Millisecond))
@@ -62,12 +60,14 @@ layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1, zoom: f32 = 1) -> Layout 
 }
 
 // The piano owns the transform, including the embedded text field.
-route_zoom :: proc(state: ^ui.State, event: platform.Event, pixels: [2]int) -> bool {
+route_zoom :: proc(state: ^ui.State, event: platform.Event, pixels: [2]int, visible: f32 = 0) -> bool {
 	if event.kind == .Scroll {
 		if .Ctrl not_in event.mods { return false }
 	} else if event.kind != .Key_Press || ui.zoom_key_action(event.key,event.mods) == .None {
 		return false
 	}
+	// A zoom gesture starts at the displayed scale even if the compositor refused a larger window.
+	if visible > 0 { ui.set_zoom(state, visible) }
 	ui.begin_build(state,{window_size={f32(pixels.x),f32(pixels.y)},events={event},
 		base={font=surface.face,font_size=14},time_ms=f64(now_ms())})
 	ui.end_build()
@@ -80,18 +80,23 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 	render.resize(&surface.renderer, pixels)
 	draw.begin_frame(&surface.drawing, {f32(pixels.x), f32(pixels.y)})
 	render.frame_begin(&surface.renderer, {0, 0, 0, 1})
-	draw.push_scale(&surface.drawing, {}, layout.scale)
-	frame(layout.size.x, layout.size.y)
-	paint_title_buttons(layout.size.x, maximized, title_pressed)
-	draw.pop_xform(&surface.drawing)
+	if p.licence {
+		paint_settings(pixels)
+	} else {
+		draw.push_scale(&surface.drawing, {}, layout.scale)
+		frame(layout.size.x, layout.size.y)
+		if settings.window == nil || platform.is_integrated_title(settings.window) {
+			paint_title_buttons(layout.size.x, maximized, title_pressed)
+		}
+		draw.pop_xform(&surface.drawing)
+	}
 	draw.end_frame(&surface.drawing)
 	render.frame_end(&surface.renderer, vsync)
 }
 
 window_loop :: proc(window: ^platform.Window) {
-	zoom_state: ui.State
-	ui.init(&zoom_state,&surface.fonts,&search.theme)
-	defer ui.destroy(&zoom_state)
+	zoom_state := &settings.state
+	settings_open := false
 	search.window = window
 	defer search.window = nil
 	_ = platform.drop_target_enable(window, true)
@@ -104,32 +109,48 @@ window_loop :: proc(window: ^platform.Window) {
 	title_pressed: Maybe(platform.Caption_Button)
 	focused := window.focused
 	last_size: [2]int
+	last_zoom: f32
 	next_frame := now_ms()
 	for !platform.is_closed(window) {
 		events := platform.poll_events(window, false)
-		update_access(support.state())
+		settings_poll()
+		if !settings.ready {
+			platform.wait_event(window, 4)
+			continue
+		}
+		if updates_poll() { next_frame = 0 }
 		poll_songbook(window)
 		pixels := window.size
 		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
-		layout := layout_for(pixels, window.dpi_scale,ui.zoom(&zoom_state))
-		// If the compositor refused a larger window, the next step starts at the visible scale.
-		if layout.scale < window.dpi_scale*ui.zoom(&zoom_state) && pixels == last_size {
-			ui.set_zoom(&zoom_state,layout.scale/window.dpi_scale)
-		}
-		zoom_changed := false
-		if layout.size != chrome_layout.size || layout.scale != chrome_layout.scale {
+		layout := layout_for(pixels, window.dpi_scale,ui.zoom(zoom_state))
+		zoom_changed := !p.licence && last_zoom != ui.zoom(zoom_state)
+		if !p.licence && (settings_open || layout.size != chrome_layout.size || layout.scale != chrome_layout.scale) {
 			set_title_regions(window, layout)
 			chrome_layout = layout
 		}
-		for event in events {
+		settings_open = p.licence
+		settings.events = nil
+		instrument := p.instrument
+		for event, index in events {
+			if p.licence {
+				settings.events = events[index:]
+				next_frame = 0
+				break
+			}
+			if event.kind == .Key_Press && event.key == .Comma && event.mods == {.Ctrl} && !event.repeat && !p.menu && !p.ports {
+				activate(.Licence, 0)
+				next_frame = 0
+				break
+			}
 			if event.kind == .Drop {
 				drop_export(window)
 				continue
 			}
-			if route_zoom(&zoom_state,event,pixels) {
+			if route_zoom(zoom_state,event,pixels,layout.scale/window.dpi_scale) {
 				dial_drag = nil
 				zoom_changed = true
-				layout = layout_for(pixels,window.dpi_scale,ui.zoom(&zoom_state))
+				layout = layout_for(pixels,window.dpi_scale,ui.zoom(zoom_state))
+				config.set_float(&settings.prefs, ZOOM_PREF, f64(ui.zoom(zoom_state)))
 				hit_count = 0
 				hover_x, hover_y = -1,-1
 				book.reveal = true
@@ -180,6 +201,7 @@ window_loop :: proc(window: ^platform.Window) {
 					continue
 				}
 				button := title_button_at(layout.size.x, pos)
+				if !platform.is_integrated_title(window) { button = nil }
 				if event.kind == .Mouse_Press && button != nil {
 					title_pressed = button
 					pointer(x, y, false)
@@ -209,6 +231,13 @@ window_loop :: proc(window: ^platform.Window) {
 				pointer(-1, -1, false)
 			}
 		}
+		if instrument != p.instrument {
+			config.set_string(&settings.prefs, INSTRUMENT_PREF, INSTRUMENTS[p.instrument])
+		}
+		if p.licence {
+			left_down = false
+			title_pressed = nil
+		}
 		if focused && !window.focused {
 			left_down = false
 			title_pressed = nil
@@ -221,8 +250,8 @@ window_loop :: proc(window: ^platform.Window) {
 			set_title_regions(window, layout)
 		}
 		if platform.is_closed(window) { break }
-		zoom := ui.zoom(&zoom_state)
-		if (zoom_changed || (pixels != last_size && zoom <= 1)) && layout.scale < window.dpi_scale*zoom &&
+		zoom := ui.zoom(zoom_state)
+		if !p.licence && (zoom_changed || (pixels != last_size && zoom <= 1)) && layout.scale < window.dpi_scale*zoom &&
 		!platform.is_maximized(window) && !platform.is_fullscreen(window) {
 			// Request the minimum again only after a size change. A compositor can decline it.
 			requested := [2]int{
@@ -232,6 +261,7 @@ window_loop :: proc(window: ^platform.Window) {
 			platform.set_size(window, requested)
 		}
 		last_size = pixels
+		if !p.licence { last_zoom = zoom }
 		now := now_ms()
 		// MIDI releases and transport deadlines must survive a minimized window.
 		read_ports()
@@ -243,9 +273,17 @@ window_loop :: proc(window: ^platform.Window) {
 				render_piano(window.size, layout_for(window.size, window.dpi_scale,zoom), true,
 					platform.is_maximized(window), title_pressed)
 			}
-			next_frame = now + FRAME_INTERVAL_MS
+			interval := FRAME_INTERVAL_MS
+			if hz := settings.pacer.choices.target_hz; hz > 0 { interval = int(math.round(1000/hz)) }
+			if settings.pacer.cadence.uncapped { interval = 0 }
+			next_frame = now + interval
 		}
-		search_sync_cursor()
+		if !p.licence {
+			search_sync_cursor()
+		} else if cursor := ui.cursor(zoom_state); cursor != search.cursor {
+			platform.set_cursor(window, cursor)
+			search.cursor = cursor
+		}
 		memory.free_all(context.temp_allocator)
 		platform.wait_event(window, clamp(next_frame - now_ms(), 1, 4))
 	}
@@ -298,15 +336,6 @@ run :: proc(options: Options) -> bool {
 	headless = options.headless
 	if !headless { _ = platform.dragdrop_thread_init() }
 	if headless { access = .Trial }
-	catalogs := [2]i18n.Catalog{{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)}}
-	language, bad := i18n.load("fr", catalogs[:], with_toolkit = false)
-	if len(bad) > 0 || language == nil {
-		for problem in bad { _ = os.write_standard_error(fmt.temp("{}\n", problem)) }
-		return false
-	}
-	french = language
-	defer i18n.destroy(french)
-	defer i18n.use(nil)
 	font.init(&surface.fonts)
 	defer font.destroy(&surface.fonts)
 	ok: bool
@@ -317,7 +346,6 @@ run :: proc(options: Options) -> bool {
 	}
 	search_init()
 	defer search_destroy()
-	if options.test && !test_piano() { return false }
 
 	window: ^platform.Window
 	defer if window != nil { platform.destroy_window(window) }
@@ -346,7 +374,11 @@ run :: proc(options: Options) -> bool {
 	defer render.destroy_texture(&surface.renderer, rotor)
 	defer render.destroy_texture(&surface.renderer, lamps)
 	defer render.destroy_texture(&surface.renderer, key_surfaces)
+	settings_init(window)
+	defer settings_destroy()
+	if options.test && !test_piano() { return false }
 	init_piano()
+	if headless { settings_apply(nil, "", &settings.prefs) }
 	defer close_piano()
 
 	if headless {
@@ -370,6 +402,10 @@ run :: proc(options: Options) -> bool {
 				_ = os.write_standard_error("Ivoire: piano selector check failed.\n")
 				return false
 			}
+			if !test_settings() {
+				_ = os.write_standard_error("Ivoire: settings check failed.\n")
+				return false
+			}
 		}
 		return render_offscreen(options.screenshot_path)
 	}
@@ -384,4 +420,5 @@ main :: proc() {
 		os.exit(2)
 	}
 	if !run(options) { os.exit(1) }
+	if !options.headless { updates_restart() }
 }

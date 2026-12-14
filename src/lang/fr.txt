@@ -123,6 +123,60 @@ fr Classique
 en Uncategorized
 fr Sans catégorie
 
+en Collections
+fr Collections
+
+en Favorites
+fr Favoris
+
+en Playlists
+fr Listes de lecture
+
+en Tempo · bpm
+fr Tempo · bpm
+
+en Meter and rhythm
+fr Mesure et rythme
+
+en Other
+fr Autres
+
+en Personal tags
+fr Étiquettes personnelles
+
+en Clear filters
+fr Effacer les filtres
+
+en Personal server
+fr Serveur personnel
+
+en Import iReal…
+fr Importer iReal…
+
+en Sign out
+fr Se déconnecter
+
+en Sign-in failed. Try again in your browser.
+fr Échec de la connexion. Réessaie dans ton navigateur.
+
+en Check this code in your browser to sign in.
+fr Pour te connecter, vérifie ce code dans ton navigateur.
+
+en Separate tags with commas
+fr Sépare les étiquettes par des virgules
+
+en Save
+fr Enregistrer
+
+en Toggle favorite · Ctrl+D
+fr Ajouter ou retirer des favoris · Ctrl+D
+
+en Edit tags · Ctrl+T
+fr Modifier les étiquettes · Ctrl+T
+
+en Could not save favorites and tags.
+fr Impossible d’enregistrer les favoris et les étiquettes.
+
 en Searching…
 fr Recherche…
 
@@ -346,3 +400,21 @@ en {} semitone
 en+ {} semitones
 fr {} demi-ton
 fr+ {} demi-tons
+
+en Piano
+fr Piano
+
+en Instrument
+fr Instrument
+
+en Choose the sound of the keyboard.
+fr Choisis le son du clavier.
+
+en Set the instrument volume.
+fr Règle le volume de l’instrument.
+
+en Use Q and Z instead of A and W.
+fr Utilise les touches Q et Z à la place de A et W.
+
+en The preferences cannot be written
+fr Impossible d’enregistrer les réglages.

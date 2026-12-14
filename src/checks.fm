@@ -150,6 +150,7 @@ test_piano_selector :: proc() -> bool {
 	activate(.Menu, 0)
 	open_category()
 	render_piano(MINIMUM_SIZE, layout_for(MINIMUM_SIZE), false)
+	if book_origin(MINIMUM_SIZE).y < 64 { return false }
 	activate(.Close, 0)
 	return !category_menu.open
 }
@@ -371,24 +372,33 @@ test_songbook :: proc() {
 	assert(category_choice == .Studies && found() == 2)
 
 	category_key := category_origin(WINDOW_SIZE)
-	mouse(.Mouse_Press, category_key.x+10, category_key.y+10, 200)
-	mouse(.Mouse_Release, category_key.x+10, category_key.y+10, 210)
+	press(.Tab)
 	assert(category_menu.open)
 	press(.Escape)
 	assert(p.menu && !category_menu.open && category_choice == .Studies)
-	mouse(.Mouse_Press, category_key.x+10, category_key.y+10, 220)
-	mouse(.Mouse_Release, category_key.x+10, category_key.y+10, 230)
-	jazz_y := category_popup_top(category_key.y)+CATEGORY_INSET+2*CATEGORY_ROW+8
+	jazz_y := category_key.y+2*CATEGORY_ROW+8
 	mouse(.Mouse_Press, category_key.x+10, jazz_y, 240)
 	mouse(.Mouse_Release, category_key.x+10, jazz_y, 250)
 	assert(p.menu && !category_menu.open && category_choice == .Jazz && found() == 5 && result_id(0) == 2)
+	select_side(8)
+	assert(facets.tempo == .Moderate && found() == 3)
+	type_text("bossa")
+	assert(found() == 1 && result_id(0) == 3)
+	select_side(11)
+	assert(facets.meter == .Triple && found() == 0)
+	select_side(12)
+	assert(facets.meter == .Common && found() == 1)
+	review_action(.Reset)
+	assert(facets == {} && search_query() == "bossa")
+	reset_search()
+	select_side(2)
 
 	press(.Tab)
 	press(.Down)
 	press(.Return)
 	assert(category_choice == .Pop && found() == 1 && result_id(0) == 7)
 	press(.Tab)
-	press(.End)
+	press(.Down)
 	press(.Return)
 	assert(category_choice == .Classical && found() == 1 && result_id(0) == 8)
 	press(.Tab)
@@ -396,10 +406,11 @@ test_songbook :: proc() {
 	mouse(.Mouse_Release, category_key.x-40, jazz_y, 270)
 	assert(p.menu && !category_menu.open && category_choice == .Classical)
 	press(.Tab)
+	CATEGORY_VISIBLE :: 8
 	category_navigate(99, 100, CATEGORY_VISIBLE)
 	assert(category_menu.cursor == 99 && category_menu.first == 100-CATEGORY_VISIBLE)
 	category_scroll(42, 100, CATEGORY_VISIBLE)
-	assert(category_menu.first == 42 && category_menu.cursor == 42+CATEGORY_VISIBLE-1)
+	assert(category_menu.first == 42 && category_menu.cursor == 99)
 	category_navigate(0, 100, CATEGORY_VISIBLE)
 	assert(category_menu.cursor == 0 && category_menu.first == 0)
 	press(.Home)
@@ -607,6 +618,7 @@ test_practice_tempo :: proc() -> bool {
 	if p.tempo != 90 || !p.suggested_tempo { return false }
 	activate(.Lesson, first)
 	if p.tempo != 137 || p.suggested_tempo { return false }
+	test_tag_filters()
 	test_import_sheet(dir)
 	return true
 }

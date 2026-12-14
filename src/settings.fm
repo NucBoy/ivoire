@@ -1,0 +1,309 @@
+#module main
+
+#import "std:collections"
+fmt :: #import "std:format"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+#import "trame:config"
+#import "trame:font"
+#import "trame:i18n"
+#import "trame:licence"
+#import "trame:lucide"
+#import "trame:platform"
+#import "trame:prefs_page"
+#import "trame:render"
+#import "trame:ui"
+#import "audio"
+#import "product"
+#import "support"
+
+VOLUME_PREF :: "piano.volume"
+AZERTY_PREF :: "piano.azerty"
+INSTRUMENT_PREF :: "piano.instrument"
+ZOOM_PREF :: "appearance.zoom"
+
+INSTRUMENTS :: [6]string{"Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"}
+PIANO_PREFS := [3]config.Def{
+	{name = INSTRUMENT_PREF, title = "Instrument", kind = .String, default = {s = "Steinway B"},
+		choices = INSTRUMENTS[:], description = "Choose the sound of the keyboard."},
+	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
+		bounded = true, min = 0, max = 100, description = "Set the instrument volume."},
+	{name = AZERTY_PREF, title = "AZERTY", kind = .Bool,
+		description = "Use Q and Z instead of A and W."},
+}
+
+SETTINGS_PAGES := [9]prefs_page.Page_Info{
+	{category = "piano", title = "Piano", icon = lucide.MUSIC},
+	{category = "general", title = "General", icon = lucide.SETTINGS,
+		names = {prefs_page.LANGUAGE_PREF, prefs_page.FILE_DIALOG_PREF}},
+	{category = "appearance", title = "Appearance", icon = lucide.PALETTE},
+	{category = "window", title = "Window", icon = lucide.APP_WINDOW},
+	{category = "scrolling", title = "Scrolling", icon = lucide.MOUSE},
+	{category = "input", title = "Input", icon = lucide.KEYBOARD},
+	{category = "timing", title = "Delays and menus", icon = lucide.TIMER},
+	{category = "rendering", title = "Rendering", icon = lucide.MONITOR},
+	{category = "update", title = "Updates", icon = lucide.DOWNLOAD},
+}
+
+Settings :: struct {
+	state: ui.State,
+	window: ^platform.Window,
+	files: prefs_page.Program_Files,
+	prefs: config.Prefs,
+	writer: config.User_Writer,
+	page: prefs_page.Page,
+	standard: prefs_page.Standard_Watch,
+	pacer: render.Pacer,
+	scheme: u32,
+	placement: prefs_page.Placement_Keeper,
+	licence: prefs_page.Licence,
+	theme: ui.Theme,
+	themes: prefs_page.Themes_File,
+	shown: ui.Theme_Shown,
+	font_size: f32,
+	last_frame: int,
+	ready, show_licence, write_failed: bool,
+	events: []platform.Event,
+}
+
+settings: Settings
+
+settings_read :: proc(_: rawptr) {
+	s := &settings
+	s.files = prefs_page.program_files(support.PROGRAM, memory = headless)
+	defaults := prefs_page.STANDARD_DEFAULTS
+	defaults.app_name, defaults.theme = "Ivoire", "Champagne"
+	defaults.values = {{prefs_page.LANGUAGE_PREF, "en"}}
+	updates_defaults(&defaults)
+	s.prefs = config.prefs_make()
+	prefs_page.standard_register(&s.prefs, prefs_page.STANDARD_ALL - {.Keys}, defaults)
+	updates_register(&s.prefs)
+	config.register(&s.prefs, PIANO_PREFS[:])
+	if s.files.prefs != "" {
+		_, problems := config.load_file(&s.prefs, s.files.prefs, .User)
+		for problem in collections.to_slice(&problems) { _ = os.write_standard_error(fmt.temp("{}\n", problem)) }
+	}
+	catalogs := [3]i18n.Catalog{
+		{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)},
+		{"fr", #load("lang/updates-fr.txt", string)},
+	}
+	prefs_page.language_start(&s.prefs, catalogs[:])
+}
+
+settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
+	s := &settings
+	if name == "" || name == prefs_page.LANGUAGE_PREF {
+		p.in_french = i18n.current() != nil && i18n.primary_of(i18n.current().tag) == "fr"
+		s.licence.options.explanation = i18n.tr("After 30 days, you need a license to play.")
+	}
+	if name == "" || name == AZERTY_PREF {
+		for i in 0..<2 { key(codes[i], false) }
+		p.azerty = config.bool_of(prefs, AZERTY_PREF)
+	}
+	if name == "" || name == VOLUME_PREF {
+		p.volume = int(config.int_of(prefs, VOLUME_PREF))
+		audio.configure(p.instrument, p.volume)
+	}
+	if name == "" || name == INSTRUMENT_PREF {
+		voice := config.string_of(prefs, INSTRUMENT_PREF)
+		for label, index in INSTRUMENTS {
+			if voice != label { continue }
+			for piano, i in pianos { if piano.instrument == index { p.piano_choice = i } }
+			select_instrument(index)
+		}
+	}
+	if name == "" || strings.has_prefix(name, "appearance.") {
+		a := prefs_page.appearance_read(prefs)
+		defer prefs_page.appearance_destroy(&a)
+		s.font_size = a.font_size
+		s.scheme = platform.color_scheme_serial()
+		ui.theme_show(&s.theme, collections.to_slice(&s.themes.all), prefs_page.appearance_choice(a),
+			&s.shown, render.blend_space(&surface.renderer))
+	}
+}
+
+settings_loaded :: proc(_: rawptr, _: u64) {
+	s := &settings
+	prefs_page.themes_file_init(&s.themes, s.files.themes, ui.THEMES[:])
+	ui.file_dialog_memory(&s.state, s.files.file_dialogs)
+	if path := config.string_of(&s.prefs, prefs_page.EMOJI_FONT_PREF); path != "" {
+		font.set_emoji_source(&surface.fonts, path)
+	}
+	prefs_page.standard_watch(&s.standard, &s.prefs, &s.state,
+		{renderer = &surface.renderer, fonts = &surface.fonts, window = s.window, pacer = &s.pacer})
+	options := prefs_page.Licence_Options{
+		store = {product = product.LICENCE, program = support.PROGRAM}, owner = s.window,
+		name = "Ivoire", vendor = "Froment Software", logo = #load("../web/ivoire.png"),
+	}
+	if headless {
+		s.licence.options = options
+		s.licence.read = true
+	} else {
+		config.user_writer_start(&s.writer, &s.prefs, s.files.prefs)
+		prefs_page.placement_restore(&s.placement, &s.prefs, s.window)
+		prefs_page.licence_init(&s.licence, &s.state, options)
+		for path in os.args[1:] {
+			if licence.is_licence_file(product.LICENCE, path) {
+				prefs_page.licence_install_file(&s.licence, path)
+				s.show_licence = true
+			}
+		}
+		updates_init(s.window, &s.state, &s.prefs)
+	}
+	config.watch(&s.prefs, "", settings_apply, nil)
+	settings_apply(nil, "", &s.prefs)
+	s.ready = true
+}
+
+settings_init :: proc(window: ^platform.Window) {
+	settings.window = window
+	ui.init(&settings.state, &surface.fonts, &settings.theme)
+	if headless {
+		settings_read(nil)
+		settings_loaded(nil, 0)
+	} else {
+		ui.task(&settings.state, settings_read, settings_loaded, nil)
+	}
+}
+
+settings_destroy :: proc() {
+	s := &settings
+	if s.ready {
+		if !headless {
+			prefs_page.flush(&s.page)
+			updates_destroy()
+			prefs_page.placement_keep(&s.placement, &s.prefs, s.window)
+			config.user_writer_stop(&s.writer, &s.prefs)
+		}
+		prefs_page.standard_unwatch(&s.standard)
+		prefs_page.destroy(&s.page)
+	}
+	ui.destroy(&s.state)
+	if !s.ready { return }
+	prefs_page.licence_end(&s.licence)
+	prefs_page.placement_keeper_destroy(&s.placement)
+	prefs_page.themes_file_destroy(&s.themes)
+	ui.theme_destroy(&s.theme)
+	config.prefs_destroy(&s.prefs)
+	prefs_page.program_files_destroy(&s.files)
+}
+
+settings_poll :: proc() {
+	s := &settings
+	if ui.posts_pending(&s.state) { ui.drain_posts(&s.state) }
+	if !s.ready { return }
+	if prefs_page.licence_registered(&s.licence) {
+		// Keep the receipt on screen when activation ends a blocked trial.
+		if access != .Licensed && access != .Loading && p.licence { s.show_licence = true }
+		update_access(.Licensed)
+	} else if s.licence.read {
+		if access == .Loading || access == .Licensed { support.start() }
+		update_access(support.state())
+	}
+	if s.show_licence && access != .Loading {
+		s.show_licence = false
+		p.licence = true
+		prefs_page.flush(&s.page)
+		memory.free(s.page.current, context.allocator)
+		s.page.current, _ = strings.clone(prefs_page.LICENCE_PAGE, context.allocator)
+		ui.line_edit_clear(&s.page.query)
+	}
+	if prefs_page.themes_file_poll(&s.themes, &s.state) || s.scheme != platform.color_scheme_serial() {
+		settings_apply(nil, prefs_page.THEME_PREF, &s.prefs)
+	}
+	prefs_page.placement_track(&s.placement, &s.prefs, s.window, f64(now_ms()))
+	config.user_writer_save(&s.writer, &s.prefs)
+	if config.user_writer_failed(&s.writer) { s.write_failed = true }
+}
+
+settings_boxes :: proc(s: ^Settings) {
+	if !play_blocked() && !ui.file_dialog_shown(&s.state) &&
+	(prefs_page.escape_leaves(&s.page) || ui.key_press(.Comma, {.Ctrl})) {
+		prefs_page.flush(&s.page)
+		p.licence = false
+	}
+	ui.next({width = ui.fill(), height = ui.px(ui.font_size()*3)})
+	if ui.title_bar("###settings_title", {.Draw_Background}) {
+		ui.space(ui.SPACE_2)
+		if !play_blocked() {
+			if ui.button("back", i18n.tr("Back"), lucide.ARROW_LEFT, {icon_font = ui.lucide_icons()}).clicked {
+				prefs_page.flush(&s.page)
+				p.licence = false
+			}
+			ui.space(ui.ITEM_GAP)
+		}
+		ui.next({width = ui.fill()})
+		ui.label(fmt.temp("{}###settings", i18n.tr("Settings")))
+		if s.write_failed {
+			ui.next({width = ui.text_size(), height = ui.pct(1)})
+			if ui.tags("bad") { ui.label(i18n.tr("The preferences cannot be written")) }
+		} else if access != .Licensed {
+			ui.next({width = ui.text_size(), height = ui.pct(1)})
+			ui.label(fmt.temp("{}###trial", licence_status()))
+		}
+		ui.space(ui.ITEM_GAP)
+		if s.page.current == prefs_page.LICENCE_PAGE {
+			if ui.button("site", i18n.tr("Website"), lucide.EXTERNAL_LINK, {icon_font = ui.lucide_icons()}).clicked {
+				ui.open(product.SITE_URL, .Url)
+			}
+			ui.space(ui.ITEM_GAP)
+		}
+		ui.window_buttons()
+	}
+	o := prefs_page.Page_Options{
+		pages = SETTINGS_PAGES[:], file = s.files.prefs,
+		themes = collections.to_slice(&s.themes.all), themes_light = s.shown.light, themes_file = &s.themes,
+		icon_font = ui.lucide_icons(), search_icon = lucide.SEARCH, reset_icon = lucide.ROTATE_CCW,
+		licence = &s.licence,
+	}
+	updates_options(&o)
+	ui.next({width = ui.fill(), height = ui.fill()})
+	prefs_page.build(&s.page, &s.prefs, o)
+}
+
+paint_settings :: proc(pixels: [2]int) {
+	s := &settings
+	hit_count = 0
+	dpi := s.window != nil ? s.window.dpi_scale : f32(1)
+	before := ui.zoom(&s.state)
+	now := now_ms()
+	dt := clamp(f32(now-s.last_frame)/1000, 0, 0.1)
+	s.last_frame = now
+	ui.build_frame(&s.state, {
+		window_size = {f32(pixels.x), f32(pixels.y)}, window = s.window,
+		events = s.events, dt = dt, dpi_scale = dpi, time_ms = f64(now),
+		base = {font = surface.face, font_size = s.font_size, text_pad = 4},
+		clipboard_set = ui.window_clipboard_set, animations = !headless && platform.os_animations_enabled(),
+		inactive = s.window != nil && !s.window.focused,
+	}, s, settings_boxes)
+	if before != ui.zoom(&s.state) { config.set_float(&s.prefs, ZOOM_PREF, f64(ui.zoom(&s.state))) }
+	ui.draw_tree(&s.state, &surface.drawing)
+}
+
+test_settings :: proc() -> bool {
+	s := &settings
+	if s.files.prefs != "" || !s.ready { return false }
+	activate(.Licence, 0)
+	layout := layout_for(MINIMUM_SIZE)
+	render_piano(MINIMUM_SIZE, layout, false)
+	config.set_string(&s.prefs, INSTRUMENT_PREF, "Knight upright")
+	config.set_int(&s.prefs, VOLUME_PREF, 40)
+	config.set_float(&s.prefs, ZOOM_PREF, 1.25)
+	if p.instrument != 4 || p.piano_choice != 2 || p.volume != 40 || ui.zoom(&s.state) != 1.25 { return false }
+	activate(.Language, 0)
+	if !p.in_french || i18n.tr("Settings") != "Réglages" { return false }
+	memory.free(s.page.current, context.allocator)
+	s.page.current, _ = strings.clone(prefs_page.LICENCE_PAGE, context.allocator)
+	render_piano(MINIMUM_SIZE, layout, false)
+	if ui.licence_card_look(&s.state, "licence_card").found { return false }
+	ui.set_licence_card_flat(&s.state, true)
+	s.licence.status = {registered = true, licence = {name = "Test", edition = product.SUPPORTER}}
+	render_piano(MINIMUM_SIZE, layout, false)
+	s.licence.status = {}
+	if !ui.licence_card_look(&s.state, "licence_card").found { return false }
+	s.events = {{kind = .Key_Press, key = .Escape}}
+	render_piano(MINIMUM_SIZE, layout, false)
+	s.events = nil
+	return !p.licence
+}

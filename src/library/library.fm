@@ -16,6 +16,8 @@ Query :: struct {
 	bytes: [512]u8,
 	length: int,
 	category: Category,
+	facets: Facets,
+	playlist: int,
 }
 
 @(private)
@@ -87,6 +89,7 @@ start :: proc() {
 	revision = 0
 	unfiltered = true
 	selected_category = .All
+	tag_phase.store(.Idle, .Relaxed)
 	init_mailbox(&requests)
 	init_mailbox(&matches)
 	state.store(.Loading, .Relaxed)
@@ -204,16 +207,17 @@ meter_denominator_at :: proc(id: int, step: int) -> int {
 	return songs[id].steps[step].meter.denominator
 }
 
-search :: proc(query: string, category: Category = .All) {
+search :: proc(query: string, category: Category = .All, facets: Facets = {}) {
 	if worker == nil do return
 	trimmed := strings.trim_space(query)
-	unfiltered = trimmed == ""
+	unfiltered = trimmed == "" && facets == {}
 	selected_category = category
 	request := &requests.slots[requests.back]
 	revision += 1
 	request.revision = revision
 	request.length = -1
 	request.category = category
+	request.facets = facets
 	if unfiltered {
 		request.length = 0
 	} else if len(query) <= len(request.bytes) {
@@ -306,6 +310,7 @@ import_worker :: proc() {
 		state.store(.Failed, .Release)
 		return
 	}
+	load_session()
 	memory.free_all(context.temp_allocator)
 	state.store(.Ready, .Release)
 
@@ -313,17 +318,18 @@ import_worker :: proc() {
 	defer memory.growing_arena_destroy(&scratch)
 	temporary := memory.growing_arena_allocator(&scratch)
 	search_loop: for !stopping.load(.Acquire) {
+		if process_tags() do continue
 		if process_review() do continue
 		if !adopt(&requests) {
 			threads.sleep(8 * temporal.Millisecond)
 			continue
 		}
 		request := &requests.slots[requests.front]
-		if request.length == 0 do continue
+		if request.length == 0 && request.facets == {} do continue
 		current := &matches.slots[matches.back]
 		current.revision = request.revision
 		current.count = 0
-		if request.length > 0 {
+		if request.length >= 0 {
 			needle, err := search_key(string(request.bytes[:request.length]), temporary)
 			if err == .None {
 				count, ids := scope(request.category)
@@ -334,7 +340,8 @@ import_worker :: proc() {
 						continue search_loop
 					}
 					id := request.category == .All ? index : ids[index]
-					if strings.contains(songs[id].search_text, needle) {
+					if (needle == "" || strings.contains(songs[id].search_text, needle)) &&
+						matches_facets(id+jazz.LESSON_COUNT, request.facets) {
 						current.ids[current.count] = id
 						current.count += 1
 					}
@@ -344,4 +351,6 @@ import_worker :: proc() {
 		}
 		publish(&matches)
 	}
+	// A close event can follow a favorite click before the worker wakes.
+	_ = process_tags()
 }

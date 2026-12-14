@@ -46,6 +46,9 @@ Select **Metronome** to hear the beat. The first beat of each bar gets an accent
 The click stays out of recordings and MIDI output.
 
 Open **Songbook** and select a category. **All** includes the built-in pieces and your imported charts.
+Press **Tab** to focus the sidebar. Combine a playlist with tempo, meter, swing and text filters.
+Press **Ctrl+D** to toggle a favorite. Press **Ctrl+T** to edit comma-separated personal tags.
+Favorites and tags stay on this computer.
 **Studies** has two cadences. **Jazz** includes passages from five standards.
 Try the four-chord loop in **Pop** or the chord sequence from Pachelbel’s Canon in **Classical**.
 Named playlists add categories. Individual charts without a playlist appear in **Uncategorized**.
@@ -55,9 +58,13 @@ Search by title, composer or playlist. **All** and **None** affect only matching
 Press **Enter** to toggle a row. Press **Ctrl+Enter** to review the total. Confirm with **Import**.
 Use **Manage imports** to remove saved charts. Ivoire keeps your original files.
 
-For a private server, put its HTTPS base URL in `~/.config/ivoire/catalogue-url` on Linux or
-`%APPDATA%\ivoire\catalogue-url` on Windows. The environment variable `IVOIRE_CATALOGUE_URL` overrides this file.
-Open **Online catalog** to browse the index. Ivoire downloads only the selected charts and keeps them available offline.
+Open **Online catalog** to browse the public index. To download charts, verify your email in the browser.
+Check the pairing code against the one in Ivoire before you approve the connection.
+You can add a passkey for a second check at sign-in. Downloaded charts remain available offline.
+See [Registry setup](registry/README.md) for deployment instructions.
+
+To add **Personal server**, put its HTTPS base URL in `~/.config/ivoire/catalogue-url` on Linux or
+`%APPDATA%\ivoire\catalogue-url` on Windows. Ivoire never sends your public account token to this server.
 See [Publish a catalogue](src/library/README.md#publish-a-catalogue) for server setup.
 
 Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at every start.
@@ -102,6 +109,13 @@ Select **Record** to start a new take. This replaces the previous take in memory
 Select **Stop**, then **Replay** to listen.
 Before closing Ivoire, select **MIDI / OSC → Save as MIDI** to save the take under `~/Music/Ivoire/`.
 The MIDI file stores performance events, not audio.
+
+## Settings
+
+Open **Settings** with **Ctrl+,**. Choose the instrument, volume, keyboard layout, language and appearance.
+Ivoire saves your preferences in the standard Trame configuration folder. Development builds use separate preferences.
+In portable releases, open **Updates** to check manually or enable daily checks.
+You choose when to install a signed update and restart. For Nix installations, update the package with Nix.
 
 ## Trial and licence
 

@@ -72,7 +72,7 @@ Transposition is in semitones.
 - `swing(id)` reports an explicit Swing label in the playback groove or, without a groove, the chart style.
   It returns false for an invalid ID.
 
-Use `category_count()`, `category_at(row)` and `category_name(category)` to read the category menu.
+Use `category_count()`, `category_at(row)` and `category_name(category)` to read sidebar categories.
 After publication, the chosen category does not change until the player selects another.
 When the library is ready, an empty or whitespace-only query returns the selected category immediately.
 With All and an empty query, the result index is the song ID in import order.

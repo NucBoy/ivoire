@@ -1,8 +1,8 @@
 #module library
 
-Source :: enum { File, Online, Managed }
+Source :: enum { File, Online, Private, Managed }
 Stage :: enum { Closed, Loading, Review, Saving, Done, Failed }
-Problem :: enum { None, File, Empty, Network, Storage, Busy, Configuration }
+Problem :: enum { None, File, Empty, Network, Storage, Busy, Configuration, Authentication }
 
 Entry :: struct {
 	id, title, composer, playlist, raw: string,
@@ -17,6 +17,7 @@ Review :: struct {
 	stage: Stage,
 	source: Source,
 	problem: Problem,
+	device_code: string,
 	pending: bool,
 	count, selected, duplicates, completed: int,
 }

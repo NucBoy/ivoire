@@ -1,16 +1,15 @@
 #module main
 
-#import "audio"
-#import "support"
 #import "jazz"
 #import "library"
 #import "osc"
 #import "takefile"
-#import "trame:i18n"
+#import "trame:config"
+#import "trame:prefs_page"
 
 Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
-	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
+	Shift, Tempo, Step, Back, Example, Sequence, Licence, Close,
 	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
 	Review,
 }
@@ -40,15 +39,13 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 }
 
 activate :: proc(a: Action, v: int) {
-	if play_blocked() && a != .Site && a != .Language && a != .Licence { return }
+	if play_blocked() && a != .Language && a != .Licence { return }
 	switch a {
 	case .Review: review_action(Review_Action(v))
 	case .Language:
-		p.in_french = !p.in_french
-		i18n.use(p.in_french ? french : nil)
+		config.set_string(&settings.prefs, prefs_page.LANGUAGE_PREF, p.in_french ? "en" : "fr")
 	case .Keyboard:
-		for i in 0..<2 { key(codes[i], false) }
-		p.azerty = !p.azerty
+		config.set_bool(&settings.prefs, AZERTY_PREF, !p.azerty)
 	case .Free, .Guide:
 		halt()
 		p.free = a == .Free
@@ -64,8 +61,7 @@ activate :: proc(a: Action, v: int) {
 	case .Volume:
 		volume := clamp(v, 0, 100)
 		if volume != p.volume {
-			p.volume = volume
-			audio.configure(p.instrument, p.volume)
+			config.set_int(&settings.prefs, VOLUME_PREF, i64(volume))
 		}
 	case .Pedal:
 		p.pedal = !p.pedal
@@ -78,7 +74,12 @@ activate :: proc(a: Action, v: int) {
 	case .Menu:
 		halt()
 		p.menu = true
-		category_menu = {}
+		category_menu = {cursor = int(category_choice)}
+		if int(category_choice) >= library.CATEGORY_BUILTINS {
+			category_menu.cursor = side_count()-library.category_count()+int(category_choice)-1
+			if category_choice == .Uncategorized { category_menu.cursor = side_count()-1 }
+		}
+		category_navigate(category_menu.cursor,side_count(),category_visible(screen_h))
 		reset_search()
 		book.cursor = max(0, book_position(p.lesson))
 		book.reveal = true
@@ -114,9 +115,9 @@ activate :: proc(a: Action, v: int) {
 	case .Example: transport(.Example)
 	case .Sequence: transport(.Sequence)
 	case .Licence:
-		halt()
+		blur()
+		hit_count = 0
 		p.licence = true
-	case .Site: support.open_site()
 	case .Ports:
 		halt()
 		p.ports = true
@@ -245,6 +246,7 @@ result_id :: proc(index: int) -> int {
 
 book_position :: proc(id: int) -> int {
 	if id >= jazz.lesson_count() {
+		if facets != {} { return -1 }
 		position := library.category_position(category_choice, id-jazz.lesson_count())
 		return position < 0 ? -1 : builtin_count+position
 	}

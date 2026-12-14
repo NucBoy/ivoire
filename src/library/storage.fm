@@ -16,6 +16,10 @@ Snapshot :: struct {
 	songs: []Song,
 	categories: []Category_Info,
 	buffers: [3][]int,
+	digests: []string,
+	facet_counts: [FACET_COUNT]int,
+	personal: [2]Tag_Index,
+	current_tags: int,
 }
 
 @(private)
@@ -25,6 +29,7 @@ active: int
 
 @(private)
 destroy_snapshot :: proc(book: ^Snapshot) {
+	for &index in book.personal do memory.growing_arena_destroy(&index.arena)
 	memory.growing_arena_destroy(&book.arena)
 	book^ = {}
 }
@@ -147,6 +152,7 @@ prepare_snapshot :: proc(book: ^Snapshot, data: []u8, cancel: ^Atomic(bool)) -> 
 		buffer, err = memory.make_slice_non_zeroed(int, n, allocator)
 		if err != .None do return false
 	}
+	if !prepare_facets(book, visible[:n], allocator) do return false
 	return true
 }
 
@@ -163,21 +169,26 @@ commit_snapshot :: proc(book: ^Snapshot) -> Problem {
 	if !ok do return .Storage
 	if string(current) != string(snapshots[active].records) do return .Busy
 	if interrupted() do return .Busy
+	return write_locked(dir, "songbook.tmp", "songbook.ivr", book.records, true)
+}
+
+@(private)
+write_locked :: proc(dir, stage, target: string, data: []u8, cancellable: bool) -> Problem {
 	// The lock also protects the staging name left by an interrupted write.
-	temp := fsx.path_join(dir, "songbook.tmp")
+	temp := fsx.path_join(dir, stage)
 	_ = os.remove(temp)
 	file, err := os.open(temp, {.Write, .Create, .Excl}, {.Read_User, .Write_User})
 	if err != .None do return .Storage
 	defer _ = os.remove(temp)
 	at := 0
-	for at < len(book.records) {
-		n, write_err := os.write(file, book.records[at:])
+	for at < len(data) {
+		n, write_err := os.write(file, data[at:])
 		if write_err != .None || n == 0 do break
 		at += n
 	}
-	flushed := at == len(book.records) && os.sync(file) == .None
+	flushed := at == len(data) && os.sync(file) == .None
 	if os.close(file) != .None || !flushed do return .Storage
-	if interrupted() do return .Busy
-	if os.rename(temp, fsx.path_join(dir, "songbook.ivr")) != .None do return .Storage
+	if cancellable && interrupted() do return .Busy
+	if os.rename(temp, fsx.path_join(dir, target)) != .None do return .Storage
 	return .None
 }

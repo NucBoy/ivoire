@@ -6,7 +6,6 @@ fmt :: #import "std:format"
 time :: #import "std:temporal"
 
 #import "trame:licence"
-#import "trame:platform"
 #import "trame:tasks"
 #import "../product"
 
@@ -15,14 +14,13 @@ Lifecycle :: enum { Stopped, Running, Stopping }
 
 State :: enum u8 { Loading, Trial, Expired, Invalid, Licensed }
 
-@(private) PROGRAM :: product.DEVELOPMENT ? "ivoire-dev" : "ivoire"
+PROGRAM :: product.DEVELOPMENT ? "ivoire-dev" : "ivoire"
 
 @(private)
 Status :: struct {
 	state: State,
 	days: u8,
-	failed: bool,
-	reserved: u8,
+	reserved: u16,
 }
 
 @(private = "file")
@@ -34,7 +32,7 @@ status: u32
 @(private = "file")
 trial: Trial_Clock
 
-// Start before the interface loop. The worker reads the process arguments and the licence store.
+// The settings page owns the licence. Start the trial only for an unregistered copy.
 start :: proc() {
 	if lifecycle != .Stopped { return }
 	intrinsics.atomic_store(&status, 0)
@@ -43,7 +41,7 @@ start :: proc() {
 	ctx := context
 	ctx.allocator = os.heap_allocator()
 	context = ctx
-	tasks.start(&pool, {threads = 2})
+	tasks.start(&pool, {threads = 1})
 	lifecycle = .Running
 	_ = tasks.add(&pool, load, nil)
 }
@@ -63,31 +61,9 @@ snapshot :: proc() -> Status {
 state :: proc() -> State { return snapshot().state }
 days_left :: proc() -> int { return int(snapshot().days) }
 registered :: proc() -> bool { return state() == .Licensed }
-failed :: proc() -> bool { return snapshot().failed }
-
-// Submit a browser launch only in response to a user action.
-open_site :: proc() {
-	if lifecycle != .Running { return }
-	ctx := context
-	ctx.allocator = os.heap_allocator()
-	context = ctx
-	_ = tasks.add(&pool, open_pricing, nil)
-}
-
 @(private = "file")
 load :: proc(_: rawptr) {
-	store: licence.Store
-	licence.store_init(&store, {product = product.LICENCE, program = PROGRAM})
-	defer licence.store_destroy(&store)
-
-	install_failed := false
-	for path, index in os.args {
-		if index == 0 || !licence.is_licence_file(product.LICENCE, path) { continue }
-		if licence.store_install_file(&store, path) != .None { install_failed = true }
-	}
-	stored := licence.store_read(&store, context.temp_allocator)
-	result := initial_status(stored)
-	result.failed = install_failed || stored.err != .None
+	result := initial_status({})
 	intrinsics.atomic_store(&status, transmute(u32)result)
 	if result.state == .Trial && trial.record.first != 0 { schedule_check() }
 }
@@ -119,12 +95,6 @@ check_trial :: proc(_: rawptr) {
 	if result.state != .Invalid && (result.state == .Expired || trial.record.elapsed - trial.saved >= 60_000) {
 		result = checkpoint(&trial)
 	}
-	result.failed = failed()
 	intrinsics.atomic_store(&status, transmute(u32)result)
 	if result.state == .Trial { schedule_check() }
-}
-
-@(private = "file")
-open_pricing :: proc(_: rawptr) {
-	_ = platform.open_url(product.PRICING_URL)
 }
