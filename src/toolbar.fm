@@ -49,8 +49,8 @@ dial :: proc(x,y:int,action:Action) {
 	hot := !dial_blocked() && inside(x-31,y,62,63)
 	held := false
 	if drag,ok := dial_drag.?; ok { held = drag.action == action }
-	cy := y+30
-	draw.image(&surface.drawing,rotor,box(x-32,cy-32,64,64),box(0,0,128,128))
+	axis := bezel_center(x,y+30)
+	draw.image(&surface.drawing,rotor,{axis-32,axis+32})
 	// Reserve most of the sweep for everyday tempos.
 	t := f32(p.volume)/100
 	if !volume {
@@ -58,7 +58,6 @@ dial :: proc(x,y:int,action:Action) {
 	}
 	angle := (t-0.5)*4.712389
 	dir := [2]f32{math.sin(angle),-math.cos(angle)}
-	axis := [2]f32{f32(x),f32(cy)}
 	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,3.8,draw.hex(0x0b0703e8))
 	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,2,draw.hex(held || hot ? 0xfffbe7ff : 0xf2c57eff))
 	value := volume ? fmt.temp("VOLUME  {}%",p.volume) : fmt.temp(p.suggested_tempo ? "TEMPO  ≈{} bpm" : "TEMPO  {} bpm",p.tempo)

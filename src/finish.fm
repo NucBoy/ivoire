@@ -3,11 +3,17 @@
 #import "trame:draw"
 #import "trame:render"
 #import "trame:font"
+#import "std:math"
 
 walnut: render.Texture
 rotor: render.Texture
 rotor_pixels :: #load("assets/rotary.rgba")
-#assert(len(rotor_pixels) == 128*128*4)
+ROTOR_SIZE :: 160
+#assert(len(rotor_pixels) == ROTOR_SIZE*ROTOR_SIZE*4)
+lamps: render.Texture
+lamp_pixels :: #load("assets/lamps.rgba")
+LAMP_CELL :: 120
+#assert(len(lamp_pixels) == 3*2*LAMP_CELL*LAMP_CELL*4)
 materials: render.Texture
 material_pixels :: #load("assets/paper-ivory.rgba")
 #assert(len(material_pixels) == 2048*512*4)
@@ -27,8 +33,10 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
-	rotor = render.create_texture_rgba(&surface.renderer,128,128,false)
-	render.update_texture_rgba(&surface.renderer,rotor,0,0,128,128,rotor_pixels)
+	rotor = render.create_texture_rgba(&surface.renderer,ROTOR_SIZE,ROTOR_SIZE,mips=true)
+	render.update_texture_rgba(&surface.renderer,rotor,0,0,ROTOR_SIZE,ROTOR_SIZE,rotor_pixels)
+	lamps = render.create_texture_rgba(&surface.renderer,3*LAMP_CELL,2*LAMP_CELL,mips=true)
+	render.update_texture_rgba(&surface.renderer,lamps,0,0,3*LAMP_CELL,2*LAMP_CELL,lamp_pixels)
 	materials = render.create_texture_rgba(&surface.renderer, 2048, 512, false)
 	render.update_texture_rgba(&surface.renderer, materials, 0, 0, 2048, 512, material_pixels)
 	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
@@ -92,28 +100,22 @@ trim :: proc(x,y,w,h,r: int, color: u32) {
 	draw.rect(&surface.drawing,box(x,y,w,h),draw.hex(color),f32(r),1)
 }
 
-Lamp :: struct { dark, glass, glow: u32 }
-amber :: Lamp{0x411600ff, 0xcd7214ff, 0xffb636ff}
-sapphire :: Lamp{0x061831ff, 0x307bbaff, 0x77caffff}
-ruby :: Lamp{0x360406ff, 0xbb2720ff, 0xff5334ff}
+// Keep both sides of a circular bezel on the same pixel phase.
+bezel_center :: proc(x,y:int) -> [2]f32 {
+	scale := draw.current_transform(&surface.drawing).a
+	return {math.round(f32(x)*scale)/scale,math.round(f32(y)*scale)/scale}
+}
+
+Lamp :: struct { column: int, glow: u32 }
+amber :: Lamp{0,0xffb63699}
+sapphire :: Lamp{1,0x77caff99}
+ruby :: Lamp{2,0xff533499}
 
 lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
-	// A radial edge keeps the brass ring circular even at small sizes.
-	stops := [8]draw.Gradient_Stop{
-		{color = draw.hex(lit ? 0xfff8d8ff : tint.glass), pos = 0},
-		{color = draw.hex(lit ? tint.glow : tint.dark), pos = 0.49},
-		{color = draw.hex(lit ? tint.glass : 0x170b09ff), pos = 0.64},
-		{color = draw.hex(0x180b05ff), pos = 0.69},
-		{color = draw.hex(0xffda96ff), pos = 0.75},
-		{color = draw.hex(0x845326ff), pos = 0.86},
-		{color = draw.hex(0x170902ff), pos = 0.92},
-		{color = draw.hex(0x17090200), pos = 1},
-	}
-	if lit { shadow(x-7, y-7, 14, 14, 7, 12, tint.glow & 0xffffff99) }
-	draw.gradient(&surface.drawing, box(x-10,y-10,20,20),
-		{kind = .Radial, center = {10,10}, radii = {10,10}, stops = stops[:]})
-	shade(x-4, y-5, 7, 4, 2, 0xffffffb0, 0xffffff00)
-	shade(x-3, y-5, 3, 1, 0, 0xfff9eaee, 0xfff9eaaa)
+	if lit { shadow(x-7,y-7,14,14,7,12,tint.glow) }
+	cell := box(tint.column*LAMP_CELL,lit ? LAMP_CELL : 0,LAMP_CELL,LAMP_CELL)
+	center := bezel_center(x,y)
+	draw.image(&surface.drawing,lamps,{center-12,center+12},cell)
 }
 
 center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {

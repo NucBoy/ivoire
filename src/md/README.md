@@ -68,6 +68,9 @@ without a melody. Separate hand targets keep the harmony and the upper line play
 Two knurled rotary controls flank the feedback lamps. Keep the register on the left and
 the sustain latch on the right. Label each action and keep both values readable at rest.
 Bake directional lighting, machining marks and reflections into a small material atlas.
+Filter dials and lamp lenses with mipmaps. Single samples miss narrow brass rings at
+fractional display scales. Leave transparent gutters around each lens so adjacent colours
+stay separate. Keep lettering and movable pointers at the display resolution.
 Rotate only the pointers. Draw the four visible rails instead of shading a hidden slab
 behind the keyboard. No per-pixel lighting work belongs on the interface thread.
 Drag up or right to increase a value. Start at the current value so grabbing a knob never
