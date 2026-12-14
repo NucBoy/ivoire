@@ -39,7 +39,9 @@ Use Trame's offline signature check and a separate product identity. Keep checko
 
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
 on a worker. Index both title and composer. Only display matches for the current query so that
-Enter cannot open a stale result during fast typing. Show the matching text in context, even near
+Enter cannot open a stale result during fast typing. For a search, wait for the local results and
+put full charts before bundled excerpts. Keep the lesson order when browsing without a filter.
+Show the matching text in context, even near
 the end of a long title. The Songbook uses the same immediate drawing surface as the piano.
 Constant row height lets the view address any visible row directly from a pixel offset without
 measuring other rows. Clip partial rows. Use the same offset for drawing, hit testing and the thumb.

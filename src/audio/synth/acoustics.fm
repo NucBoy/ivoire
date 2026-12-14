@@ -25,6 +25,22 @@ ACOUSTIC_FADE :: SAMPLE_RATE / 8
 @(private)
 ACOUSTIC_FLOOR :: 1e-18
 
+// Median fundamental offsets, in cents, from three Accurate Salamander strike layers per key.
+@(private)
+STRING_PITCH_CENTS :: [ACOUSTIC_KEY_COUNT]i8{
+	-21, -19, -17, -17, -17, -12, -10, -12,
+	-6, -6, -8, -8, -7, -8, -10, -9,
+	-9, -12, -12, -11, -6, -6, -6, -9,
+	-8, -8, -10, -9, -8, -4, -5, -4,
+	-6, -7, -6, -2, 0, -1, -5, -5,
+	-3, 0, 0, 0, -2, -2, -2, 0,
+	0, 0, 1, 2, 2, 2, 2, 2,
+	4, 4, 5, 3, 4, 5, 8, 9,
+	11, 6, 6, 8, 8, 8, 10, 11,
+	12, 13, 22, 22, 24, 15, 17, 21,
+	22, 24, 25, 30, 34, 35, 56, 60,
+}
+
 @(private)
 ROOM_DELAYS :: [8]int{149, 211, 263, 293, 337, 419, 463, 521}
 @(private)
@@ -77,7 +93,7 @@ acoustic_modes :: proc() -> [ACOUSTIC_MODE_COUNT]String_Mode {
 		key := overtone ? index - ACOUSTIC_KEY_COUNT : index
 		note := key + ACOUSTIC_FIRST_KEY
 		register := f64(key) / (ACOUSTIC_KEY_COUNT - 1)
-		frequency := note_frequency(note)
+		frequency := note_frequency(note) * math.pow_f64(2, f64(STRING_PITCH_CENTS[key]) / 1200)
 		// Stiffness sharpens the second partial without doubling every string.
 		if overtone do frequency *= 2.0006 + 0.003 * register
 		sine, cosine := math.sincos_f64(6.283185307179586 * frequency / ACOUSTIC_RATE)

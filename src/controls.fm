@@ -191,11 +191,12 @@ pointer :: proc(x, y: int, down: bool) {
 }
 
 query: [48]u8
-query_len, builtin_count: int
+query_len, builtin_count, chart_matches: int
 builtin_ids: [256]int
 
 filter_songs :: proc() {
 	book = {}
+	chart_matches = 0
 	text := strings.trim_space(string(query[:query_len]))
 	builtin_count = 0
 	for i in 0..<jazz.lesson_count() {
@@ -210,12 +211,20 @@ filter_songs :: proc() {
 
 found :: proc() -> int {
 	if headless { return builtin_count }
-	return builtin_count + library.results()
+	count := library.results()
+	if query_len > 0 {
+		if library.pending() { return 0 }
+		chart_matches = count
+	}
+	return builtin_count + count
 }
 
 result_id :: proc(index: int) -> int {
-	if index < builtin_count { return builtin_ids[index] }
-	id := library.result(index - builtin_count)
+	// Use the same result snapshot for the row and its click target.
+	if index >= chart_matches && index < chart_matches + builtin_count {
+		return builtin_ids[index - chart_matches]
+	}
+	id := library.result(index < chart_matches ? index : index - builtin_count)
 	if id < 0 { return -1 }
 	return jazz.lesson_count() + id
 }

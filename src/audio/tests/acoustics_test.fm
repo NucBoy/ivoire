@@ -100,7 +100,7 @@ test_acoustics_couples_to_the_pitch_of_an_open_string :: proc(t: ^testing.T) {
 
 @(test)
 test_acoustics_rejects_high_harmonics_that_alias_onto_strings :: proc(t: ^testing.T) {
-	pitch :: 1318.51022765
+	pitch :: 1324.61713772
 	drives := [2]f64{pitch, synth.SAMPLE_RATE / 4 - pitch}
 	ring: [2]f64
 	for frequency, index in drives {
@@ -131,7 +131,7 @@ test_acoustics_pedal_lift_damps_only_released_keys :: proc(t: ^testing.T) {
 	synth.acoustics_strike(&released, 48, false)
 	base, key, damped, pedal: [ACOUSTICS_TEST_BLOCK]synth.Stereo_Frame
 	for block in 0..<40 {
-		acoustics_test_tone(base[:], block * len(base), 130.81278265)
+		acoustics_test_tone(base[:], block * len(base), 130.13450339)
 		key, damped, pedal = base, base, base
 		synth.acoustics_mix(&closed, base[:], false)
 		synth.acoustics_mix(&held, key[:], true)
