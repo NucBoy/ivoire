@@ -18,6 +18,9 @@ Song :: struct {
 Step :: struct {
 	voicings: ^Voicings,
 	beats, bar_offset: f64,
+	anticipation: f64,
+	response: bool,
+	call: int,
 	meter: Meter,
 	cell, next_playable: int,
 }
@@ -258,6 +261,11 @@ parse_chart :: proc(
 	end_measure(&chart)
 	if !chart.ok do return nil, {}
 	steps := chart.steps.data[:chart.steps.count]
+	return steps, chart.opening_meter
+}
+
+@(private)
+index_changes :: proc(steps: []Step) -> bool {
 	first_playable := -1
 	for step, index in steps {
 		if step.voicings != nil {
@@ -266,13 +274,13 @@ parse_chart :: proc(
 		}
 	}
 	// Rest-only charts have no play target and do not receive a practice ID.
-	if first_playable < 0 do return nil, {}
+	if first_playable < 0 do return false
 	next := first_playable
 	for index := len(steps) - 1; index >= 0; index -= 1 {
 		if steps[index].voicings != nil do next = index
 		steps[index].next_playable = next
 	}
-	return steps, chart.opening_meter
+	return true
 }
 
 @(private)
@@ -288,12 +296,14 @@ import_song :: proc(
 	if export.scrambled do music = unscramble(music, scratch)
 	steps, opening_meter := parse_chart(music, export.meter, cache, allocator, scratch)
 	if len(steps) == 0 do return
+	steps = apply_arrangement(steps, &export, scratch)
+	if !index_changes(steps) do return
 
 	name, name_err := strings.clone(export.title, allocator)
 	composer, composer_err := strings.clone(export.composer, allocator)
 	text, join_err := strings.concatenate([]string{export.title, "\n", export.composer}, scratch)
 	if composer_err != .None || join_err != .None do return
-	search_text, search_err := strings.to_lower(text, allocator)
+	search_text, search_err := search_key(text, allocator)
 	saved_steps, steps_err := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
 	_ = collections.append(catalog, Song{

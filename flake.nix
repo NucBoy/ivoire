@@ -41,14 +41,14 @@
     tools = [formula.packages.${system}.default pkgs.clang pkgs.lld pkgs.pigz];
     native = trame.packages.${system}.native-rust;
     bank = pkgs.fetchurl {
-      url = "https://github.com/sachahjkl/ivoire/releases/download/accurate-6.3/ivoire.ivp";
+      url = "https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire.ivp";
       # Use the same hash as the Windows workflow.
-      sha256 = "d5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a";
+      sha256 = "61d66077dbe90da7ca329a340bcc676864244f63442bc7dd71c41aa1f3872d9e";
     };
     vcsl = pkgs.fetchurl {
-      url = "https://github.com/sachahjkl/ivoire/releases/download/vcsl-1/ivoire-vcsl.ivp";
+      url = "https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire-vcsl.ivp";
       # Use the same hash as the Windows workflow.
-      sha256 = "3ddcd4e86bbb53d2a8c2d43e0e7fe51583f9b1a7e7e8e00ce0ddb728d05fac62";
+      sha256 = "43640df28ed3a1badbefcb9cfd5747469b00207962ed0ab8dc14f27d068b8dfd";
     };
     ivoire = pkgs.stdenv.mkDerivation {
       name = "ivoire";
@@ -89,7 +89,7 @@
     };
     formatter.${system} = pkgs.alejandra;
     devShells.${system}.default = pkgs.mkShell {
-      packages = tools ++ hooks.enabledPackages ++ [pkgs.alsa-utils];
+      packages = tools ++ hooks.enabledPackages ++ [pkgs.alsa-utils pkgs.flac];
       buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";

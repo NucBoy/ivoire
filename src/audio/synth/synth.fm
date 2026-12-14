@@ -214,23 +214,35 @@ read_partials :: proc(voice: ^Voice) -> Stereo_Frame {
 }
 
 render :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
+	render_buffer(synth, output, volume, false)
+}
+
+#if #config(IVOIRE_AUDIO_TEST, false) {
+	render_offline :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
+		render_buffer(synth, output, volume, true)
+	}
+}
+
+@(private)
+render_buffer :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int, wait: bool) {
 	for &frame in output do frame = {}
-	mix_voices(synth,output,true)
-	for &tail in synth.tails { mix_release(&tail,output) }
+	mix_voices(synth, output, true, wait)
+	for &tail in synth.tails { mix_release(&tail, output, wait) }
 	acoustics_mix(&synth.room,output,synth.pedal)
-	mix_voices(synth,output,false)
+	mix_voices(synth, output, false, false)
 	master(synth,output,volume)
 }
 
 @(private)
-mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano: bool) {
+mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano, wait: bool) {
 	for &voice in synth.voices {
 		if !voice.active do continue
 		sampled := voice.piano.step > 0
 		if sampled != piano do continue
 		voice.peak = 0
+		reader: Piano_Reader
 		for &frame in output {
-			wave := sampled ? read_piano(&voice.piano) : read_partials(&voice)
+			wave := sampled ? read_piano(&voice.piano, &reader, wait) : read_partials(&voice)
 			gain := f32(voice.level * voice.attack * voice.release)
 			wave.left *= gain
 			wave.right *= gain
@@ -247,6 +259,7 @@ mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano: bool) {
 			voice.attack = min(1.0, voice.attack + voice.attack_step)
 			if voice.released do voice.release *= voice.release_decay
 		}
+		if sampled do close_reader(reader)
 		if voice.steal_frames > 0 do continue
 		finished := sampled && voice.piano.position >= f64(voice.piano.frames-2)
 		if !sampled do finished = voice.partials[0].level < SILENT_GAIN

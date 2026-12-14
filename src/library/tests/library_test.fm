@@ -73,7 +73,8 @@ test_playlists :: proc(t: ^testing.T) {
 	_ = strings.builder_write_string(&builder, "Scale%202=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
 	_ = strings.builder_write_string(&builder,
 		"Scale%203=Test%20Author=Straight=F=n=T54C%20%20D%20%20E7%20%20%20%7CT44F%20%20%20G7%20%20%20T24%7Cx%7Cr%7CT38%7C%20%20%20%7CC%7Cn%7CppZ===")
-	for id in 4..<1460 {
+	_ = strings.builder_write_string(&builder, "Moanin%27=Timmons%20Bobby=Medium%20Swing=F=44=n%20Bb%20%7CF,n%20%20%7Cr%7C%20%20%20%20%7CG7Z===")
+	for id in 5..<1460 {
 		_ = format.write(&builder, "Scale%20{}=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===", id)
 	}
 	_ = strings.builder_write_string(&builder, "Scale%20Playlist>Scale</a>")
@@ -200,6 +201,30 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.pending(), initial_count == 0)
 	if !testing.expect(t, await_load(), "load the HTML export on the worker") do return
 	testing.expect_value(t, library.total(), 1462)
+	testing.expect_value(t,library.style_tempo(6),143)
+	testing.expect_value(t,library.next_playable(6,0),3)
+	testing.expect_value(t,library.call_phrase(6,0,2).notes[0],67)
+	for start in ([2]int{0,5}) {
+		elapsed := 0.0
+		for i in 0..<5 {
+			length, offset, hit := library.performance(6,start+i)
+			testing.expect(t, hit == (i >= 3), "Only the two response chords use one right-hand attack.")
+			testing.expect(t, library.has_call(6,start+i) == (i < 3), "The piano call plays without accompaniment.")
+			if hit {
+				for shift in -6..=5 {
+					left := library.chord(6,start+i,shift).notes
+					right := library.response_phrase(6,start+i,shift).notes[0]
+					testing.expect(t,left[0] >= 54 && left[2] < right && right <= 88,"Both hands fit the keyboard without sharing a note.")
+				}
+			}
+			if i == 4 {
+				testing.expect(t, abs(elapsed-20.0/3)<0.00001 && abs(offset-11.0/3)<0.00001, "F enters on the swung upbeat of four.")
+				testing.expect_value(t, library.bar_offset(6,start+i), 0.0)
+			}
+			elapsed += length
+		}
+		testing.expect(t, abs(elapsed-8)<0.00001, "The two bars keep their length.")
+	}
 	testing.expect_value(t, library.results(), 1462)
 	testing.expect_value(t, library.pending(), false)
 	testing.expect_value(t, library.result(1461), 1461)
@@ -269,6 +294,10 @@ check_import :: proc(t: ^testing.T) {
 	if testing.expect(t, await_result_count(1), "adopt the latest query") {
 		testing.expect_value(t, library.result(0), 0)
 		testing.expect_value(t, library.result(1), -1)
+	}
+	library.search("eTe")
+	if testing.expect(t, await_result_count(1), "search for Été without accents") {
+		testing.expect_value(t, library.result(0), 0)
 	}
 	library.search("Scale 145")
 	if testing.expect(t, await_result_count(11), "match titles in import order") {

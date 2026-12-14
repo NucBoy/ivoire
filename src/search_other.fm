@@ -1,0 +1,8 @@
+#+build !windows
+#module main
+
+#import "trame:platform"
+
+request_search_paste :: proc() -> u64 {
+	return platform.clipboard_request(search.window, .Text)
+}

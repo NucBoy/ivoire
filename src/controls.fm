@@ -4,13 +4,12 @@
 #import "support"
 #import "jazz"
 #import "library"
-#import "std:strings"
 #import "osc"
 #import "takefile"
 #import "trame:i18n"
 
 Action :: enum {
-	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, ClearSearch,
+	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
 	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
 }
@@ -71,12 +70,12 @@ activate :: proc(a: Action, v: int) {
 	case .Menu:
 		halt()
 		p.menu = true
-		query_len = 0
-		filter_songs()
+		reset_search()
 		book.cursor = p.lesson
 		book.reveal = true
 	case .Lesson:
 		halt()
+		cancel_search_input()
 		p.menu = false
 		p.lesson = v
 		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both : .Left }
@@ -92,9 +91,6 @@ activate :: proc(a: Action, v: int) {
 			if tempo > 0 { p.tempo = clamp(tempo, 1, 999) }
 		}
 		update_metronome()
-	case .ClearSearch:
-		query_len = 0
-		filter_songs()
 	case .Shift:
 		halt()
 		p.shift = (p.shift + v + 18) % 12 - 6
@@ -133,6 +129,7 @@ activate :: proc(a: Action, v: int) {
 			p.exporting = takefile.save(take[:p.length], p.duration)
 		}
 	case .Close:
+		if p.menu { cancel_search_input() }
 		p.ports = false
 		p.licence = false
 		p.menu = false
@@ -193,29 +190,10 @@ pointer :: proc(x, y: int, down: bool) {
 	}
 }
 
-query: [48]u8
-query_len, builtin_count, chart_matches: int
-builtin_ids: [256]int
-
-filter_songs :: proc() {
-	book = {}
-	chart_matches = 0
-	text := strings.trim_space(string(query[:query_len]))
-	builtin_count = 0
-	for i in 0..<jazz.lesson_count() {
-		lower, _ := strings.to_lower(song(i), context.temp_allocator)
-		if query_len == 0 || strings.contains(lower, text) {
-			builtin_ids[builtin_count] = i
-			builtin_count += 1
-		}
-	}
-	if !headless { library.search(text) }
-}
-
 found :: proc() -> int {
 	if headless { return builtin_count }
 	count := library.results()
-	if query_len > 0 {
+	if search_query() != "" {
 		if library.pending() { return 0 }
 		chart_matches = count
 	}
@@ -230,23 +208,4 @@ result_id :: proc(index: int) -> int {
 	id := library.result(index < chart_matches ? index : index - builtin_count)
 	if id < 0 { return -1 }
 	return jazz.lesson_count() + id
-}
-
-search_key :: proc(code: int) {
-	if code == 14 {
-		query_len = max(0, query_len - 1)
-		for query_len > 0 && (query[query_len] & 0xc0) == 0x80 { query_len -= 1 }
-		filter_songs()
-		return
-	}
-	navigate_book(code)
-}
-
-search_text :: proc(text: string) {
-	if !p.menu || len(text) == 0 || text[0] < 32 { return }
-	lower, _ := strings.to_lower(text, context.temp_allocator)
-	if query_len + len(lower) > len(query) { return }
-	for i in 0..<len(lower) { query[query_len + i] = lower[i] }
-	query_len += len(lower)
-	filter_songs()
 }

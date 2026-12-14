@@ -6,7 +6,6 @@ fmt :: #import "std:format"
 #import "std:os"
 #import "std:strings"
 time :: #import "std:temporal"
-#import "std:text/utf8"
 #import "trame:draw"
 #import "trame:font"
 #import "trame:platform"
@@ -75,6 +74,8 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 }
 
 window_loop :: proc(window: ^platform.Window) {
+	search.window = window
+	defer search.window = nil
 	chrome_layout := layout_for(window.size, window.dpi_scale)
 	set_title_regions(window, chrome_layout)
 	selector_open := false
@@ -94,14 +95,26 @@ window_loop :: proc(window: ^platform.Window) {
 			chrome_layout = layout
 		}
 		for event in events {
+			logical := event
+			logical.pos /= layout.scale
+			if route_search(logical, layout.size) {
+				#partial switch event.kind {
+				case .Mouse_Press, .Mouse_Release:
+					left_down = event.kind == .Mouse_Press && !event.lost
+					pointer_down = left_down
+					hover_x, hover_y = int(math.floor(logical.pos.x)), int(math.floor(logical.pos.y))
+				case .Mouse_Move:
+					hover_x, hover_y = int(math.floor(logical.pos.x)), int(math.floor(logical.pos.y))
+				case .Mouse_Leave:
+					hover_x, hover_y = -1, -1
+				}
+				continue
+			}
 			#partial switch event.kind {
 			case .Key_Press, .Key_Release:
 				if event.repeat && !p.menu &&
 				!(p.piano_cursor != nil && (event.key == .Up || event.key == .Down)) { continue }
 				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
-			case .Text:
-				bytes, count := utf8.encode_rune(event.text)
-				if count > 0 { search_text(string(bytes[:count])) }
 			case .Mouse_Press, .Mouse_Release:
 				pos := event.pos / layout.scale
 				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
@@ -177,7 +190,7 @@ window_loop :: proc(window: ^platform.Window) {
 		now := now_ms()
 		// MIDI releases and transport deadlines must survive a minimized window.
 		read_ports()
-		if p.menu && book.submit { navigate_book(28) }
+		if p.menu && book.submit { navigate_book(.Return) }
 		tick(now)
 		repaint := platform.take_paint_request(window)
 		if repaint || now >= next_frame {
@@ -187,6 +200,8 @@ window_loop :: proc(window: ^platform.Window) {
 			}
 			next_frame = now + FRAME_INTERVAL_MS
 		}
+		search_sync_cursor()
+		memory.free_all(context.temp_allocator)
 		platform.wait_event(window, clamp(next_frame - now_ms(), 1, 4))
 	}
 }
@@ -245,7 +260,6 @@ run :: proc(options: Options) -> bool {
 	french = language
 	defer i18n.destroy(french)
 	defer i18n.use(nil)
-	if options.test && !test_piano() { return false }
 	font.init(&surface.fonts)
 	defer font.destroy(&surface.fonts)
 	ok: bool
@@ -254,6 +268,9 @@ run :: proc(options: Options) -> bool {
 		_ = os.write_standard_error("Ivoire: cannot load the font.\n")
 		return false
 	}
+	search_init()
+	defer search_destroy()
+	if options.test && !test_piano() { return false }
 
 	window: ^platform.Window
 	defer if window != nil { platform.destroy_window(window) }

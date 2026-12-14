@@ -4,8 +4,8 @@
 #import "library"
 fmt :: #import "std:format"
 #import "trame:draw"
-#import "trame:font"
 #import "trame:i18n"
+#import "trame:platform"
 
 ROW_HEIGHT :: 38
 BOOK_TOP :: 122
@@ -91,25 +91,25 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 	return true
 }
 
-navigate_book :: proc(code: int) {
+navigate_book :: proc(key: platform.Key) {
 	count := found()
 	book.submit = false
 	if count == 0 {
-		book.submit = code == 28 && !headless && library.pending()
+		book.submit = key == .Return && !headless && library.pending()
 		return
 	}
 	v := book_view(count)
-	switch code {
-	case 28:
+	#partial switch key {
+	case .Return:
 		id := result_id(book.cursor)
 		if id >= 0 { activate(.Lesson, id) }
 		return
-	case 103: book.cursor -= 1
-	case 108: book.cursor += 1
-	case 102: book.cursor = 0
-	case 107: book.cursor = count-1
-	case 104: book.cursor -= v.height/ROW_HEIGHT
-	case 109: book.cursor += v.height/ROW_HEIGHT
+	case .Up: book.cursor -= 1
+	case .Down: book.cursor += 1
+	case .Home: book.cursor = 0
+	case .End: book.cursor = count-1
+	case .Page_Up: book.cursor -= v.height/ROW_HEIGHT
+	case .Page_Down: book.cursor += v.height/ROW_HEIGHT
 	case: return
 	}
 	book.reveal = true
@@ -117,20 +117,8 @@ navigate_book :: proc(code: int) {
 }
 
 paint_book :: proc(x, y, height: int) {
+	paint_search()
 	v := book_view(found())
-	if query_len > 0 {
-		draw.push_clip(&surface.drawing, box(x+65,y+67,570,43))
-		text := string(query[:query_len])
-		width := int(font.text_width(&surface.fonts,surface.face,17,text))
-		left := x+66+min(0,565-width)
-		label(left,y+77,17,ink,text)
-		rect(left+width+2,y+78,1,20,0,wine)
-		draw.pop_clip(&surface.drawing)
-		center_label(x+640, y+67, 42, 43, 22, inside(x+640,y+67,42,43) ? wine : quiet, "×")
-		region(x+640,y+67,42,43,.ClearSearch)
-	} else {
-		label(x+66,y+77,17,quiet,i18n.tr("Search by title or composer…"))
-	}
 	draw.push_clip(&surface.drawing, box(v.x,v.y,642,v.height))
 	first := int(book.offset)/ROW_HEIGHT
 	end := min(v.count, (int(book.offset)+v.height+ROW_HEIGHT-1)/ROW_HEIGHT)

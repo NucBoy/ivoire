@@ -1,0 +1,256 @@
+#module main
+
+#import "jazz"
+#import "library"
+time :: #import "std:temporal"
+#import "std:text/utf8"
+#import "trame:draw"
+#import "trame:i18n"
+#import "trame:lucide"
+#import "trame:platform"
+#import "trame:ui"
+
+SEARCH_LIMIT :: 512
+SEARCH_WIDTH :: 660
+SEARCH_HEIGHT :: 43
+SEARCH_ICON_WIDTH :: 40
+
+Search :: struct {
+	field: ui.Line_Edit,
+	state: ui.State,
+	theme: ui.Theme,
+	size: [2]int,
+	window: ^platform.Window,
+	paste_id: u64,
+	paste_task: ui.Task_Slot,
+	captured, hot: bool,
+	cursor: platform.Cursor,
+}
+search: Search
+
+search_init :: proc() {
+	ui.apply_palette(&search.theme, {
+		bg = 0xfff8eaff, panel = paper<<8|0xff, panel2 = 0xe9d2adff,
+		text = ink<<8|0xff, weak = quiet<<8|0xff, border = 0xb09771ff,
+		accent = 0xa57940ff, accent_text = ink<<8|0xff,
+	})
+	ui.theme_set(&search.theme, "cursor", draw.hex(wine<<8|0xff))
+	ui.init(&search.state, &surface.fonts, &search.theme)
+}
+
+search_destroy :: proc() {
+	ui.task_cancel(&search.paste_task)
+	ui.line_edit_destroy(&search.field)
+	ui.destroy(&search.state)
+	ui.theme_destroy(&search.theme)
+}
+
+search_query :: proc() -> string { return ui.line_edit_string(&search.field) }
+
+search_origin :: proc(size: [2]int) -> [2]int {
+	return {(size.x-704)/2+22, (size.y-book_height(size.y))/2+67}
+}
+
+build_search :: proc(size: [2]int, events: []platform.Event = nil) {
+	at := f64(now_ms())
+	if len(events) > 0 && i64(events[0].stamp) > 0 {
+		at = f64(i64(events[0].stamp)) / f64(time.Millisecond)
+	}
+	ui.build_frame(&search.state, {
+		window_size = {f32(size.x), f32(size.y)}, events = events, dt = len(events) == 0 ? 0.016 : 0,
+		base = {font = surface.face, font_size = 17, text_pad = 4},
+		disable_zoom = true, clipboard_set = search_copy,
+		time_ms = at,
+		inactive = search.window != nil && !search.window.focused,
+	}, size, build_search_boxes)
+	search.size = size
+}
+
+build_search_boxes :: proc(size: [2]int) {
+	origin := search_origin(size)
+	ui.next({fixed_x = f32(origin.x), fixed_y = f32(origin.y),
+		fixed_w = SEARCH_WIDTH, fixed_h = SEARCH_HEIGHT, radius = 7})
+	if ui.input_frame("###songbook-search") {
+		if ui.tags("weak") {
+			ui.next({width = ui.px(SEARCH_ICON_WIDTH), height = ui.pct(1), font = ui.lucide_icons(),
+				text_align = .Center, text_pad = 0})
+			ui.build_box({.Draw_Text, .No_Text_Trunc}, lucide.SEARCH+"###search-icon")
+		}
+		if ui.focus_key() == 0 { ui.focus_next_field() }
+		ui.next({width = ui.fill(), height = ui.pct(1)})
+		if ui.tags("bare") {
+			result := ui.line_edit("###query", &search.field, {
+				placeholder = i18n.tr("Search by title or composer…"), placeholder_focused = true,
+				clearable = true, own_menu = true,
+			})
+			if result.changed {
+				search.paste_id = 0
+				filter_songs()
+			}
+		}
+	}
+}
+
+paint_search :: proc() {
+	build_search({screen_w, screen_h})
+	ui.draw_tree(&search.state, &surface.drawing)
+}
+
+reset_search :: proc() {
+	cancel_search_input()
+	ui.line_edit_clear(&search.field)
+	search.field.edited_ms = f64(now_ms())
+	search.field.glide = {}
+	search.field.gliding = false
+	search.state.last_click_key = 0
+	search.size = {}
+	filter_songs()
+}
+
+cancel_search_input :: proc() {
+	search.paste_id = 0
+	ui.task_cancel(&search.paste_task)
+	if search.size != {} && search.captured {
+		build_search(search.size, {{kind = .Frame_Press}})
+	}
+	search.captured = false
+	search.hot = false
+}
+
+search_copy :: proc(text: string) {
+	if search.window != nil { platform.set_clipboard(search.window, text) }
+}
+
+search_sync_cursor :: proc() {
+	cursor := p.menu && (search.hot || search.captured) ? search.state.cursor_request : platform.Cursor.Arrow
+	if cursor == search.cursor { return }
+	platform.set_cursor(search.window, cursor)
+	search.cursor = cursor
+}
+
+search_room :: proc() -> int {
+	return SEARCH_LIMIT - len(search_query()) + abs(search.field.cursor-search.field.mark)
+}
+
+finish_search_paste :: proc(reply: platform.Clipboard_Reply) {
+	if search.paste_id == 0 || reply.id != search.paste_id { return }
+	search.paste_id = 0
+	if !reply.ok || (search.window != nil && !search.window.focused) { return }
+	available := search_room()
+	buffer: [SEARCH_LIMIT]u8
+	at, written := 0, 0
+	// Read a bounded prefix even if the clipboard contains an entire document.
+	for at < min(len(reply.text), 2*SEARCH_LIMIT) && written < available {
+		r, count := utf8.decode_rune_in_string(reply.text[at:])
+		at += count
+		if r == '\r' {
+			if at < len(reply.text) && reply.text[at] == '\n' { at += 1 }
+			r = ' '
+		}
+		if r == '\n' || r == '\t' { r = ' ' }
+		if !search_printable(r) || (r == '�' && count == 1) { continue }
+		bytes, length := utf8.encode_rune(r)
+		if written+length > available { break }
+		copy(buffer[written:written+length], bytes[:length])
+		written += length
+	}
+	if written == 0 { return }
+	text := string(buffer[:written])
+	if text != ui.line_edit_selection(&search.field) {
+		ui.line_edit_insert(&search.field, text)
+		filter_songs()
+	}
+	search.field.edited_ms = f64(now_ms())
+}
+
+search_printable :: proc(r: rune) -> bool { return r >= ' ' && (r < 0x7f || r > 0x9f) }
+
+search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
+	e := event
+	origin := search_origin(size)
+	x, y := f32(origin.x), f32(origin.y)
+	over := e.kind != .Mouse_Leave && e.pos.x >= x && e.pos.x < x+SEARCH_WIDTH &&
+		e.pos.y >= y && e.pos.y < y+SEARCH_HEIGHT
+	captured := search.captured
+	#partial switch e.kind {
+	case .Mouse_Press:
+		if !over || e.button != .Left { return false }
+		search.captured = true
+		search.paste_id = 0
+		// Treat a click on the magnifier as a click before the query.
+		e.pos.x = max(e.pos.x, x+SEARCH_ICON_WIDTH)
+	case .Mouse_Release:
+		if !captured || e.button != .Left { return false }
+		search.captured = false
+	case .Mouse_Move, .Mouse_Leave:
+		if !over && !captured && !search.hot { return false }
+	}
+	search.hot = over
+	build_search(size, {e})
+	return captured || e.kind == .Mouse_Press
+}
+
+route_search :: proc(event: platform.Event, size: [2]int) -> bool {
+	if !p.menu { return false }
+	#partial switch event.kind {
+	case .Key_Press:
+		ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
+		if event.key == .Escape {
+			if !event.repeat { key(1, true) }
+			return true
+		}
+		if event.mods == {} {
+			#partial switch event.key {
+			case .Up, .Down, .Page_Up, .Page_Down: navigate_book(event.key); return true
+			case .Return: if !event.repeat { navigate_book(.Return) }; return true
+			case .Home, .End:
+				if search_query() == "" { navigate_book(event.key); return true }
+			}
+		}
+		if (event.key == .V && event.mods == ctrl) || (event.key == .Insert && event.mods == shift) {
+			if !event.repeat && search.window != nil {
+				search.paste_id = request_search_paste()
+			}
+			return true
+		}
+	case .Text:
+		_, count := utf8.encode_rune(event.text)
+		if !search_printable(event.text) || count > search_room() { return true }
+	case .Clipboard_Data:
+		if search.captured { search.paste_id = 0 }
+		finish_search_paste(event.clipboard)
+		return true
+	case .Mouse_Press, .Mouse_Release, .Mouse_Move, .Mouse_Leave:
+		if search.size != size { build_search(size) }
+		return search_pointer_event(event, size)
+	case .Frame_Press:
+		cancel_search_input()
+		return false
+	case .Key_Release:
+	case:
+		return false
+	}
+	// A keyboard edit must not leave the old word drag active against the new text.
+	if search.captured && event.kind != .Key_Release { cancel_search_input() }
+	cursor, mark := search.field.cursor, search.field.mark
+	build_search(size, {event})
+	if cursor != search.field.cursor || mark != search.field.mark { search.paste_id = 0 }
+	return true
+}
+
+builtin_count, chart_matches: int
+builtin_ids: [256]int
+
+filter_songs :: proc() {
+	book = {}
+	chart_matches = 0
+	text := search_query()
+	builtin_count = 0
+	for i in 0..<jazz.lesson_count() {
+		if search_matches(song(i), text) {
+			builtin_ids[builtin_count] = i
+			builtin_count += 1
+		}
+	}
+	if !headless { library.search(text) }
+}

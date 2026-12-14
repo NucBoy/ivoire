@@ -1,33 +1,49 @@
 #module main
 
 #import "std:strings"
+#import "std:memory"
+#import "library"
 #import "trame:font"
 fmt :: #import "std:format"
 
+search_matches :: proc(text, query: string) -> bool {
+	needle, _ := library.search_key(strings.trim_space(query), context.temp_allocator)
+	if len(needle) == 0 { return true }
+	folded, _ := library.search_key(text, context.temp_allocator)
+	return strings.contains(folded, needle)
+}
+
 search_label :: proc(x, y, width, size: int, color: u32, text: string) {
-	needle := strings.trim_space(string(query[:query_len]))
-	lower, _ := strings.to_lower(text, context.temp_allocator)
-	match := len(needle) > 0 ? strings.index_string(lower, needle) : -1
-	// A case conversion can change the byte length of a Unicode character.
-	if len(lower) != len(text) { match = -1 }
-	start := max(0, match + len(needle) - width / size)
-	if match < 0 { start = 0 }
+	needle, _ := library.search_key(strings.trim_space(search_query()), context.temp_allocator)
+	start := 0
+	if len(needle) > 0 {
+		folded, _ := library.search_key(text, context.temp_allocator)
+		at := strings.index_string(folded, needle)
+		if at >= 0 {
+			// Locate the match in the original UTF-8 before trimming a long label.
+			bounds, err := memory.make_slice_non_zeroed(int, 2*len(text)+1, context.temp_allocator)
+			if err != .None { return }
+			_, _ = library.search_key(text, context.temp_allocator, bounds)
+			start = max(0, min(bounds[at], bounds[at+len(needle)] - width / size))
+		}
+	}
 	for start > 0 && (text[start] & 0xc0) == 0x80 { start -= 1 }
 	shown := short_text(text[start:], width / 5)
-	if start > 0 { shown = fmt.temp("…{}", shown); match += len("…") - start }
+	if start > 0 { shown = fmt.temp("…{}", shown) }
 	for len(shown) > 4 && font.text_width(&surface.fonts, surface.face, f32(size), shown) > f32(width) {
 		shown = short_text(shown, len(shown)-4)
 	}
-	if match >= 0 {
-		folded, _ := strings.to_lower(shown, context.temp_allocator)
+	if len(needle) > 0 {
+		offsets: [512]int
+		folded, _ := library.search_key(shown, context.temp_allocator, offsets[:])
 		cursor := 0
 		for cursor < len(folded) {
 			at := strings.index_string(folded[cursor:], needle)
 			if at < 0 { break }
 			cursor += at
-			left := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:cursor]))
+			left := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:offsets[cursor]]))
 			cursor += len(needle)
-			right := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:cursor]))
+			right := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:offsets[cursor]]))
 			rect(x+left-1, y-1, right-left+3, size+5, 3, 0xf3cb79)
 		}
 	}

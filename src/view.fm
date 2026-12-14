@@ -160,12 +160,18 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	tempo := p.suggested_tempo ? fmt.temp("≈{} bpm", p.tempo) : fmt.temp("{} bpm", p.tempo)
 	adjust(w-198, 79, 154, tempo, .Tempo, 5)
 	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
-	engrave(48, 132, 22, wine, short_text(c.function == "" ? c.symbol : c.function, 25))
+	caption := c.function == "" ? c.symbol : c.function
+	if p.hand != .Left && c.notes[0] == 0 && melody(p.step)[0] != 0 {
+		caption = p.in_french ? "Appel" : "Call"
+	}
+	engrave(48, 132, 22, wine, short_text(caption, 25))
 	hand_selection(w-566)
 	transport_keys(w-284, 130)
 	limit := (w-620)/9
 	tip := c.tip
-	if p.lesson >= jazz.lesson_count() && c.notes[0] == 0 {
+	if p.hand != .Left && c.notes[0] == 0 && melody(p.step)[0] != 0 {
+		tip = p.in_french ? "Main droite seule" : "Right hand only"
+	} else if p.lesson >= jazz.lesson_count() && c.notes[0] == 0 {
 		tip = p.in_french ? "Silence" : "Rest"
 		if p.mode == .Idle {
 			tip = p.in_french ? "Jouez l’accord suivant" : "Play the next change"
@@ -200,9 +206,9 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		}
 	}
 	label(w-566, 174, 14, p.hand == .Left || p.matched ? quiet : 0x31634e, notes)
-	if p.hand != .Left && !p.matched && c.notes[0] != 0 {
+	if p.hand != .Left && !p.matched && melody(p.step)[0] != 0 {
 		hint := p.in_french ? "Une note à la fois" : "One note at a time"
-		if p.hand == .Both { hint = p.in_french ? "Gardez l’accord enfoncé" : "Hold the chord down" }
+		if p.hand == .Both && c.notes[0] != 0 { hint = p.in_french ? "Gardez l’accord enfoncé" : "Hold the chord down" }
 		label(w-424, 174, 14, quiet, hint)
 	}
 	n := steps()
@@ -226,6 +232,9 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		}
 		size := len(ch.symbol) > 6 && cw < 145 ? 19 : 26
 		text := short_text(ch.symbol, max(8,(cw-8)/11))
+		if p.hand != .Left && ch.notes[0] == 0 && melody(idx)[0] != 0 {
+			text = p.in_french ? "Appel" : "Call"
+		}
 		width := int(font.text_width(&surface.fonts,serif,f32(size),text))
 		engrave(x+(cw-width)/2, 202, size, current ? wine : ink, text)
 		staff(x,cw,idx,ch,current)
@@ -256,10 +265,6 @@ overlay :: proc(w, h: int) {
 		return
 	}
 	engrave(x + 24, y + 16, 32, ink, i18n.tr("Songbook"))
-	rect(x + 22, y + 67, 660, 43, 9, 0xffffff)
-	rect(x+37, y+80, 14, 14, 7, quiet)
-	rect(x+39, y+82, 10, 10, 5, 0xffffff)
-	for i in 0..<6 { rect(x+48+i, y+91+i, 2, 2, 1, quiet) }
 	paint_book(x, y, height)
 }
 

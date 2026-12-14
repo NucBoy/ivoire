@@ -31,7 +31,7 @@ Amber marks the target. Red warns of a note outside the chord.
 When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
 Select **Play chord** to hear one chord or **Loop** to hear the sequence.
-Select **Right hand** to play a study derived from each chord. Follow the green notes with **8**, **9** and **0**.
+Select **Right hand** to play a study. Follow the green notes with **8**, **9** and **0**.
 For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
@@ -44,12 +44,17 @@ Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at ev
 To use a different collection for one session, launch Ivoire with that export.
 Type a title or composer in **Songbook**. Gold marks the matching text.
 Scroll with the wheel or drag the scrollbar. Use **↑** and **↓** to select a chart. Press **Enter** to open it.
-Use **Home** and **End** to reach the first and last results. Select **×** to clear the search.
+Use **←** and **→** to edit the search. Press **Ctrl+A** to replace it. Select **×** to clear it.
+With an empty search, **Home** and **End** reach the first and last results.
+Search ignores case, common Latin accents and apostrophes.
 Imported sequences follow the written order, chord spacing and meter.
 Ivoire uses the chart tempo when available. **≈** marks a practice tempo when the chart has no tempo.
 The demonstration keeps written rests and meter changes. The metronome follows the same audio clock.
 On swing charts, the right hand delays offbeat eighth notes.
 The right hand plays a study based on the chord changes. The export contains no original melody.
+For Bobby Timmons’ **Moanin’**, choose **Both hands** and start **Loop** at the first **Call**.
+The matching swing chart includes a piano exercise with an opening pickup, four calls and syncopated responses.
+It uses the trio’s approximate pulse of 143 bpm when the export has no tempo.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 
 ## MIDI and OSC
@@ -103,3 +108,6 @@ The Yamaha C5 uses [Accurate Salamander 6.3](https://www.ir.isas.jaxa.jp/~cyamau
 See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
 Play lower on a key or increase MIDI velocity for a harder attack.
 Keep both included banks, `ivoire.ivp` and `ivoire-vcsl.ivp`, beside the executable.
+The banks contain 505 MB of lossless FLAC recordings. Ivoire keeps the attacks in memory and decodes the rest during playback.
+To rebuild the banks, set `IVOIRE_BANK` and `IVOIRE_VCSL` to the original IVP1 and IVP2 files.
+Run `./build.sh banks` in the Nix development shell with FLAC 1.5.0.

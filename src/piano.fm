@@ -119,9 +119,12 @@ phrase :: proc(step: int) -> jazz.Phrase {
 }
 
 imported_phrase :: proc(id, step, count, shift: int) -> jazz.Phrase {
+	if library.has_call(id,step) { return library.call_phrase(id,step,shift) }
 	previous := library.chord(id, step - 1, shift)
 	next := library.chord(id, (step + 1) % count, shift)
-	return jazz.chart_phrase(previous, library.chord(id, step, shift), next, library.beats(id, step), library.swing(id))
+	beats, _, response := library.performance(id, step)
+	if response { return library.response_phrase(id,step,shift) }
+	return jazz.chart_phrase(previous, library.chord(id, step, shift), next, beats, library.swing(id))
 }
 
 demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
@@ -140,11 +143,10 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 		return cell
 	}
 	id := request.lesson - jazz.lesson_count()
-	cell.quarters = library.beats(id, step)
+	cell.quarters, cell.bar_offset, _ = library.performance(id, step)
 	cell.beats = max(1, library.meter_at(id, step))
 	cell.beat_unit = max(1, library.meter_denominator_at(id, step))
-	cell.bar_offset = library.bar_offset(id, step)
-	if request.hand != .Left && !library.is_rest(id, step) {
+	if request.hand != .Left && (!library.is_rest(id, step) || library.has_call(id,step)) {
 		cell.phrase = imported_phrase(id, step, request.count, request.shift)
 	}
 	return cell
@@ -262,7 +264,7 @@ halt :: proc() {
 	if p.mode == .Example || p.mode == .Sequence {
 		if position, ok := audio.demo_position(p.demo_id); ok { p.step = position.step }
 		if p.lesson >= jazz.lesson_count() {
-			next := library.next_playable(p.lesson - jazz.lesson_count(), p.step)
+			next := practice_step()
 			if next >= 0 { p.step = next }
 		}
 		p.demo_id = 0
@@ -274,6 +276,7 @@ halt :: proc() {
 
 blur :: proc() {
 	p.piano_cursor = nil
+	cancel_search_input()
 	book.drag = false
 	book.submit = false
 	p.pedal = false
@@ -300,10 +303,7 @@ key :: proc(code: int, down: bool) {
 		blur()
 		return
 	}
-	if p.menu {
-		if down { search_key(code) }
-		return
-	}
+	if p.menu { return }
 	if p.licence || p.ports { return }
 	if code == 57 {
 		if down { activate(.Pedal, 0) }
@@ -371,7 +371,7 @@ halt_finished_example :: proc() {
 	p.mode = .Idle
 	p.demo_id = 0
 	if p.lesson >= jazz.lesson_count() {
-		next := library.next_playable(p.lesson - jazz.lesson_count(), p.step)
+		next := practice_step()
 		if next >= 0 { p.step = next }
 	}
 	update_metronome()

@@ -20,7 +20,7 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 	if !stage_windows_banks(banks[:], "build") { return false }
 	switch args[0] {
 	case "test":
-		return test()
+		return test(trame)
 	case "screenshot":
 		path := len(args) == 2 ? args[1] : SCREENSHOT
 		return offscreen(path)
@@ -46,6 +46,9 @@ prepare_windows :: proc(trame: string) -> bool {
 }
 
 build_windows :: proc(trame, program: string, release: bool = false) -> bool {
+	decoder := fmt.temp("{}.bank.obj", program)
+	defer os.remove(decoder)
+	if !compile_decoder_windows(decoder, release) { return false }
 	plan := toolbox.formula_build_plan({
 		pkg = "src",
 		out = program,
@@ -53,6 +56,7 @@ build_windows :: proc(trame, program: string, release: bool = false) -> bool {
 		release = release,
 		windows_gui = release,
 		windows_system32 = release,
+		extra_libs = {decoder},
 	})
 	resource := fmt.temp("{}.res", plan.obj_path)
 	defer os.remove(plan.obj_path)
@@ -68,6 +72,28 @@ build_windows :: proc(trame, program: string, release: bool = false) -> bool {
 		return false
 	}
 	return true
+}
+
+compile_decoder_windows :: proc(object: string, release: bool = false) -> bool {
+	return execute({"cl.exe", "/nologo", "/c", "/MT", "/std:c11", "/experimental:c11atomics",
+		release ? "/O2" : "/Od", fmt.temp("/Fo{}", object), DECODER_SOURCE})
+}
+
+test_audio_windows :: proc(trame: string) -> bool {
+	program :: "build/ivoire-audio-tests.exe"
+	decoder :: "build/ivoire-audio-tests.bank.obj"
+	defer os.remove(decoder)
+	if !compile_decoder_windows(decoder) { return false }
+	plan := toolbox.formula_build_plan({
+		pkg = "src/audio/tests",
+		out = program,
+		root = trame,
+		test = true,
+		defines = {"IVOIRE_AUDIO_TEST=true"},
+		extra_libs = {decoder},
+	})
+	defer os.remove(plan.obj_path)
+	return execute(plan.compile_cmd) && execute(plan.link_cmd) && execute({program})
 }
 
 stage_windows_banks :: proc(banks: []Audio_Bank, directory: string) -> bool {
@@ -119,6 +145,7 @@ package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},
 		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
 		{"src/assets/Salamander-LICENSE.txt", "licenses/Salamander-LICENSE.txt"},
+		{"src/assets/dr_flac-LICENSE.txt", "licenses/dr_flac-LICENSE.txt"},
 		{"build/D3D12/LICENSE-Agility-SDK.txt", "licenses/LICENSE-Agility-SDK.txt"},
 		{fmt.temp("{}/LICENSE", formula_root), "licenses/Formula-LICENSE.txt"},
 		{fmt.temp("{}/LICENSE", trame), "licenses/Trame-LICENSE.txt"},

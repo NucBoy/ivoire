@@ -17,11 +17,11 @@ jobs:
     timeout-minutes: 40
     env:
       TRAME: build/trame-src
-      BANK_URL: https://github.com/sachahjkl/ivoire/releases/download/accurate-6.3/ivoire.ivp
-      VCSL_URL: https://github.com/sachahjkl/ivoire/releases/download/vcsl-1/ivoire-vcsl.ivp
+      BANK_URL: https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire.ivp
+      VCSL_URL: https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire-vcsl.ivp
       # Use the same hashes as the Nix flake.
-      BANK_SHA256: 'd5f2e6e875d9d9b41d0ec840060cd5b5bf6fde2d8d5c8aabee8a9ea1c5c2b80a'
-      VCSL_SHA256: '3ddcd4e86bbb53d2a8c2d43e0e7fe51583f9b1a7e7e8e00ce0ddb728d05fac62'
+      BANK_SHA256: '61d66077dbe90da7ca329a340bcc676864244f63442bc7dd71c41aa1f3872d9e'
+      VCSL_SHA256: '43640df28ed3a1badbefcb9cfd5747469b00207962ed0ab8dc14f27d068b8dfd'
     steps:
       - uses: actions/checkout@v4
 

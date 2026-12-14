@@ -1,0 +1,40 @@
+#+build windows
+#module main
+
+#import "std:memory"
+#import "std:os"
+#import "trame:platform"
+#import "trame:ui"
+
+search_paste_serial: u64
+
+request_search_paste :: proc() -> u64 {
+	if search.window.offscreen { return platform.clipboard_request(search.window, .Text) }
+	// Trame's Windows request reads the clipboard before it queues the reply.
+	job := memory.new(platform.Clipboard_Reply, os.heap_allocator()) or_else nil
+	if job == nil { return 0 }
+	search_paste_serial += 1
+	id := search_paste_serial
+	job.id = id
+	ui.task_latest(&search.state, &search.paste_task, read_search_clipboard, deliver_search_clipboard, job, free_search_clipboard)
+	return id
+}
+
+read_search_clipboard :: proc(data: rawptr) {
+	reply := (^platform.Clipboard_Reply)(data)
+	// OpenClipboard accepts a null handle for reading. The worker does not need the app window.
+	ownerless: platform.Window
+	reply.text = platform.get_clipboard(&ownerless, os.heap_allocator())
+	reply.ok = reply.text != ""
+}
+
+deliver_search_clipboard :: proc(data: rawptr, _: u64) {
+	finish_search_paste((^platform.Clipboard_Reply)(data)^)
+	free_search_clipboard(data)
+}
+
+free_search_clipboard :: proc(data: rawptr) {
+	reply := (^platform.Clipboard_Reply)(data)
+	memory.free(reply.text, os.heap_allocator())
+	memory.free(reply, os.heap_allocator())
+}

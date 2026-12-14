@@ -39,7 +39,7 @@ For these queries, the result index is the song ID in import order.
 The initial query is empty.
 
 For other queries, `search(query)` sends a request to the worker.
-Search matches a trimmed, case-insensitive substring of the title or composer. Accents remain significant.
+Search ignores case, common Latin accents and apostrophes. Spaces also match hyphens and dashes.
 A nonblank query longer than 512 bytes gives no results.
 A new query invalidates the previous result set. The worker can skip or stop older requests.
 
@@ -61,7 +61,10 @@ For example, two equal cells in 5/4 give three beats and two beats. Cells in the
 If a bar has more events than beats, the practice sequence keeps every event and uses the written proportions.
 Leading blanks and empty bars take no time. Alternate chords take no space.
 Beat slashes hold the preceding chord or rest. A slash at the start of a measure carries it into that measure.
-N.C. is a timed rest. A chart with only rests has no play target and receives no ID.
+N.C. silences the accompaniment. A chart with only rests has no play target and receives no ID.
+The opening of Bobby Timmons’ Moanin’ has a piano call over the N.C. steps in the matching swing chart.
+The exercise adds a three-beat pickup. Each subsequent pair of measures lasts eight beats.
+`performance(id, step)` gives the played duration, offset and response flag. The F response anticipates the downbeat by a third of a beat.
 It does not perform repeat brackets, numbered endings, codas or other jumps.
 It does not use the export's playback transposition.
 

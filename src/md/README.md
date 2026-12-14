@@ -28,6 +28,10 @@ levels across sampled keys without flattening the dynamics of the performance. A
 restrike can meet a string still in motion. Preserve part of that decay rather than restarting
 the same isolated attack. Keep MIDI velocity under the player's control.
 
+Store the two banks as lossless FLAC. Keep random access to each recording and prime the
+attack before playback. Decode ahead off the mixer. Do not expand whole banks to disk or
+reserve their full decoded size in physical memory. Preserve every stereo sample and index field.
+
 Use Accurate Salamander 6.3 for the Yamaha C5. Preserve its recorded stereo envelopes, sample
 rates, key tuning and level corrections. Select an actual strike at each velocity. Mixing different
 strikes introduces phase cancellation as the strings drift. Let bass notes ring beyond seven seconds.
@@ -47,6 +51,15 @@ new attacks. Use a single right-hand note for changes of one quarter or less in 
 and playback. Swing the offbeat on whole beats only when the chart names a swing style.
 Start a demonstration at the selected change's position in the bar. Accent the first beat of each bar.
 Mark an inferred practice tempo with ≈ until the player sets a speed. An export can specify a style without a tempo.
+Keep the written grid separate from performance timing. In the 1958 arrangement of Bobby
+Timmons' Moanin', the ensemble answers on beat three and the swung upbeat of four
+([Kyle Punt, recital notes](https://scholarworks.uni.edu/etd/1213)). The grid puts F on the next
+downbeat. Anticipate that attack only for the matching stop-time figure. Give each response
+one right-hand attack. Do not shift the metronome, bridge or solo changes.
+N.C. silences the accompaniment, not the soloist. For the matching opening, model the trio's
+pickup and answer as a piano exercise. The preview of The Best of Bobby Timmons gives a
+roughly 420 ms pulse. Keep a supplied tempo. Split the call into playable gestures and
+leave the left hand silent during them. The pickup precedes the first full bar.
 Mix the wooden click after the instrument voices. Only note events go to takes and MIDI output.
 Keep the Songbook local. Discover the player's installed collection at startup when no export is specified.
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.
@@ -66,6 +79,12 @@ Enter cannot open a stale result during fast typing. For a search, wait for the 
 put full charts before bundled excerpts. Keep the lesson order when browsing without a filter.
 Show the matching text in context, even near
 the end of a long title. The Songbook uses the same immediate drawing surface as the piano.
+Treat the search field as an editor from the moment the Songbook opens. Preserve the typed
+case and keep the caret visible. Keep selection and undo history separate from the result cursor.
+Use Trame's single-line editor. Route text editing before piano shortcuts. Up and Down move
+between results. Left and Right edit the query. Keep clipboard access off the interface thread.
+Ignore case, accents and punctuation variants when matching titles. Map each match back to
+the original text so the highlight stays aligned with accents and apostrophes.
 Constant row height lets the view address any visible row directly from a pixel offset without
 measuring other rows. Clip partial rows. Use the same offset for drawing, hit testing and the thumb.
 Keep the keyboard cursor separate from the open chart and reset it when the query changes.

@@ -13,7 +13,7 @@ test_acoustic_registers :: proc(t: ^testing.T) {
 		mixer: synth.Synth
 		synth.start_voice(&mixer,69,94,instrument)
 		wave := attacks[i][:]
-		synth.render(&mixer,wave,80)
+		synth.render_offline(&mixer,wave,80)
 		pitch := spectral_amplitude(wave,440)
 		adjacent := max(spectral_amplitude(wave,415.3),spectral_amplitude(wave,466.16))
 		testing.expect(t,pitch > 3*adjacent,"A4 stays in tune when the sample naming convention changes.")
@@ -26,7 +26,7 @@ test_acoustic_registers :: proc(t: ^testing.T) {
 			testing.expect(t,difference > 0.05*energy(wave),"Each instrument plays its own attack.")
 		}
 		synth.release_voice(&mixer,69)
-		synth.render(&mixer,wave[:480],80)
+		synth.render_offline(&mixer,wave[:480],80)
 		testing.expect(t,energy(wave[:480]) > 0,"Releasing the key leaves a tail.")
 	}
 }
@@ -38,8 +38,8 @@ test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
 	synth.start_voice(&soft, 72, 28, 0)
 	synth.start_voice(&hard, 72, 116, 0)
 	soft_wave, hard_wave: [4800]synth.Stereo_Frame
-	synth.render(&soft, soft_wave[:], 100)
-	synth.render(&hard, hard_wave[:], 100)
+	synth.render_offline(&soft, soft_wave[:], 100)
+	synth.render_offline(&hard, hard_wave[:], 100)
 	testing.expect(t, energy(hard_wave[:]) > 15 * energy(soft_wave[:]), "Velocity changes the amplitude.")
 	fundamental :: 523.2511306011972
 	soft_brightness := spectral_amplitude(soft_wave[:], 3 * fundamental) / spectral_amplitude(soft_wave[:], fundamental)
@@ -65,7 +65,7 @@ test_piano_strike_layers :: proc(t: ^testing.T) {
 		mixer: synth.Synth
 		wave: [2400]synth.Stereo_Frame
 		synth.start_voice(&mixer,60,velocity,0)
-		synth.render(&mixer,wave[:],100)
+		synth.render_offline(&mixer,wave[:],100)
 		level := energy(wave[:])
 		testing.expect(t,level > previous,"A harder strike must not lose energy at a layer boundary.")
 		previous = level
@@ -80,7 +80,7 @@ test_piano_pitch_and_extremes :: proc(t: ^testing.T) {
 	for note in notes {
 		mixer: synth.Synth
 		synth.start_voice(&mixer, note, 112, 0)
-		synth.render(&mixer, wave[:], 100)
+		synth.render_offline(&mixer, wave[:], 100)
 		testing.expect(t, energy(wave[:]) > 0.1, "The piano sounds across the MIDI range.")
 		if note == 68 || note == 70 {
 			expected := 440.0 * math.pow_f64(2.0, f64(note - 69) / 12.0)
@@ -94,7 +94,7 @@ test_piano_pitch_and_extremes :: proc(t: ^testing.T) {
 	synth.start_voice(&mixer, 60, 0, 0)
 	synth.start_voice(&mixer, 60, 128, 0)
 	synth.start_voice(&mixer, 60, 100, 6)
-	synth.render(&mixer, wave[:], 100)
+	synth.render_offline(&mixer, wave[:], 100)
 	testing.expect_value(t, energy(wave[:]), 0.0)
 }
 
@@ -104,19 +104,19 @@ test_polyphony_and_release :: proc(t: ^testing.T) {
 	synth.start_voice(&mixer, 57, 110, 2)
 	synth.start_voice(&mixer, 64, 110, 2)
 	notes: [4800]synth.Stereo_Frame
-	synth.render(&mixer, notes[:], 100)
+	synth.render_offline(&mixer, notes[:], 100)
 	high :: 329.62755691287
 	testing.expect(t, spectral_amplitude(notes[:], 220) > 30, "The lower note is present.")
 	testing.expect(t, spectral_amplitude(notes[:], high) > 30, "The higher note is present.")
 
 	synth.release_voice(&mixer, 57)
-	synth.render(&mixer, notes[:], 100)
-	synth.render(&mixer, notes[:], 100)
+	synth.render_offline(&mixer, notes[:], 100)
+	synth.render_offline(&mixer, notes[:], 100)
 	testing.expect(t, spectral_amplitude(notes[:], 220) < 3, "The lower note has decayed.")
 	testing.expect(t, spectral_amplitude(notes[:], high) > 30, "The higher note is still held.")
 
 	synth.clear_voices(&mixer)
-	synth.render(&mixer, notes[:], 100)
+	synth.render_offline(&mixer, notes[:], 100)
 	testing.expect_value(t, energy(notes[:]), 0.0)
 }
 
@@ -127,7 +127,7 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 	for instrument in 0..<len(wave) {
 		mixer: synth.Synth
 		synth.start_voice(&mixer, 69, 106, instrument)
-		synth.render(&mixer, wave[instrument][:], 100)
+		synth.render_offline(&mixer, wave[instrument][:], 100)
 	}
 
 	rhodes_fundamental := spectral_amplitude(wave[1][:], 440)
@@ -138,9 +138,9 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 
 	mixer: synth.Synth
 	synth.start_voice(&mixer, 69, 106, 2)
-	synth.render(&mixer, wave[0][:], 100)
-	synth.render(&mixer, wave[1][:], 50)
-	synth.render(&mixer, wave[2][:], 0)
+	synth.render_offline(&mixer, wave[0][:], 100)
+	synth.render_offline(&mixer, wave[1][:], 50)
+	synth.render_offline(&mixer, wave[2][:], 0)
 	testing.expect(t, energy(wave[1][2000:]) < 0.28 * energy(wave[0][2000:]), "Half volume halves the amplitude.")
 	testing.expect(t, energy(wave[2][2000:]) < 0.00001, "Muted volume decays to silence.")
 }
@@ -152,14 +152,14 @@ test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
 	synth.start_voice(&piano, 72, 112, 0)
 	synth.start_voice(&organ, 72, 112, 2)
 	piano_wave, organ_wave: [4800]synth.Stereo_Frame
-	synth.render(&piano, piano_wave[:], 100)
-	synth.render(&organ, organ_wave[:], 100)
+	synth.render_offline(&piano, piano_wave[:], 100)
+	synth.render_offline(&organ, organ_wave[:], 100)
 
 	piano_attack := energy(piano_wave[1200:])
 	organ_attack := energy(organ_wave[1200:])
 	for _ in 0..<10 {
-		synth.render(&piano, piano_wave[:], 100)
-		synth.render(&organ, organ_wave[:], 100)
+		synth.render_offline(&piano, piano_wave[:], 100)
+		synth.render_offline(&organ, organ_wave[:], 100)
 	}
 	testing.expect(t, energy(piano_wave[1200:]) < 0.4 * piano_attack, "A piano note decays while held.")
 	testing.expect(t, energy(organ_wave[1200:]) > 0.9 * organ_attack, "An organ note sustains while held.")
@@ -171,11 +171,11 @@ test_piano_damper_release :: proc(t: ^testing.T) {
 	held, damped: synth.Synth
 	held_wave, damped_wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&held, 48, 96, 0)
-	synth.render(&held, held_wave[:], 100)
+	synth.render_offline(&held, held_wave[:], 100)
 	damped = held
 	synth.release_voice(&damped, 48)
-	synth.render(&held, held_wave[:], 100)
-	synth.render(&damped, damped_wave[:], 100)
+	synth.render_offline(&held, held_wave[:], 100)
+	synth.render_offline(&damped, damped_wave[:], 100)
 	testing.expect_value(t, damped_wave[0].left, held_wave[0].left)
 	testing.expect_value(t, damped_wave[0].right, held_wave[0].right)
 	testing.expect(t, energy(damped_wave[:240]) > 0.5 * energy(held_wave[:240]), "The damper fades the current sound.")
@@ -183,7 +183,7 @@ test_piano_damper_release :: proc(t: ^testing.T) {
 
 	// The interface delays note-off until the pedal lifts.
 	synth.release_voice(&held, 48)
-	for _ in 0..<55 do synth.render(&held, held_wave[:], 100)
+	for _ in 0..<55 do synth.render_offline(&held, held_wave[:], 100)
 	testing.expect_value(t, energy(held_wave[:]), 0.0)
 }
 
@@ -193,9 +193,9 @@ test_piano_stops_at_end_of_take :: proc(t: ^testing.T) {
 	mixer: synth.Synth
 	wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&mixer, 21, 92, 0)
-	for _ in 0..<90 do synth.render(&mixer, wave[:], 100)
+	for _ in 0..<90 do synth.render_offline(&mixer, wave[:], 100)
 	testing.expect(t, energy(wave[:]) > 0.001, "A held low note still sounds after nine seconds.")
-	for _ in 0..<240 do synth.render(&mixer, wave[:], 100)
+	for _ in 0..<240 do synth.render_offline(&mixer, wave[:], 100)
 	testing.expect_value(t, energy(wave[:]), 0.0)
 }
 
@@ -205,17 +205,17 @@ test_dense_chord_stays_in_range :: proc(t: ^testing.T) {
 	mixer: synth.Synth
 	for note in 21..<85 do synth.start_voice(&mixer, note, 127, 0)
 	wave: [480]synth.Stereo_Frame
-	synth.render(&mixer, wave[:], 100)
+	synth.render_offline(&mixer, wave[:], 100)
 	control := mixer
 	synth.start_voice(&mixer, 108, 127, 0)
-	synth.render(&control, wave[:], 100)
+	synth.render_offline(&control, wave[:], 100)
 	uninterrupted := wave[0]
 	previous: [1]synth.Stereo_Frame
-	synth.render(&mixer, previous[:], 100)
+	synth.render_offline(&mixer, previous[:], 100)
 	testing.expect(t, abs(previous[0].left - uninterrupted.left) < 0.03, "Stealing a voice avoids a left channel step.")
 	testing.expect(t, abs(previous[0].right - uninterrupted.right) < 0.03, "Stealing a voice avoids a right channel step.")
 
-	synth.render(&mixer, wave[:], 100)
+	synth.render_offline(&mixer, wave[:], 100)
 	peak := f32(0)
 	for frame in wave {
 		testing.expect(t, abs(frame.left) <= 1 && abs(frame.right) <= 1, "Mixed samples stay inside full scale.")

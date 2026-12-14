@@ -132,7 +132,13 @@ chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	if step < 0 || step >= count(id) do return {}
 	voicings := songs[id].steps[step].voicings
 	if voicings == nil do return {symbol = "N.C."}
-	return voicings[pitch_class(transpose)]
+	result := voicings[pitch_class(transpose)]
+	cell := songs[id].steps[step]
+	if cell.response {
+		shift := response_shift(transpose)
+		result.notes = {(cell.anticipation > 0 ? 57 : 58)+shift, (cell.anticipation > 0 ? 60 : 62)+shift, 65+shift, 0}
+	}
+	return result
 }
 
 is_rest :: proc(id: int, step: int) -> bool {
@@ -304,7 +310,7 @@ import_worker :: proc() {
 		current.revision = request.revision
 		current.count = 0
 		if request.length > 0 {
-			needle, err := strings.to_lower(string(request.bytes[:request.length]), temporary)
+			needle, err := search_key(string(request.bytes[:request.length]), temporary)
 			if err == .None {
 				for song, id in songs {
 					// Limit the scan work left behind by a newer request.

@@ -1,0 +1,124 @@
+#module ivoiretool
+
+fmt :: #import "std:format"
+#import "std:os"
+
+BANK_INDEX_START :: 4096
+BANK_ENTRY_SIZE :: 24
+BANK_INSTRUMENT_SIZE :: 88 * 20 * BANK_ENTRY_SIZE
+
+Bank_Recording :: struct {
+	source, frames, destination: i32,
+}
+
+generate_banks :: proc() -> bool {
+	banks, ok := audio_banks()
+	if !ok do return false
+	for bank, index in banks {
+		if !generate_bank(bank, index == 1) {
+			_ = os.write_standard_error(fmt.temp("{}: bank generation failed.\n", bank.name))
+			return false
+		}
+	}
+	return true
+}
+
+generate_bank :: proc(bank: Audio_Bank, vcsl: bool) -> bool {
+	source, open_error := os.open(bank.source)
+	if open_error != .None do return false
+	defer _ = os.close(source)
+	source_size, size_error := os.file_size(source)
+	if size_error != .None do return false
+
+	storage: [BANK_INDEX_START + 3 * BANK_INSTRUMENT_SIZE]u8
+	header := storage[:BANK_INDEX_START + (vcsl ? 3 : 1) * BANK_INSTRUMENT_SIZE]
+	n, read_error := os.read(source, header)
+	if read_error != .None || n != len(header) do return false
+	if string(header[:4]) != (vcsl ? "IVP2" : "IVP1") do return false
+	header[3] = vcsl ? '4' : '3'
+
+	stage, stage_error := os.make_directory_temp("build", ".ivoire-encode-*", context.temp_allocator)
+	if stage_error != .None do return false
+	defer os.remove_all(stage)
+	encoded := fmt.temp("{}/take.flac", stage)
+	temporary_bank := fmt.temp("{}/{}", stage, bank.name)
+	if !write_compressed_bank(temporary_bank, bank.source, source_size, encoded, header) do return false
+
+	destination := fmt.temp("build/{}", bank.name)
+	if os.rename(temporary_bank, destination) != .None do return false
+	_ = os.write_standard_output(fmt.temp("{}\n", destination))
+	return true
+}
+
+write_compressed_bank :: proc(path, source: string, source_size: i64, encoded: string, header: []u8) -> bool {
+	output, open_error := os.open(path, {.Write, .Create})
+	if open_error != .None do return false
+	defer _ = os.close(output)
+	if !write_bank_bytes(output, header) do return false
+	recordings: [3 * 88 * 20]Bank_Recording
+	count := 0
+	offset := i64(len(header))
+	for at := BANK_INDEX_START; at < len(header); at += BANK_ENTRY_SIZE {
+		entry := transmute(^[6]i32) &header[at]
+		start, frames := entry[0], entry[1]
+		if start == 0 && frames == 0 do continue
+		if start < i32(len(header)) || start % 4 != 0 || frames < 4 ||
+			i64(start) + 4 * i64(frames) > source_size do return false
+
+		found := false
+		for recording in recordings[:count] {
+			if recording.source == start && recording.frames == frames {
+				entry[0] = recording.destination
+				found = true
+				break
+			}
+		}
+		if found do continue
+		if offset > 2147483647 do return false
+		recordings[count] = {start, frames, i32(offset)}
+		count += 1
+		entry[0] = i32(offset)
+		bytes := encode_recording(source, encoded, start, frames, output)
+		if bytes == 0 do return false
+		offset += bytes
+	}
+
+	_, seek_error := os.seek(output, 0, .Start)
+	return seek_error == .None && write_bank_bytes(output, header)
+}
+
+encode_recording :: proc(source, encoded: string, start, frames: i32, output: os.File) -> i64 {
+	defer os.remove(encoded)
+	// Each seek point starts a cache page. The playback rate stays in the bank index.
+	if !execute({"flac", "-s", "-8", "-V", "--no-padding", "--no-preserve-modtime", "-b", "4096",
+		"-S", "0.1706667s", "--force-raw-format", "--endian=little", "--sign=signed", "--channels=2",
+		"--bps=16", "--sample-rate=48000", fmt.temp("--skip={}", start / 4),
+		fmt.temp("--until=+{}", frames), "-o", encoded, source}) do return 0
+	file, open_error := os.open(encoded)
+	if open_error != .None do return 0
+	defer _ = os.close(file)
+	size, size_error := os.file_size(file)
+	if size_error != .None || size <= 0 || size > 2147483647 do return 0
+	length := u32(size)
+	if !write_bank_bytes(output, ([^]u8)(&length)[:4]) do return 0
+	buffer: [65536]u8
+	for remaining := size; remaining > 0; {
+		n, read_error := os.read(file, buffer[:int(min(remaining, i64(len(buffer))))])
+		if read_error != .None || n == 0 || !write_bank_bytes(output, buffer[:n]) do return 0
+		remaining -= i64(n)
+	}
+	padding: [3]u8
+	pad := int((4 - size % 4) % 4)
+	if !write_bank_bytes(output, padding[:pad]) do return 0
+	return 4 + size + i64(pad)
+}
+
+write_bank_bytes :: proc(output: os.File, data: []u8) -> bool {
+	remaining := data
+	for len(remaining) != 0 {
+		n, err := os.write(output, remaining)
+		if err != .None || n == 0 do return false
+		remaining = remaining[n:]
+	}
+	return true
+}

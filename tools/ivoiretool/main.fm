@@ -13,6 +13,7 @@ time :: #import "std:temporal"
 }
 OBJECT :: "build/ivoire.o"
 SCREENSHOT :: "build/ivoire.png"
+DECODER_SOURCE :: "src/audio/bank/native/decoder.c"
 Audio_Bank :: struct {
 	name, source: string,
 }
@@ -90,8 +91,28 @@ build :: proc(trame: string, program: string = PROGRAM, object: string = OBJECT)
 	}
 	if !compile_object(trame, "src", object) { return false }
 	defer os.remove(object)
+	decoder := fmt.temp("{}.bank.o", object)
+	defer os.remove(decoder)
+	if !compile_decoder_linux(decoder) { return false }
 	return execute({"cc", "-no-pie", "-Wl,--allow-multiple-definition", "-Wl,--gc-sections",
-			object, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program})
+			object, decoder, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program})
+}
+
+compile_decoder_linux :: proc(object: string) -> bool {
+	return execute({"cc", "-std=c11", "-pthread", "-c", DECODER_SOURCE, "-o", object})
+}
+
+test_audio_linux :: proc() -> bool {
+	program :: "build/ivoire-audio-tests"
+	object :: "build/ivoire-audio-tests.o"
+	decoder :: "build/ivoire-audio-tests.bank.o"
+	defer os.remove(object)
+	defer os.remove(decoder)
+	if !execute({"formula", "build", "--test", "--emit", "obj", "--define",
+			"IVOIRE_AUDIO_TEST=true", "src/audio/tests", "-o", object}) { return false }
+	if !compile_decoder_linux(decoder) { return false }
+	if !execute({"cc", "-no-pie", object, decoder, "-pthread", "-o", program}) { return false }
+	return execute({program})
 }
 
 package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
@@ -124,6 +145,7 @@ package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	if !execute({"install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory)}) { return false }
+	if !execute({"install", "-m", "644", "src/assets/dr_flac-LICENSE.txt", fmt.temp("{}/licenses/dr_flac-LICENSE.txt", directory)}) { return false }
 	if !execute({"tar", "--dereference", "-I", "pigz -1", "-cf", temporary_archive, "-C", stage, name}) { return false }
 	return finish_package(temporary_archive, archive)
 }
@@ -155,11 +177,14 @@ offscreen :: proc(path: string = "") -> bool {
 	return execute({PROGRAM, "--screenshot", path}, timeout)
 }
 
-test :: proc() -> bool {
+test :: proc(trame: string) -> bool {
 	#if target.OS == .Linux {
 		if !execute({"formula", "test", "src/midi/alsa/tests", "--mode", "debug"}) { return false }
+		if !test_audio_linux() { return false }
+	} else #if target.OS == .Windows {
+		if !test_audio_windows(trame) { return false }
 	}
-	tests := []string{"src/jazz/tests", "src/audio/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+	tests := []string{"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 	for path in tests {
 		if !execute({ "formula", "test", path, "--mode", "debug" }) { return false }
 	}
@@ -170,9 +195,13 @@ main :: proc() {
 	args := os.args[1:]
 	if len(args) == 0 { args = { "build" } }
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
-	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site | package\n")
+	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
+		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site | package | banks\n")
 		os.exit(2)
+	}
+	if args[0] == "banks" {
+		if !generate_banks() { os.exit(1) }
+		return
 	}
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
@@ -201,7 +230,7 @@ run_linux :: proc(trame: string, args: []string) -> bool {
 	if !build(trame) { return false }
 	switch args[0] {
 	case "test":
-		return test()
+		return test(trame)
 	case "screenshot":
 		path := len(args) == 2 ?args[1]: SCREENSHOT
 		return offscreen(path)

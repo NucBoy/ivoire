@@ -11,43 +11,125 @@
 initialization: sync.Once
 
 @(private)
-mapped_samples: []u8
+INDEX_START :: 4096
 
 @(private)
-mapped_vcsl: []u8
+ENTRY_SIZE :: 24
 
-// Call on a worker before starting the audio stream. The first call fixes the result for the process.
+@(private)
+KEY_SIZE :: 20 * ENTRY_SIZE
+
+@(private)
+INDEX_SIZE :: 88 * KEY_SIZE
+
+PAGE_FRAMES :: 8192
+
+Recording :: struct {
+	id: u32,
+	frames, rate, cents, level, decay: int,
+}
+
+@(private)
+recordings: [4][88][20]Recording
+
+@(private)
+ready: bool
+
+@(default_calling_convention = "c", private)
+#foreign _ {
+	ivoire_bank_register :: proc(file: uintptr, file_size, offset: u64, frames: u32) -> u32 ---
+	ivoire_bank_discard :: proc() ---
+	ivoire_bank_start :: proc() -> i32 ---
+	ivoire_bank_acquire :: proc(id, frame: u32, wait: i32, loan: ^u32) -> [^]i16 ---
+	ivoire_bank_release :: proc(loan: u32) ---
+}
+
+// Prime the attacks on the audio startup worker before publishing the instrument.
 open :: proc() -> bool {
 	if sync.once_begin(&initialization) {
-		mapped_samples = open_bank("IVOIRE_BANK", "ivoire.ivp")
-		mapped_vcsl = open_bank("IVOIRE_VCSL", "ivoire-vcsl.ivp")
+		ready = open_banks()
 		sync.once_complete(&initialization)
 	}
-	return len(mapped_samples) != 0 && len(mapped_vcsl) != 0
-}
-
-// The OS protects this view from writes. It stays valid until process exit.
-// Return an empty view if initialization has not completed or failed.
-samples :: proc "contextless" (vcsl: bool) -> []u8 {
-	if !sync.once_is_done(&initialization) do return nil
-	return vcsl ? mapped_vcsl : mapped_samples
+	return ready
 }
 
 @(private)
-open_bank :: proc(variable, name: string) -> []u8 {
+open_banks :: proc() -> bool {
+	yamaha, have_yamaha := open_bank("IVOIRE_BANK", "ivoire.ivp")
+	if !have_yamaha do return false
+	vcsl, have_vcsl := open_bank("IVOIRE_VCSL", "ivoire-vcsl.ivp")
+	if have_vcsl && register_bank(yamaha, false) && register_bank(vcsl, true) && ivoire_bank_start() != 0 {
+		return true
+	}
+	ivoire_bank_discard()
+	_ = os.close(yamaha)
+	if have_vcsl do _ = os.close(vcsl)
+	return false
+}
+
+@(private)
+register_bank :: proc(file: os.File, vcsl: bool) -> bool {
+	count := vcsl ? 3 : 1
+	storage: [INDEX_START + 3 * INDEX_SIZE]u8
+	header := storage[:INDEX_START + count * INDEX_SIZE]
+	for at := 0; at < len(header); {
+		n, read_error := os.read(file, header[at:])
+		if read_error != .None || n == 0 do return false
+		at += n
+	}
+	if string(header[:4]) != (vcsl ? "IVP4" : "IVP3") do return false
+	size, size_error := os.file_size(file)
+	if size_error != .None || size < i64(len(header)) do return false
+
+	for instrument in 0..<count {
+		for key in 0..<88 {
+			for layer in 0..<20 {
+				if key + 21 > 88 && layer >= 16 && layer < 19 do continue
+				if vcsl && layer == 19 do continue
+				at := INDEX_START + instrument * INDEX_SIZE + key * KEY_SIZE + layer * ENTRY_SIZE
+				entry := transmute(^[6]i32) &header[at]
+				start, frames := int(entry[0]), int(entry[1])
+				rate, cents := int(entry[2]), int(entry[3])
+				level, decay := int(entry[4]), int(entry[5])
+				if start < len(header) || start % 4 != 0 || frames < 4 ||
+					rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(level) > 6000 || decay <= 0 do return false
+				id := ivoire_bank_register(os.fd(file), u64(size), u64(start), u32(frames))
+				if id == 0 do return false
+				recordings[instrument + (vcsl ? 1 : 0)][key][layer] = {id, frames, rate, cents, level, decay}
+			}
+		}
+	}
+	return true
+}
+
+recording :: proc "contextless" (instrument, key, layer: int) -> Recording {
+	if !sync.once_is_done(&initialization) || !ready do return {}
+	return recordings[instrument][key - 21][layer]
+}
+
+acquire :: proc(id: u32, frame: int, wait: bool, loan: ^u32) -> [^]i16 {
+	return ivoire_bank_acquire(id, u32(frame), wait ? 1 : 0, loan)
+}
+
+release :: proc(loan: u32) {
+	if loan != 0 do ivoire_bank_release(loan)
+}
+
+@(private)
+open_bank :: proc(variable, name: string) -> (os.File, bool) {
 	override := os.get_env(variable)
 	if len(override) != 0 {
 		defer memory.free(override)
-		return map_file(override)
+		return open_file(override)
 	}
 
 	executable, executable_error := os.executable_path()
-	if executable_error != .None do return nil
+	if executable_error != .None do return {}, false
 	defer memory.free(executable)
 	separator := strings.last_index_any(executable, EXECUTABLE_SEPARATORS)
-	if separator < 0 do return nil
+	if separator < 0 do return {}, false
 	bank_path, path_error := strings.join([]string{executable[:separator + 1], name}, "")
-	if path_error != .None do return nil
+	if path_error != .None do return {}, false
 	defer memory.free(bank_path)
-	return map_file(bank_path)
+	return open_file(bank_path)
 }

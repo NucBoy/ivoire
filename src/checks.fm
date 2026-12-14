@@ -3,6 +3,10 @@
 #import "jazz"
 #import "audio/demo"
 #import "audio/synth"
+#import "std:strings"
+time :: #import "std:temporal"
+#import "trame:platform"
+#import "trame:ui"
 
 test_piano_selector :: proc() -> bool {
 	before := p
@@ -141,26 +145,120 @@ test_piano :: proc() -> bool {
 	key(30, false)
 	if p.ringing[60] { return false }
 	halt()
+	test_songbook()
+	return test_melody_practice() && test_demo_clock() && test_demo_transport()
+}
+
+test_songbook :: proc() {
+	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}, repeat: bool = false) {
+		_ = route_search({kind = .Key_Press, key = symbol, mods = mods, repeat = repeat}, WINDOW_SIZE)
+	}
+	type_text :: proc(text: string) {
+		for r in text { _ = route_search({kind = .Text, text = r}, WINDOW_SIZE) }
+	}
+	mouse :: proc(kind: platform.Event_Kind, x, y, elapsed_ms: int) {
+		_ = route_search({kind = kind, pos = {f32(x), f32(y)}, button = .Left,
+			stamp = time.Monotonic_Instant(i64(elapsed_ms) * i64(time.Millisecond))}, WINDOW_SIZE)
+	}
+	paste :: proc(id: u64, text: string) {
+		_ = route_search({kind = .Clipboard_Data, clipboard = {id = id, ok = true, text = text}}, WINDOW_SIZE)
+	}
+	ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
+	window := platform.open_window_offscreen("Songbook check", WINDOW_SIZE)
+	assert(window != nil)
+	defer platform.destroy_window(window)
+	search.window = window
+	defer search.window = nil
 	activate(.Menu, 0)
-	search_key(107)
-	if book.cursor != found()-1 { return false }
-	search_key(103)
-	if book.cursor != found()-2 { return false }
-	search_key(102)
-	search_key(108)
-	if book.cursor != 1 { return false }
+	press(.End)
+	assert(book.cursor == found()-1)
+	press(.Up)
+	assert(book.cursor == found()-2)
+	press(.Home)
+	press(.Down)
+	assert(book.cursor == 1)
 	view := book_view(1407)
 	move_book(view, f32(view.limit))
-	if book.cursor != 1407-view.height/ROW_HEIGHT { return false }
+	assert(book.cursor == 1407-view.height/ROW_HEIGHT)
 	book.cursor = 1406
 	book.reveal = true
 	last := book_view(1407)
-	if last.top != last.travel || int(book.offset)+last.height != 1407*ROW_HEIGHT { return false }
-	search_text("blue bossa")
-	if found() != 1 || book.cursor != 0 || book.offset != 0 { return false }
-	search_key(28)
-	if p.menu || p.step != 0 { return false }
-	return test_melody_practice() && test_demo_clock() && test_demo_transport()
+	assert(last.top == last.travel && int(book.offset)+last.height == 1407*ROW_HEIGHT)
+	type_text("Blue Bóssa")
+	assert(found() == 1 && book.cursor == 0 && book.offset == 0)
+	assert(search_query() == "Blue Bóssa" && !p.pedal)
+	press(.Home)
+	press(.Right, ctrl + shift)
+	assert(ui.line_edit_selection(&search.field) == "Blue")
+	press(.C, ctrl)
+	assert(platform.get_clipboard(window, context.temp_allocator) == "Blue")
+	press(.X, ctrl)
+	assert(search_query() == " Bóssa")
+	press(.Z, ctrl)
+	assert(search_query() == "Blue Bóssa")
+	press(.Y, ctrl)
+	assert(search_query() == " Bóssa")
+	press(.A, ctrl)
+	platform.set_clipboard(window, "Stale")
+	press(.V, ctrl)
+	assert(search.paste_id != 0)
+	press(.Left)
+	for event in platform.poll_events(window, false) { _ = route_search(event, WINDOW_SIZE) }
+	assert(search_query() == " Bóssa")
+	press(.A, ctrl)
+	platform.set_clipboard(window, "Blue\r\nBóssa")
+	press(.V, ctrl)
+	for event in platform.poll_events(window, false) { _ = route_search(event, WINDOW_SIZE) }
+	assert(search_query() == "Blue Bóssa" && found() == 1)
+
+	origin := search_origin(WINDOW_SIZE)
+	text_x, y := origin.x+SEARCH_ICON_WIDTH+4, origin.y+SEARCH_HEIGHT/2
+	mouse(.Mouse_Press, text_x+70, y, 1000)
+	mouse(.Mouse_Release, text_x+70, y, 1010)
+	mouse(.Mouse_Press, text_x+70, y, 1100)
+	assert(ui.line_edit_selection(&search.field) == "Bóssa")
+	mouse(.Mouse_Release, text_x+70, y, 1110)
+	mouse(.Mouse_Press, text_x, y, 1200)
+	mouse(.Mouse_Move, text_x+130, y, 1210)
+	mouse(.Mouse_Release, text_x+130, y, 1220)
+	assert(ui.line_edit_selection(&search.field) == "Blue Bóssa")
+
+	press(.End)
+	press(.Backspace, ctrl)
+	assert(search_query() == "Blue ")
+	type_text("é🙂")
+	press(.Backspace)
+	press(.Backspace, repeat = true)
+	assert(search_query() == "Blue ")
+	press(.Home)
+	press(.Delete)
+	press(.Delete, repeat = true)
+	assert(search_query() == "ue ")
+	press(.A, ctrl)
+	search.paste_id = 3
+	long, _ := strings.repeat("é", SEARCH_LIMIT/2, context.temp_allocator)
+	overflow, _ := strings.repeat("é", SEARCH_LIMIT/2+1, context.temp_allocator)
+	paste(3, overflow)
+	assert(search_query() == long)
+	build_search(WINDOW_SIZE)
+	assert(search.field.scroll_x > 0)
+	press(.Home)
+	assert(search.field.scroll_x == 0)
+	mouse(.Mouse_Press, origin.x+SEARCH_WIDTH-15, y, 1400)
+	mouse(.Mouse_Release, origin.x+SEARCH_WIDTH-15, y, 1410)
+	assert(search_query() == "")
+	press(.Z, ctrl)
+	assert(search_query() == long)
+	press(.A, ctrl)
+	type_text("bLuE bOsSa")
+	press(.Page_Down)
+	press(.Page_Up)
+	press(.Return)
+	assert(!p.menu && p.step == 0 && strings.has_prefix(song(p.lesson), "Blue Bossa"))
+	activate(.Menu, 0)
+	assert(search_query() == "")
+	press(.Escape)
+	assert(!p.menu)
 }
 
 test_melody_practice :: proc() -> bool {
