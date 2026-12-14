@@ -47,8 +47,13 @@ publish :: proc(box: ^Mailbox($Value)) {
 }
 
 @(private)
+has_update :: proc(box: ^Mailbox($Value)) -> bool {
+	return box.middle.load(.Acquire) & 4 != 0
+}
+
+@(private)
 adopt :: proc(box: ^Mailbox($Value)) -> bool {
-	if box.middle.load(.Acquire) & 4 == 0 do return false
+	if !has_update(box) do return false
 	box.front = int(box.middle.exchange(u32(box.front), .Acq_Rel) & 3)
 	return true
 }
@@ -69,10 +74,15 @@ requests: Mailbox(Query)
 matches: Mailbox(Results)
 @(private)
 revision: u64
+@(private)
+unfiltered: bool
+@(private)
+results_pending: bool
 
 start :: proc() {
 	if worker != nil do return
 	revision = 0
+	unfiltered = true
 	init_mailbox(&requests)
 	init_mailbox(&matches)
 	state.store(.Loading, .Relaxed)
@@ -125,26 +135,43 @@ chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 
 search :: proc(query: string) {
 	if worker == nil do return
+	trimmed := strings.trim_space(query)
+	unfiltered = trimmed == ""
 	request := &requests.slots[requests.back]
 	revision += 1
 	request.revision = revision
 	request.length = -1
-	if len(query) <= len(request.bytes) {
-		request.length = len(query)
-		_ = copy(request.bytes[:], query)
+	if unfiltered {
+		request.length = 0
+	} else if len(query) <= len(request.bytes) {
+		request.length = len(trimmed)
+		_ = copy(request.bytes[:], trimmed)
 	}
 	publish(&requests)
 }
 
 results :: proc() -> int {
-	if !ready() do return 0
+	results_pending = false
+	status := state.load(.Acquire)
+	if status != .Ready {
+		results_pending = status == .Loading && worker != nil
+		return 0
+	}
+	if unfiltered || len(songs) == 0 do return len(songs)
 	_ = adopt(&matches)
-	if matches.slots[matches.front].revision != revision do return 0
-	return matches.slots[matches.front].count
+	current := &matches.slots[matches.front]
+	results_pending = current.revision != revision
+	if results_pending do return 0
+	return current.count
+}
+
+pending :: proc() -> bool {
+	return results_pending
 }
 
 result :: proc(index: int) -> int {
-	if index < 0 || !ready() do return -1
+	if index < 0 || index >= total() do return -1
+	if unfiltered do return index
 	current := &matches.slots[matches.front]
 	if current.revision != revision || index >= current.count do return -1
 	return current.ids[index]
@@ -200,10 +227,7 @@ import_worker :: proc() {
 			state.store(.Failed, .Release)
 			return
 		}
-		for id in 0..<len(songs) {
-			ids[id] = id
-		}
-		slot = {0, ids, len(songs)}
+		slot = {ids = ids}
 	}
 	state.store(.Ready, .Release)
 	if len(songs) == 0 do return
@@ -211,20 +235,25 @@ import_worker :: proc() {
 	scratch := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&scratch)
 	temporary := memory.growing_arena_allocator(&scratch)
-	for !stopping.load(.Acquire) {
+	search_loop: for !stopping.load(.Acquire) {
 		if !adopt(&requests) {
-			threads.sleep(16 * temporal.Millisecond)
+			threads.sleep(8 * temporal.Millisecond)
 			continue
 		}
 		request := &requests.slots[requests.front]
+		if request.length == 0 do continue
 		current := &matches.slots[matches.back]
 		current.revision = request.revision
 		current.count = 0
-		if request.length >= 0 {
-			query := strings.trim_space(string(request.bytes[:request.length]))
-			needle, err := strings.to_lower(query, temporary)
+		if request.length > 0 {
+			needle, err := strings.to_lower(string(request.bytes[:request.length]), temporary)
 			if err == .None {
 				for song, id in songs {
+					// Limit the scan work left behind by a newer request.
+					if id % 32 == 0 && (has_update(&requests) || stopping.load(.Acquire)) {
+						memory.growing_arena_clear(&scratch)
+						continue search_loop
+					}
 					if strings.contains(song.search_text, needle) {
 						current.ids[current.count] = id
 						current.count += 1

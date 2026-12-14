@@ -6,7 +6,6 @@ fmt :: #import "std:format"
 #import "audio"
 #import "jazz"
 #import "support"
-#import "library"
 #import "trame:font"
 
 ink :: 0x211810
@@ -19,15 +18,9 @@ wine :: 0x822f35
 
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
 	light := a == .Menu || a == .Tempo || a == .Shift || a == .Sequence || a == .Example || a == .Back ||
-		a == .Lesson || a == .Page || a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
+		a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
 	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
-	if a == .Lesson {
-		if hover || on { rect(x, y, w, 34, 2, 0xead8c1) }
-		rect(x, y+36, w, 1, 0, 0xd5c4ad)
-		author := library.composer(v - jazz.lesson_count())
-		search_label(x+14, y+8, author == "" ? w-28 : 392, 15, on || hover ? wine : ink, text)
-		if author != "" { search_label(x+422, y+8, w-432, 14, quiet, author) }
-	} else if a == .Language || a == .Keyboard {
+	if a == .Language || a == .Keyboard {
 		center_label(x, y, w, 34, 14, hover ? brass : paper, text)
 	} else {
 		register_key(x, y, w, text, on, hover, light = light, symbol = a)
@@ -231,11 +224,12 @@ workshop :: proc(w: int, c: jazz.Chord) {
 overlay :: proc(w, h: int) {
 	hit_count = 0
 	x := (w - 704) / 2
-	y := (h - 554) / 2
+	height := p.menu ? book_height(h) : 554
+	y := (h - height) / 2
 	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
-	shadow(x - 5, y, 714, 564, 10, 14, 0x000000cc)
-	shade(x - 4, y - 4, 712, 562, 10, 0xecd29aff, 0x74512aff)
-	shade(x, y, 704, 554, 7, 0xfffaebff, 0xe3d5bbff)
+	shadow(x - 5, y, 714, height+10, 10, 14, 0x000000cc)
+	shade(x - 4, y - 4, 712, height+8, 10, 0xecd29aff, 0x74512aff)
+	shade(x, y, 704, height, 7, 0xfffaebff, 0xe3d5bbff)
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
 	if p.licence {
@@ -252,23 +246,7 @@ overlay :: proc(w, h: int) {
 	rect(x+37, y+80, 14, 14, 7, quiet)
 	rect(x+39, y+82, 10, 10, 5, 0xffffff)
 	for i in 0..<6 { rect(x+48+i, y+91+i, 2, 2, 1, quiet) }
-	label(x + 66, y + 77, 17, quiet, query_len == 0 ?i18n.tr("Search by title or composer…"): string(query[:query_len]))
-	total := found()
-	for i in 0..<ROWS {
-		index := row_start + i
-		if index >= total { break }
-		id := result_id(index)
-		if id < 0 { continue }
-		button(x + 22, y + 122 + i * 40, 660, song(id), .Lesson, id, id == p.lesson)
-	}
-	if total == 0 { label(x + 34, y + 143, 17, quiet, i18n.tr("No songs found")) }
-	label(x + 24, y + 461, 15, ink, fmt.temp("{}–{} / {}", min(row_start + 1, total), min(total, row_start + ROWS), total))
-	button(x + 472, y + 452, 107, i18n.tr("Previous"), .Page, -ROWS)
-	button(x + 585, y + 452, 97, i18n.tr("Next"), .Page, ROWS)
-	info := i18n.tr("To import a playlist, open an iReal Pro HTML export with Ivoire.")
-	if library.total() > 0 { info = fmt.temp(i18n.tr("{} imported charts"), library.total()) }
-	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
-	label(x + 24, y + 508, 14, quiet, info)
+	paint_book(x, y, height)
 }
 
 frame :: proc(width, height: int) {

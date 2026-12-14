@@ -95,7 +95,7 @@ window_loop :: proc(window: ^platform.Window) {
 		for event in events {
 			#partial switch event.kind {
 			case .Key_Press, .Key_Release:
-				if event.repeat { continue }
+				if event.repeat && !p.menu { continue }
 				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
 			case .Text:
 				bytes, count := utf8.encode_rune(event.text)
@@ -126,6 +126,8 @@ window_loop :: proc(window: ^platform.Window) {
 				}
 				left_down = event.kind == .Mouse_Press
 				pointer(x, y, left_down)
+			case .Scroll:
+				if p.menu { scroll_book(event.delta.y) }
 			case .Mouse_Move:
 				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
 			case .Mouse_Leave:
@@ -156,6 +158,7 @@ window_loop :: proc(window: ^platform.Window) {
 		now := now_ms()
 		// MIDI releases and transport deadlines must survive a minimized window.
 		read_ports()
+		if p.menu && book.submit { navigate_book(28) }
 		tick(now)
 		repaint := platform.take_paint_request(window)
 		if repaint || now >= next_frame {

@@ -42,6 +42,10 @@ piano_key_code :: proc(symbol: platform.Key) -> int {
 	case .Space: return 57
 	case .Up: return 103
 	case .Down: return 108
+	case .Home: return 102
+	case .Page_Up: return 104
+	case .End: return 107
+	case .Page_Down: return 109
 	}
 	return 0
 }

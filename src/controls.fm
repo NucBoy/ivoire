@@ -10,7 +10,7 @@
 #import "trame:i18n"
 
 Action :: enum {
-	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, Page,
+	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson, ClearSearch,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Site, Close,
 	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
 }
@@ -74,13 +74,17 @@ activate :: proc(a: Action, v: int) {
 		p.menu = true
 		query_len = 0
 		filter_songs()
+		book.cursor = p.lesson
+		book.reveal = true
 	case .Lesson:
 		halt()
 		p.menu = false
 		p.lesson = v
 		p.step = 0
 		p.shift = 0
-	case .Page: row_start = clamp(row_start + v, 0, max(0, (found() - 1) / ROWS * ROWS))
+	case .ClearSearch:
+		query_len = 0
+		filter_songs()
 	case .Shift:
 		halt()
 		p.shift = (p.shift + v + 18) % 12 - 6
@@ -135,6 +139,7 @@ pointer :: proc(x, y: int, down: bool) {
 	// A focus loss resets pointer_down even when no release event arrives.
 	if !pointer_down { volume_drag = nil }
 	pointer_down = down
+	if p.menu && book_pointer(x, y, pressed, down) { return }
 	if drag, active := volume_drag.?; active {
 		if x != -1 || y != -1 { fader_move(drag, x) }
 		if !down { volume_drag = nil }
@@ -175,13 +180,12 @@ pointer :: proc(x, y: int, down: bool) {
 	}
 }
 
-ROWS :: 8
 query: [48]u8
-query_len, builtin_count, row_start: int
+query_len, builtin_count: int
 builtin_ids: [256]int
 
 filter_songs :: proc() {
-	row_start = 0
+	book = {}
 	text := strings.trim_space(string(query[:query_len]))
 	builtin_count = 0
 	for i in 0..<jazz.lesson_count() {
@@ -207,21 +211,13 @@ result_id :: proc(index: int) -> int {
 }
 
 search_key :: proc(code: int) {
-	if code == 103 || code == 108 {
-		activate(.Page, code == 103 ? - ROWS: ROWS)
-		return
-	}
-	if code == 28 && row_start < found() {
-		id := result_id(row_start)
-		if id >= 0 { activate(.Lesson, id) }
-		return
-	}
 	if code == 14 {
 		query_len = max(0, query_len - 1)
 		for query_len > 0 && (query[query_len] & 0xc0) == 0x80 { query_len -= 1 }
 		filter_songs()
 		return
 	}
+	navigate_book(code)
 }
 
 search_text :: proc(text: string) {

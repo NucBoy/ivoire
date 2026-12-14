@@ -87,8 +87,22 @@ test_piano :: proc() -> bool {
 	if p.ringing[60] { return false }
 	halt()
 	activate(.Menu, 0)
+	search_key(107)
+	if book.cursor != found()-1 { return false }
+	search_key(103)
+	if book.cursor != found()-2 { return false }
+	search_key(102)
+	search_key(108)
+	if book.cursor != 1 { return false }
+	view := book_view(1407)
+	move_book(view, f32(view.limit))
+	if book.cursor != 1407-view.height/ROW_HEIGHT { return false }
+	book.cursor = 1406
+	book.reveal = true
+	last := book_view(1407)
+	if last.top != last.travel || int(book.offset)+last.height != 1407*ROW_HEIGHT { return false }
 	search_text("blue bossa")
-	if found() != 1 { return false }
+	if found() != 1 || book.cursor != 0 || book.offset != 0 { return false }
 	search_key(28)
 	if p.menu || p.step != 0 { return false }
 	return test_melody_practice() && test_melody_playback()

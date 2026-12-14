@@ -81,17 +81,14 @@ fr Répertoire
 en Search by title or composer…
 fr Saisis un titre ou un compositeur…
 
-en {} imported charts
-fr {} grilles importées
+en Searching…
+fr Recherche…
 
 en No songs found
 fr Aucun titre trouvé
 
-en Previous
-fr Précédent
-
-en Next
-fr Suivant
+en ↑ ↓  Select     Enter  Open
+fr ↑ ↓  Sélectionner     Entrée  Ouvrir
 
 en To import a playlist, open an iReal Pro HTML export with Ivoire.
 fr Pour importer une playlist, ouvre son fichier HTML iReal Pro avec Ivoire.

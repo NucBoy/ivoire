@@ -16,12 +16,21 @@ After `ready()`, `total()`, `title(id)`, `count(id)` and `chord(id, step, transp
 IDs and steps start at zero. Invalid IDs and steps return empty values.
 Transposition is in semitones.
 
-The initial result set contains all songs. `search(query)` sends a request to the worker.
+When the library is ready, an empty or whitespace-only query returns all songs immediately.
+For these queries, the result index is the song ID in import order.
+The initial query is empty.
+
+For other queries, `search(query)` sends a request to the worker.
 Search matches a trimmed, case-insensitive substring of the title or composer. Accents remain significant.
-An empty query restores all songs. Queries longer than 512 bytes give no results.
-The worker can skip older requests when a new request arrives.
-Call `results()` to adopt a completed result set and `result(index)` to read its IDs.
-Starting a search invalidates the previous result set. Invalid result indices return `-1`.
+A nonblank query longer than 512 bytes gives no results.
+A new query invalidates the previous result set. The worker can skip or stop older requests.
+
+Call `results()` to adopt a completed result set and read its count.
+Then call `pending()` to read the status from the same observation.
+It returns true during loading or while the current query has no adopted response.
+It returns false if loading failed, the library is empty, or the result set is available.
+A completed query with no matches has a count of zero and is not pending.
+Call `result(index)` to read each ID. Invalid result indices return `-1`.
 
 ## Practice sequence
 

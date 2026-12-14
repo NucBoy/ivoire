@@ -28,10 +28,12 @@ await_load :: proc() -> bool {
 @(private)
 await_result_count :: proc(expected: int) -> bool {
 	deadline := os.monotonic_nanoseconds() + i64(2 * temporal.Second)
-	for library.results() != expected && os.monotonic_nanoseconds() < deadline {
+	for os.monotonic_nanoseconds() < deadline {
+		result_count := library.results()
+		if !library.pending() do return result_count == expected
 		threads.yield()
 	}
-	return library.results() == expected
+	return false
 }
 
 @(test)
@@ -39,7 +41,15 @@ test_playlists :: proc(t: ^testing.T) {
 	args, args_err := os.command_line_arguments(context.temp_allocator)
 	if !testing.expect(t, args_err == .None, "read the test arguments") do return
 	if len(args) == 2 {
-		check_import(t)
+		if args[1] == "--empty-library" {
+			check_unavailable(t, false)
+		} else {
+			check_import(t)
+		}
+		return
+	}
+	if len(args) == 3 && args[1] == "--failed-library" {
+		check_unavailable(t, true)
 		return
 	}
 
@@ -65,21 +75,49 @@ test_playlists :: proc(t: ^testing.T) {
 
 	// Reuse the test executable to exercise the real launch argument path.
 	command := [2]string{args[0], path}
-	process, process_err := os.process_start({command = command[:]})
-	if !testing.expect(t, process_err == .None, "launch the test with the HTML argument") do return
+	check_child(t, {command = command[:]}, "the import checks pass")
+
+	failed_command := [3]string{args[0], "--failed-library", format.temp("{}/missing.html", dir)}
+	check_child(t, {command = failed_command[:]}, "the failed library checks pass")
+
+	empty_command := [2]string{args[0], "--empty-library"}
+	empty_env := [2]string{format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir)}
+	check_child(t, {command = empty_command[:], env = empty_env[:]}, "the empty library checks pass")
+}
+
+@(private)
+check_child :: proc(t: ^testing.T, desc: os.Process_Desc, message: string) {
+	process, process_err := os.process_start(desc)
+	if !testing.expect(t, process_err == .None, "launch the library test child") do return
 	defer _ = os.process_close(&process)
 	state, wait_err := os.process_wait(&process, 10 * temporal.Second)
 	if !state.exited do _ = os.process_kill(&process)
-	testing.expect(t, wait_err == .None && state.exited && state.exit_code == 0, "the import checks pass")
+	testing.expect(t, wait_err == .None && state.exited && state.exit_code == 0, message)
+}
+
+@(private)
+check_unavailable :: proc(t: ^testing.T, failed: bool) {
+	library.start()
+	defer library.stop()
+	library.search("Turnaround")
+	loaded := await_load()
+	testing.expect_value(t, loaded, !failed)
+	testing.expect_value(t, library.failed(), failed)
+	testing.expect_value(t, library.results(), 0)
+	testing.expect_value(t, library.pending(), false)
+	testing.expect_value(t, library.result(0), -1)
 }
 
 @(private)
 check_import :: proc(t: ^testing.T) {
 	library.start()
 	defer library.stop()
+	initial_count := library.results()
+	testing.expect_value(t, library.pending(), initial_count == 0)
 	if !testing.expect(t, await_load(), "load the HTML export on the worker") do return
 	testing.expect_value(t, library.total(), 1462)
 	testing.expect_value(t, library.results(), 1462)
+	testing.expect_value(t, library.pending(), false)
 	testing.expect_value(t, library.result(1461), 1461)
 	testing.expect_value(t, library.title(0), "Été & Tempo")
 	testing.expect_value(t, library.title(1461), "Scale 1459")
@@ -122,6 +160,8 @@ check_import :: proc(t: ^testing.T) {
 
 	library.search("original author")
 	testing.expect_value(t, library.result(0), -1)
+	composer_count := library.results()
+	testing.expect_value(t, library.pending(), composer_count == 0)
 	if testing.expect(t, await_result_count(1), "search by composer") {
 		testing.expect_value(t, library.composer(library.result(0)), "Original Author")
 	}
@@ -136,6 +176,20 @@ check_import :: proc(t: ^testing.T) {
 		testing.expect_value(t, library.result(0), 147)
 		testing.expect_value(t, library.result(10), 1461)
 	}
-	library.search("")
-	testing.expect(t, await_result_count(1462), "clear the filter")
+	long_blank: [513]u8
+	for &byte in long_blank do byte = ' '
+	blank_queries := [3]string{"", " \t\r\n\u2003", string(long_blank[:])}
+	for query in blank_queries {
+		library.search("Turnaround")
+		library.search(query)
+		testing.expect_value(t, library.results(), 1462)
+		testing.expect_value(t, library.pending(), false)
+		testing.expect_value(t, library.result(0), 0)
+		testing.expect_value(t, library.result(1461), 1461)
+		testing.expect_value(t, library.result(1462), -1)
+	}
+	library.search("unknown")
+	testing.expect_value(t, library.result(0), -1)
+	testing.expect(t, await_result_count(0), "complete a search with no matches")
+	testing.expect_value(t, library.result(0), -1)
 }

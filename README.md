@@ -4,7 +4,7 @@ Play piano, practise jazz changes and record a take.
 
 ## Run
 
-Download the [desktop preview](https://github.com/sachahjkl/ivoire/releases/tag/preview) for Linux or Windows x86-64.
+Download the [desktop preview](https://ivoire.froment.software/#atelier) for Linux or Windows x86-64.
 Extract the archive before you start Ivoire. Keep the Windows runtime files next to `ivoire.exe`.
 Linux needs Vulkan and a PulseAudio server or PipeWire with PulseAudio support.
 On Linux with Nix, run the following commands from the repository:
@@ -39,7 +39,9 @@ Use **−** and **+** beside the tempo to change speed. The click stays out of r
 **Songbook** includes two cadences and passages from five standards.
 Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at every start.
 To use a different collection for one session, launch Ivoire with that export.
-Type a title or composer in **Songbook**. Gold marks the matching text. Use the up and down arrows to change pages.
+Type a title or composer in **Songbook**. Gold marks the matching text.
+Scroll with the wheel or drag the scrollbar. Use **↑** and **↓** to select a chart. Press **Enter** to open it.
+Use **Home** and **End** to reach the first and last results. Select **×** to clear the search.
 Imported sequences use four beats per chord and follow written order.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 

@@ -175,6 +175,8 @@ halt :: proc() {
 }
 
 blur :: proc() {
+	book.drag = false
+	book.submit = false
 	p.pedal = false
 	halt()
 	dragging = false

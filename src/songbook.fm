@@ -1,0 +1,169 @@
+#module main
+
+#import "jazz"
+#import "library"
+fmt :: #import "std:format"
+#import "trame:draw"
+#import "trame:font"
+#import "trame:i18n"
+
+ROW_HEIGHT :: 38
+BOOK_TOP :: 122
+BOOK_FOOT :: 48
+
+Book :: struct {
+	offset: f32,
+	cursor, grab: int,
+	drag, reveal, submit: bool,
+}
+book: Book
+
+book_height :: proc(h: int) -> int {
+	rows := clamp((h-112-BOOK_TOP-BOOK_FOOT)/ROW_HEIGHT, 10, 21)
+	return BOOK_TOP + rows*ROW_HEIGHT + BOOK_FOOT
+}
+
+Book_View :: struct {
+	x, y, height, count, limit, thumb, travel, top: int,
+}
+
+book_view :: proc(count: int) -> Book_View {
+	height := book_height(screen_h)
+	v := Book_View{x = (screen_w-704)/2+22, y = (screen_h-height)/2+BOOK_TOP,
+		height = height-BOOK_TOP-BOOK_FOOT, count = count}
+	content := count * ROW_HEIGHT
+	v.limit = max(0, content-v.height)
+	v.thumb = max(32, v.height*v.height/max(v.height, content))
+	v.travel = v.height-v.thumb
+	book.offset = clamp(book.offset, 0, f32(v.limit))
+	if count > 0 {
+		book.cursor = clamp(book.cursor, 0, count-1)
+		if book.reveal {
+			start := book.cursor * ROW_HEIGHT
+			book.offset = clamp(book.offset, f32(start+ROW_HEIGHT-v.height), f32(start))
+			book.reveal = false
+		}
+	}
+	v.top = int(book.offset * f32(v.travel) / f32(max(1, v.limit)) + 0.5)
+	return v
+}
+
+move_book :: proc(v: Book_View, position: f32) {
+	book.submit = false
+	book.offset = clamp(position, 0, f32(v.limit))
+	// Enter always opens a fully visible row after a wheel or thumb gesture.
+	first := (int(book.offset)+ROW_HEIGHT-1)/ROW_HEIGHT
+	last := (int(book.offset)+v.height)/ROW_HEIGHT-1
+	book.cursor = clamp(book.cursor, first, last)
+}
+
+scroll_book :: proc(delta: f32) {
+	if delta == 0 || book.drag { return }
+	v := book_view(found())
+	if v.limit > 0 { move_book(v, book.offset + delta * (3*ROW_HEIGHT)) }
+}
+
+book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
+	if !pressed && !book.drag { return false }
+	v := book_view(found())
+	if book.drag {
+		if y >= 0 && v.travel > 0 {
+			move_book(v, f32(y-v.y-book.grab)*f32(v.limit)/f32(v.travel))
+		}
+		if !down { book.drag = false }
+		return true
+	}
+	if !inside(v.x, v.y, 660, v.height) { return false }
+	if v.limit > 0 && x >= v.x+642 {
+		book.drag = true
+		book.grab = y-v.y-v.top
+		if book.grab < 0 || book.grab >= v.thumb {
+			book.grab = v.thumb/2
+			move_book(v, f32(y-v.y-book.grab)*f32(v.limit)/f32(v.travel))
+		}
+		return true
+	}
+	index := (y-v.y+int(book.offset))/ROW_HEIGHT
+	if index < v.count {
+		id := result_id(index)
+		if id >= 0 { activate(.Lesson, id); hit_count = 0 }
+	}
+	return true
+}
+
+navigate_book :: proc(code: int) {
+	count := found()
+	book.submit = false
+	if count == 0 {
+		book.submit = code == 28 && !headless && library.pending()
+		return
+	}
+	v := book_view(count)
+	switch code {
+	case 28:
+		id := result_id(book.cursor)
+		if id >= 0 { activate(.Lesson, id) }
+		return
+	case 103: book.cursor -= 1
+	case 108: book.cursor += 1
+	case 102: book.cursor = 0
+	case 107: book.cursor = count-1
+	case 104: book.cursor -= v.height/ROW_HEIGHT
+	case 109: book.cursor += v.height/ROW_HEIGHT
+	case: return
+	}
+	book.reveal = true
+	_ = book_view(count)
+}
+
+paint_book :: proc(x, y, height: int) {
+	v := book_view(found())
+	if query_len > 0 {
+		draw.push_clip(&surface.drawing, box(x+65,y+67,570,43))
+		text := string(query[:query_len])
+		width := int(font.text_width(&surface.fonts,surface.face,17,text))
+		left := x+66+min(0,565-width)
+		label(left,y+77,17,ink,text)
+		rect(left+width+2,y+78,1,20,0,wine)
+		draw.pop_clip(&surface.drawing)
+		center_label(x+640, y+67, 42, 43, 22, inside(x+640,y+67,42,43) ? wine : quiet, "×")
+		region(x+640,y+67,42,43,.ClearSearch)
+	} else {
+		label(x+66,y+77,17,quiet,i18n.tr("Search by title or composer…"))
+	}
+	draw.push_clip(&surface.drawing, box(v.x,v.y,642,v.height))
+	first := int(book.offset)/ROW_HEIGHT
+	end := min(v.count, (int(book.offset)+v.height+ROW_HEIGHT-1)/ROW_HEIGHT)
+	for i in first..<end {
+		id := result_id(i)
+		if id < 0 { continue }
+		row := v.y+i*ROW_HEIGHT-int(book.offset)
+		selected := book.cursor == i
+		if selected {
+			rect(v.x,row,642,ROW_HEIGHT,3,0xe9d2ad)
+			rect(v.x,row+3,3,ROW_HEIGHT-6,1,wine)
+		} else if !book.drag && inside(v.x,row,642,ROW_HEIGHT) {
+			rect(v.x,row,642,ROW_HEIGHT,3,0xf7e6cb)
+		}
+		rect(v.x+12,row+ROW_HEIGHT-1,618,1,0,0xdac7ac)
+		author := library.composer(id-jazz.lesson_count())
+		search_label(v.x+13,row+9,author == "" ? 610 : 380,16,selected ? wine : ink,song(id))
+		if author != "" { search_label(v.x+404,row+10,226,14,quiet,author) }
+	}
+	draw.pop_clip(&surface.drawing)
+	if v.limit > 0 {
+		h := book.drag || inside(v.x+642,v.y,18,v.height)
+		rect(v.x+650,v.y,3,v.height,1,0xd2bd9e)
+		rect(v.x+647,v.y+v.top,9,v.thumb,4,h ? wine : 0x937557)
+	}
+	if v.count == 0 {
+		pending := !headless && library.pending()
+		label(v.x+14,v.y+20,17,quiet,pending ? i18n.tr("Searching…") : i18n.tr("No songs found"))
+	}
+	footer := y+height-35
+	if v.count > 0 { label(v.x+12,footer,15,ink,fmt.temp("{} / {}",book.cursor+1,v.count)) }
+	info := i18n.tr("↑ ↓  Select     Enter  Open")
+	if library.total() == 0 { info = i18n.tr("To import a playlist, open an iReal Pro HTML export with Ivoire.") }
+	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
+	center_label(v.x+100,footer-5,550,30,14,quiet,info)
+}

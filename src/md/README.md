@@ -37,7 +37,12 @@ Use Trame's offline signature check and a separate product identity. Keep checko
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
 on a worker. Index both title and composer. Only display matches for the current query so that
 Enter cannot open a stale result during fast typing. Show the matching text in context, even near
-the end of a long title. Teach playable reductions of extended symbols and preserve their original meaning
+the end of a long title. The Songbook uses the same immediate drawing surface as the piano.
+Constant row height lets the view address any visible row directly from a pixel offset without
+measuring other rows. Clip partial rows. Use the same offset for drawing, hit testing and the thumb.
+Keep the keyboard cursor separate from the open chart and reset it when the query changes.
+The query state distinguishes pending results from no results. An empty query maps directly to all IDs.
+Teach playable reductions of extended symbols and preserve their original meaning
 in the chart. The practice sequence is not an accompaniment arrangement.
 
 The cabinet uses walnut grain, brass details, raised keys and a felt rail. A warm ivory score replaces
