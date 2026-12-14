@@ -14,34 +14,36 @@ toolbar :: proc(w: int) {
 	shade(20,y+67,span,10,0,0x180b0400,0x180b0499)
 	shade(20,y,12,76,0,0x110702a6,0x11070200,true)
 	shade(w-32,y,12,76,0,0x11070200,0x110702a6,true)
-	switch_plate(31,y+11,260)
+	switch_plate(31,y+8,260,i18n.tr("REGISTER"))
 	voice_register(y+14)
 	// Leave room for the engraved values between the two switch plates.
 	mid := (291+w-325)/2
 	offset := min(204,(w-716)/2)
 	dial(mid-offset,y,.Volume)
 	dial(mid+offset,y,.Tempo)
-	switch_plate(w-325,y+11,294)
 	if p.free {
+		switch_plate(w-325,y+11,294)
 		adjust(mid-83,y+22,166,fmt.temp("Octave {}",p.octave),.Octave,1)
 		sustain_switch(w-245,y+16)
 	} else {
 		feedback_lamp(mid-65,y+30,amber,!p.matched && p.outside == 0,i18n.tr("Target"))
 		feedback_lamp(mid-6,y+30,sapphire,p.matched,i18n.tr("Correct"))
 		feedback_lamp(mid+62,y+30,ruby,p.outside>0,i18n.tr("Wrong note"))
-		rail_mark(w-310,y+14,p.in_french ? "MAINS" : "HANDS")
+		switch_plate(w-325,y+8,294,p.in_french ? "MAINS" : "HANDS")
 		hand_selection(w-312,y+28)
 	}
 }
 
-switch_plate :: proc(x,y,w:int) {
-	shadow(x+1,y+3,w,54,4,5,0x16080399)
-	shade(x,y,w,54,4,0x130c07ff,0xbf905aff)
-	shade(x+1,y+1,w-2,51,3,0xb69b70ff,0x5b4127ff)
-	brushed(x+2,y+2,w-4,49,0xede9e5ff)
+switch_plate :: proc(x,y,w:int,title:string = "") {
+	h := title == "" ? 54 : 60
+	shadow(x+1,y+3,w,h,4,5,0x16080399)
+	shade(x,y,w,h,4,0x130c07ff,0xbf905aff)
+	shade(x+1,y+1,w-2,h-3,3,0xb69b70ff,0x5b4127ff)
+	brushed(x+2,y+2,w-4,h-5,0xede9e5ff)
 	shade(x+4,y+3,w-8,3,1,0x05030299,0x05030200)
-	slotted_pin(x+8,y+27)
-	slotted_pin(x+w-8,y+27)
+	slotted_pin(x+8,y+h/2)
+	slotted_pin(x+w-8,y+h/2)
+	if title != "" { cap_label(x,y+1,w,20,12,0xe3af5e,title,.Brass) }
 }
 
 dial :: proc(x,y:int,action:Action) {
@@ -78,7 +80,6 @@ voice_register :: proc(y: int) {
 	x :: REGISTER_X
 	width :: REGISTER_WIDTH
 	other_width :: (width - PIANO_KEY_WIDTH) / 2
-	rail_mark(x, y+2, i18n.tr("REGISTER"))
 	rect(x-2,y+13,width+4,36,4,0x130c07)
 	piano := pianos[p.piano_choice]
 	paint_voice_stop(x, y, PIANO_KEY_WIDTH, i18n.tr(piano.name),
