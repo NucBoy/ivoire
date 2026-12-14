@@ -22,7 +22,7 @@ deck_key :: proc(x, y, w: int, action: Action, title: string, running: bool) {
 	shade(x, top, w, y+33-top, 3, 0x514839ff, 0x171412ff)
 	shade(x+1, top+23, w-2, y+33-top-23, 2, 0x463d33ff, 0x201c19ff)
 	shade(x, top, w, 26, 3, 0x867a6bff, 0x1b1715ff)
-	shade(x+1, top+1, w-2, 24, 2, hover ? 0x574f46ff : 0x463f39ff, 0x2a2623ff)
+	brushed(x+1,top+1,w-2,24,hover ? 0xffffffff : 0xeaeaeaff)
 	if down {
 		shade(x+1, top, w-2, 7, 2, 0x000000a0, 0x00000000)
 	} else {
@@ -32,8 +32,7 @@ deck_key :: proc(x, y, w: int, action: Action, title: string, running: bool) {
 	cy := top+13
 	text := running ? i18n.tr("Stop") : title
 	size := font.text_width(&surface.fonts,surface.face,14,text) > f32(w-44) ? 12 : 14
-	center_label(x+24, top+1, w-39, 26, size, 0x120e0b, text)
-	center_label(x+24, top, w-39, 26, size, paper, text)
+	cap_label(x+24,top,w-39,26,size,paper,text,.Inlay)
 	transport_mark(action, x+15, cy+1, running, 0x100d0bff)
 	transport_mark(action, x+15, cy, running, running ? 0xffc98aff : 0xeee3cbff)
 	lens := x+w-13

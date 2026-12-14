@@ -2,12 +2,16 @@
 
 Pass the path to one local iReal Pro HTML export when you launch Ivoire.
 Ivoire reads the first argument with an `.html` or `.htm` suffix, ignoring case.
-It imports the iReal links in the file in order. It does not open a browser, follow external links or contact a service.
+It imports each iReal link in the file in order. It does not open a browser, follow external links or contact a service.
+The Songbook starts on All. Each named playlist supplies a category.
+The Jazz 1400 playlist appears in Jazz. Playlists named Jazz, Pop or Classical join those categories.
+Individual links and unnamed playlists appear in Uncategorized. The chart format and style do not set its category.
+Several links with the same playlist name share a category. Each chart occurrence keeps its own ID.
 
 The worker reads the file, decodes the playlist, prepares the practice voicings and indexes the titles.
 Each playable occurrence receives an ID in import order. Duplicate titles are allowed.
 IDs stay the same across searches and across imports of the same file.
-Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. If it is absent, only the built-in studies appear.
+Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. If it is absent, only the built-in pieces appear.
 An unreadable file or a file without playable songs gives an import failure.
 
 Call `start()` before entering the interface loop and `stop()` during shutdown.
@@ -34,11 +38,14 @@ Transposition is in semitones.
 - `swing(id)` reports an explicit Swing label in the playback groove or, without a groove, the chart style.
   It returns false for an invalid ID.
 
-When the library is ready, an empty or whitespace-only query returns all songs immediately.
-For these queries, the result index is the song ID in import order.
+Use `category_count()`, `category_at(row)` and `category_name(category)` to read the category menu.
+After publication, the chosen category does not change until the player selects another.
+When the library is ready, an empty or whitespace-only query returns the selected category immediately.
+With All and an empty query, the result index is the song ID in import order.
 The initial query is empty.
 
-For other queries, `search(query)` sends a request to the worker.
+Call `search(query, category)` to select a category and set the query. The category defaults to All.
+For a nonblank query, the worker scans the selected category.
 Search ignores case, common Latin accents and apostrophes. Spaces also match hyphens and dashes.
 A nonblank query longer than 512 bytes gives no results.
 A new query invalidates the previous result set. The worker can skip or stop older requests.

@@ -13,6 +13,8 @@ BOOK_FOOT :: 48
 
 Book :: struct {
 	offset: f32,
+	painted_offset: f32,
+	painted_count: int,
 	cursor, grab: int,
 	drag, reveal, submit: bool,
 }
@@ -74,6 +76,7 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 		return true
 	}
 	if !inside(v.x, v.y, 660, v.height) { return false }
+	if v.count != book.painted_count || book.offset != book.painted_offset { return true }
 	if v.limit > 0 && x >= v.x+642 {
 		book.drag = true
 		book.grab = y-v.y-v.top
@@ -127,15 +130,9 @@ paint_book :: proc(x, y, height: int) {
 		if id < 0 { continue }
 		row := v.y+i*ROW_HEIGHT-int(book.offset)
 		selected := book.cursor == i
-		if selected {
-			rect(v.x,row,642,ROW_HEIGHT,3,0xe9d2ad)
-			rect(v.x,row+3,3,ROW_HEIGHT-6,1,wine)
-		} else if !book.drag && inside(v.x,row,642,ROW_HEIGHT) {
-			rect(v.x,row,642,ROW_HEIGHT,3,0xf7e6cb)
-		}
-		rect(v.x+12,row+ROW_HEIGHT-1,618,1,0,0xdac7ac)
+		hover := !book.drag && !category_menu.open && inside(v.x,row,642,ROW_HEIGHT)
 		author := library.composer(id-jazz.lesson_count())
-		search_label(v.x+13,row+9,author == "" ? 610 : 380,16,selected ? wine : ink,song(id))
+		search_label(v.x+13,row+9,author == "" ? 610 : 380,16,selected ? wine : ink,song(id),selected,hover)
 		if author != "" { search_label(v.x+404,row+10,226,14,quiet,author) }
 	}
 	draw.pop_clip(&surface.drawing)
@@ -154,4 +151,7 @@ paint_book :: proc(x, y, height: int) {
 	if library.total() == 0 { info = i18n.tr("To import a playlist, open an iReal Pro HTML export with Ivoire.") }
 	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
 	center_label(v.x+100,footer-5,550,30,14,quiet,info)
+	book.painted_count = v.count
+	book.painted_offset = book.offset
+	paint_category(x, y)
 }

@@ -1,5 +1,65 @@
 language fr
 
+en Four-chord loop
+fr Boucle de quatre accords
+
+en I · home
+fr I · tonique
+
+en Play the three notes together. Count to four.
+fr Joue les trois notes ensemble. Compte jusqu’à quatre.
+
+en V · dominant
+fr V · dominante
+
+en Keep the common note and move the other two.
+fr Garde la note commune et déplace les deux autres.
+
+en vi · relative minor
+fr vi · relatif mineur
+
+en Move each voice up one scale step.
+fr Monte chaque voix d’un degré.
+
+en IV · return
+fr IV · retour
+
+en Keep two notes in place as the loop turns.
+fr Garde deux notes en place quand la boucle reprend.
+
+en Pachelbel — Canon in D
+fr Pachelbel — Canon en ré
+
+en I · tonic
+fr I · tonique
+
+en Follow the bass pattern through eight chords.
+fr Suis la basse sur les huit accords.
+
+en Listen for the first descending fifth.
+fr Écoute la première quinte descendante.
+
+en iii · mediant
+fr iii · médiante
+
+en Listen for the second descending fifth.
+fr Écoute la deuxième quinte descendante.
+
+en IV · subdominant
+fr IV · sous-dominante
+
+en The major third brightens the chord.
+fr La tierce majeure éclaire l’accord.
+
+en Listen for the third descending fifth.
+fr Écoute la troisième quinte descendante.
+
+en Prepare the last step up to the dominant.
+fr Prépare la montée vers la dominante.
+
+en Let the leading tone rise into the next cycle.
+fr Fais monter la sensible à la reprise.
+
 en Major ii–V–I
 fr ii–V–I majeur
 

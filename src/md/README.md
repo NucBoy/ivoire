@@ -8,6 +8,17 @@ stays under the pointer while the playing surface sinks.
 Use one continuous walnut frame around the window. A brass line follows the inside of the
 outer bevel. Recess the score, register and key bed into the same side rails. Leave the top
 and bottom controls inside the frame so the trim never looks like a clickable control.
+Keep the instrument, practice mode and repertoire independent. The workshop plays any chart.
+Categories describe the music, not the controls. Preserve collection names supplied by the
+player, across searches and transpositions. Never infer jazz from a chord or the export format.
+Mount the title, tuning and tempo on a separate rail. Keep the notation on warm pressed paper.
+Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
+engraving must move together. Reserve the richest contrast for the keyboard and current notes.
+Light the controls from above. Dark cuts in ivory catch a bright lower lip. Inlaid lettering
+on the dark caps sits between the upper shadow and the reflected edge. Give the tempo and
+transposition windows a matte back and raised brass numerals. Keep music ink flat on the paper.
+Mark the current title, category and chord with a pen stroke fitted to the printed text.
+Use pressure and a taper to distinguish the mark from the straight rules on the page.
 Group the workshop transports like adjacent keys on a tape deck. A recessed key and lit lens
 identify the running transport. Keep the stop mark on that key so stopping needs no second target.
 Computer keys and pointer gestures can hold the same pitch. Release it only after the last source lets go.
@@ -39,7 +50,11 @@ The damper leaves a short recorded resonance. The undamped treble continues afte
 Give the dry close microphones a quiet stereo room response, separate from the mechanical release.
 Keep preparation, file access and allocation out of the mixer.
 
-Jazz practice pairs a chord symbol with a playable voicing, a function and a next chord.
+Each built-in study owns its category. Pop and classical exercises use three-note chords;
+do not add a seventh or double the root to satisfy a four-slot representation.
+For diatonic major triad exercises, spell the notes and chord roots in the transposed key.
+The first chord supplies the tonic. An imported chart can change keys, so this rule stays local.
+Practice pairs a chord symbol with a playable voicing, a function and a next chord.
 Give the right hand a short melodic study derived from each chord. This works even for charts
 without a melody. Separate hand targets keep the harmony and the upper line playable in isolation.
 The instrument rail uses distinct shapes for register selection, continuous volume and the sustain latch.

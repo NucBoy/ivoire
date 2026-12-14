@@ -12,6 +12,8 @@ Song :: struct {
 	meter: Meter,
 	tempo, style_tempo: int,
 	swing: bool,
+	category: Category,
+	category_position: int,
 }
 
 @(private)
@@ -307,6 +309,7 @@ import_song :: proc(
 	saved_steps, steps_err := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
 	_ = collections.append(catalog, Song{
-		name, composer, search_text, saved_steps, opening_meter, export.tempo, export.style_tempo, export.swing,
+		title = name, composer = composer, search_text = search_text, steps = saved_steps,
+		meter = opening_meter, tempo = export.tempo, style_tempo = export.style_tempo, swing = export.swing,
 	})
 }

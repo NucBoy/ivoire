@@ -1,5 +1,5 @@
 {
-  description = "Play piano and learn jazz changes";
+  description = "Play piano, practise songs and record a take";
   inputs = {
     nixpkgs.url = "https://flakehub.com/f/NixOS/nixpkgs/0.2611";
     git-hooks = {

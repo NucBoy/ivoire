@@ -51,8 +51,12 @@ test_playlists :: proc(t: ^testing.T) {
 		}
 		return
 	}
-	if len(args) == 3 && args[1] == "--failed-library" {
-		check_unavailable(t, true)
+	if len(args) == 3 {
+		switch args[1] {
+		case "--failed-library": check_unavailable(t, true)
+		case "--category-library": check_categories(t)
+		case "--jazz-library": check_jazz_export(t)
+		}
 		return
 	}
 
@@ -93,6 +97,97 @@ test_playlists :: proc(t: ^testing.T) {
 	empty_command := [2]string{args[0], "--empty-library"}
 	empty_env := [2]string{format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir)}
 	check_child(t, {command = empty_command[:], env = empty_env[:]}, "the empty library checks pass")
+
+	category_path := format.temp("{}/playlists.html", dir)
+	category_html := "<a href='irealbook://Shared=Author=Swing=C=n=C===Indie%20%26%20Folk'>Folk</a>" +
+		"<a href='irealbook://Shared=Author=Swing=C=n=D===Pop'>Pop</a>" +
+		"<a href='irealbook://Other=Author=Ballad=C=n=E===Indie%20%26%20Folk'>More Folk</a>" +
+		"<a href='irealbook://Loose=Author=Swing=C=n=F'>Standalone chart</a>" +
+		"<a href='irealbook://Prelude=Author=Swing=C=n=G===Classical'>Classical</a>" +
+		"<a href='irealbook://Untitled=Author=Swing=C=n=A===   '>Unnamed playlist</a>" +
+		"<a href='irealbook://Broken===Empty Playlist'>Invalid chart</a>" +
+		"<a href='irealbook://Bossa=Author=Swing=C=n=B===Bossa Nova'>Bossa Nova</a>" +
+		"<a href='irealbook://Film=Author=Ballad=C=n=C===Film'>Film</a>" +
+		"<a href='irealbook://Choir=Author=Ballad=C=n=D===Choir'>Choir</a>"
+	if !testing.expect(t, os.write_entire_file(category_path, transmute([]u8) category_html) == .None,
+		"write the multi-playlist export") do return
+	defer _ = os.remove(category_path)
+	category_command := [3]string{args[0], "--category-library", category_path}
+	check_child(t, {command = category_command[:]}, "the category checks pass")
+
+	// This local export is not stored in the repository.
+	jazz_path :: "build/Jazz.html"
+	_, jazz_err := os.stat(jazz_path, context.temp_allocator)
+	if jazz_err != .Not_Found {
+		if !testing.expect(t, jazz_err == .None, "find the local Jazz 1400 export") do return
+		jazz_command := [3]string{args[0], "--jazz-library", jazz_path}
+		check_child(t, {command = jazz_command[:]}, "the local Jazz 1400 export checks pass")
+	}
+}
+
+@(private)
+check_categories :: proc(t: ^testing.T) {
+	library.start()
+	defer library.stop()
+	if !testing.expect(t, await_load(), "load multiple playlists") do return
+	labels := [?]string{"All", "Studies", "Jazz", "Pop", "Classical", "Indie & Folk", "Bossa Nova", "Film", "Choir", "Uncategorized"}
+	testing.expect_value(t, library.category_count(), len(labels))
+	for label, row in labels {
+		testing.expect_value(t, library.category_name(library.category_at(row)), label)
+	}
+	folk := library.category_at(5)
+	testing.expect_value(t, library.results(), 9)
+	library.search("", folk)
+	testing.expect_value(t, library.results(), 2)
+	testing.expect_value(t, library.result(0), 0)
+	testing.expect_value(t, library.result(1), 2)
+	testing.expect_value(t, library.category_position(folk, 2), 1)
+	testing.expect_value(t, library.category_position(folk, 1), -1)
+	library.search("Shared", folk)
+	if testing.expect(t, await_result_count(1), "search within Folk") {
+		testing.expect_value(t, library.result(0), 0)
+	}
+	library.search("Shared", .Pop)
+	testing.expect_value(t, library.result(0), -1)
+	if testing.expect(t, await_result_count(1), "search within Pop") {
+		testing.expect_value(t, library.result(0), 1)
+	}
+	library.search("Author", .Pop)
+	library.search("", .Uncategorized)
+	testing.expect_value(t, library.results(), 2)
+	testing.expect_value(t, library.result(0), 3)
+	testing.expect_value(t, library.result(1), 5)
+	library.search("  ", .Classical)
+	testing.expect_value(t, library.results(), 1)
+	testing.expect_value(t, library.result(0), 4)
+	library.search("", .Jazz)
+	testing.expect_value(t, library.results(), 0)
+	testing.expect_value(t, library.result(0), -1)
+}
+
+@(private)
+check_jazz_export :: proc(t: ^testing.T) {
+	library.start()
+	defer library.stop()
+	if !testing.expect(t, await_load(), "load the local Jazz 1400 export") do return
+	testing.expect_value(t, library.category_count(), library.CATEGORY_BUILTINS)
+	library.search("", .Jazz)
+	testing.expect_value(t, library.results(), 1400)
+	testing.expect_value(t, library.result(1399), 1399)
+	library.search("Moanin", .Jazz)
+	if !testing.expect(t, await_result_count(1), "find Moanin’ in Jazz") do return
+	id := library.result(0)
+	testing.expect_value(t, id, 853)
+	testing.expect_value(t, library.category_position(.Jazz, id), id)
+	testing.expect_value(t, library.title(id), "Moanin'")
+	testing.expect_value(t, library.composer(id), "Timmons Bobby")
+	testing.expect_value(t, library.style_tempo(id), 143)
+	testing.expect(t, library.has_call(id, 0), "the opening piano call survives import")
+	step := library.next_playable(id, 0)
+	testing.expect_value(t, library.chord(id, step, 0).symbol, "Bb")
+	testing.expect_value(t, library.chord(id, step+1, 0).symbol, "F")
+	_, offset, response := library.performance(id, step+1)
+	testing.expect(t, response && abs(offset-11.0/3) < 0.00001, "F anticipates the downbeat")
 }
 
 @(private)

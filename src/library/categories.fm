@@ -1,0 +1,65 @@
+#module library
+
+#import "../jazz"
+#import "std:collections"
+#import "std:strings"
+
+Category :: jazz.Category
+CATEGORY_BUILTINS :: int(Category.Uncategorized)
+
+@(private)
+Category_Info :: struct {
+	name: string,
+	ids: collections.Array(int),
+}
+
+@(private)
+categories: []Category_Info
+
+category_count :: proc() -> int {
+	if !ready() || len(categories) == 0 do return CATEGORY_BUILTINS
+	return len(categories) - (categories[Category.Uncategorized].ids.count == 0 ? 1 : 0)
+}
+
+category_at :: proc(row: int) -> Category {
+	if row < CATEGORY_BUILTINS do return Category(row)
+	if row == category_count()-1 && ready() && len(categories) > 0 &&
+		categories[Category.Uncategorized].ids.count > 0 do return .Uncategorized
+	return Category(row+1)
+}
+
+category_name :: proc(category: Category) -> string {
+	switch category {
+	case .All: return "All"
+	case .Studies: return "Studies"
+	case .Jazz: return "Jazz"
+	case .Pop: return "Pop"
+	case .Classical: return "Classical"
+	case .Uncategorized: return "Uncategorized"
+	}
+	if !ready() || int(category) < 0 || int(category) >= len(categories) do return ""
+	return categories[category].name
+}
+
+// Use the original import ID in All, and the precomputed position in its playlist.
+category_position :: proc(category: Category, id: int) -> int {
+	if id < 0 || id >= total() do return -1
+	if category == .All do return id
+	if songs[id].category != category do return -1
+	return songs[id].category_position
+}
+
+@(private)
+import_category :: proc(name: string, names: ^collections.Map(string, Category),
+	groups: ^collections.Array(Category_Info), allocator: Allocator) -> (Category, bool) {
+	if name == "" do return .Uncategorized, true
+	if strings.ascii_equal_fold(name, "Jazz 1400") || strings.ascii_equal_fold(name, "Jazz") do return .Jazz, true
+	if strings.ascii_equal_fold(name, "Pop") do return .Pop, true
+	if strings.ascii_equal_fold(name, "Classical") do return .Classical, true
+	if category, ok := collections.get(names, name); ok do return category, true
+	saved, err := strings.clone(name, allocator)
+	if err != .None do return .Uncategorized, false
+	category := Category(groups.count)
+	if collections.append(groups, Category_Info{name = saved}) != .None do return .Uncategorized, false
+	return category, collections.set(names, saved, category) == .None
+}

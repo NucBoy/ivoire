@@ -13,7 +13,7 @@ search_matches :: proc(text, query: string) -> bool {
 	return strings.contains(folded, needle)
 }
 
-search_label :: proc(x, y, width, size: int, color: u32, text: string) {
+search_label :: proc(x, y, width, size: int, color: u32, text: string, selected: bool = false, hover: bool = false) {
 	needle, _ := library.search_key(strings.trim_space(search_query()), context.temp_allocator)
 	start := 0
 	if len(needle) > 0 {
@@ -48,4 +48,7 @@ search_label :: proc(x, y, width, size: int, color: u32, text: string) {
 		}
 	}
 	label(x, y, size, color, shown)
+	if selected || hover {
+		pen_stroke(x,y+size+5,int(font.text_width(&surface.fonts,surface.face,f32(size),shown)),selected)
+	}
 }

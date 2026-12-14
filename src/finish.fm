@@ -5,6 +5,9 @@
 #import "trame:font"
 
 walnut: render.Texture
+materials: render.Texture
+material_pixels :: #load("assets/paper-ivory.rgba")
+#assert(len(material_pixels) == 2048*512*4)
 key_surfaces: render.Texture
 key_pixels :: #load("assets/key-surfaces.rgba")
 #assert(len(key_pixels) == 1536 * 896 * 4)
@@ -21,6 +24,8 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
+	materials = render.create_texture_rgba(&surface.renderer, 2048, 512, false)
+	render.update_texture_rgba(&surface.renderer, materials, 0, 0, 2048, 512, material_pixels)
 	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
 	render.update_texture_rgba(&surface.renderer, key_surfaces, 0, 0, 1536, 896, key_pixels)
 	return true
@@ -108,35 +113,144 @@ center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
 	label(x+(w-width)/2, y+(h-size)/2-1, size, color, text)
 }
 
+Lettering :: enum { Cut, Inlay, Brass }
+
+inscription :: proc(x,y,size: int, color: u32, text: string, style: Lettering) {
+	if text == "" { return }
+	origin := [2]f32{f32(x), f32(y)+font.metrics(&surface.fonts,surface.face,f32(size)).ascent}
+	dc := &surface.drawing
+	// The two lips share the glyph mask. Their polarity reverses for raised metal.
+	upper: u32 = 0x090502ed
+	lower: u32 = 0xb9997266
+	switch style {
+	case .Cut:
+		upper = 0x55391c66
+		lower = 0xfffef7ff
+	case .Inlay:
+	case .Brass:
+		upper = 0xffefbfaf
+		lower = 0x060301ff
+		_ = draw.text(dc,surface.face,f32(size),origin+{1,2},draw.hex(0x000000a6),text)
+	}
+	_ = draw.text(dc,surface.face,f32(size),origin+{-0.25,-1},draw.hex(upper),text)
+	_ = draw.text(dc,surface.face,f32(size),origin+{0.25,1},draw.hex(lower),text)
+	_ = draw.text(dc,surface.face,f32(size),origin,draw.hex((color<<8)|255),text)
+}
+
+cap_label :: proc(x,y,w,h,size: int, color: u32, text: string, style: Lettering) {
+	width := int(font.text_width(&surface.fonts,surface.face,f32(size),text))
+	inscription(x+(w-width)/2,y+(h-size)/2-1,size,color,text,style)
+}
+
+brushed :: proc(x,y,w,h: int, tint: u32, radius: f32 = 2) {
+	band := abs(x/11+y/5)%8
+	draw.image(&surface.drawing,materials,box(x,y,w,h),box(1793,1+64*band,254,62),draw.hex(tint),radius)
+}
+
+readout :: proc(x,y,w: int, text: string) {
+	rect(x,y+1,w,32,2,0x0d0906)
+	brushed(x+1,y+3,w-2,28,0x777878ff)
+	shade(x+1,y+3,w-2,5,1,0x050302d8,0x05030200)
+	shade(x+1,y+4,5,26,0,0x020100c0,0x02010000,true)
+	shade(x+w-6,y+4,5,26,0,0x02010000,0x020100c0,true)
+	rect(x+1,y+30,w-2,1,0,0x544536)
+	cap_label(x,y,w,34,14,0xd9b57a,text,.Brass)
+}
+
+cut_sign :: proc(x,y: int, plus, light: bool) {
+	for offset in 0..<3 {
+		tint := light ? ([3]u32{0xfffefa,0x735739,0x302319})[offset] : ([3]u32{0x79614b,0x090604,0xf2dcb5})[offset]
+		dy := ([3]int{1,-1,0})[offset]
+		rect(x-5,y+dy-1,11,2,1,tint)
+		if plus { rect(x,y+dy-6,2,12,1,tint) }
+	}
+}
+
+// Vary the nib pressure along the stroke. Keep the curve stable as the page scrolls.
+pen_stroke :: proc(x,y,width: int, strong: bool) {
+	dc := &surface.drawing
+	color := draw.hex(strong ? 0x862d24ef : 0x61432999)
+	span := f32(width+9)
+	rise := min(span/48,2.4)
+	a := [2]f32{f32(x-3),f32(y)+1}
+	for i in 1..=24 {
+		t := f32(i)/24
+		b := [2]f32{f32(x-3)+span*t,f32(y)+1-rise*t-6*t*(1-t)*(1-2*t)}
+		pressure := (strong ? 1.0 : 0.6)*(0.45+1.6*(1-t)*(0.45+3*t))
+		draw.line(dc,a,b,pressure,color)
+		a = b
+	}
+}
+
+paper_sheet :: proc(x,y,w,h: int, radius: f32 = 0) {
+	draw.image(&surface.drawing, materials, box(x,y,w,h),box(1,1,min(w,1534),min(h,510)),radius=radius)
+	shade(x,y,w,h,0,0xfffcf738,0xc4925510)
+	shade(x,y,11,h,0,0x46250424,0x46250400,true)
+	shade(x+w-13,y,13,h,0,0x46250400,0x4625041e,true)
+}
+
+// Keep the rim fixed. Only the cap, its engraving and its contact shadow travel.
+ivory_cap :: proc(x,y,w,h: int, down, hover: bool) -> int {
+	top := y + (down ? 4 : 1)
+	height := h-5
+	bottom := top+height
+	if !down { shadow(x+1,y+3,w-2,h-2,4,3,0x120a0480) }
+	shade(x,y,w,h,4,0x1a100bff,0x72583cff)
+	rect(x+1,y+1,w-2,h-2,3,0x241811)
+	if !down {
+		shade(x+2,bottom-4,w-4,8,3,0xe9dcc1ff,0x746044ff)
+		shade(x+3,bottom,w-6,3,1,0xcdbc9bff,0x746048ff)
+	}
+	shade(x+1,top,w-2,height,3,0xfffef2ff,0xab997cff)
+	band := abs(x/7+y/3)%8
+	tint: u32 = down ? 0xdcd2c2ff : hover ? 0xffffffff : 0xfaf8f3ff
+	draw.image(&surface.drawing,materials,box(x+2,top+1,w-4,height-2),
+		box(1537,1+64*band,254,62),draw.hex(tint),2)
+	shade(x+2,top+1,4,height-3,1,0xfffdf59a,0xfffdf500,true)
+	shade(x+w-6,top+1,5,height-2,1,0x60442200,0x6044224d,true)
+	shade(x+3,bottom-4,w-6,3,1,0xfffbee00,0xfffbeebd)
+	if down {
+		shade(x+1,top,w-2,7,2,0x24140580,0x24140500)
+		shade(x+2,top,5,height-1,2,0x291e1033,0x291e1000,true)
+	} else {
+		shade(x+4,top,w-8,2,1,0xfffdfaff,0xfffdfa00)
+	}
+	return top
+}
+
 register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
 	down := on || (enabled && hover && pointer_down && !dragging && volume_drag == nil)
 	top := y + (down ? 5 : 2)
-	face_top: u32 = hover ? 0x55463c : 0x473b32
-	face_bottom: u32 = hover ? 0x43362e : 0x382e27
 	fg: u32 = enabled ? paper : 0xb9a894
 	if light || on {
-		face_top = on ? 0xd6bc98 : 0xf6e9d3
-		face_bottom = on ? 0xc3a783 : 0xe7d5bb
-		fg = on ? 0x52292b : ink
+		top = ivory_cap(x+1,y+1,w-2,32,down,hover)
+		fg = on ? 0x55231d : ink
+		if on {
+			shade(x+w/2-10,y+2,20,2,1,0x7d311aff,0xffc475ff)
+		}
+	} else {
+		shadow(x+2,y+5,w-4,27,3,3,0x0d070499)
+		rect(x+1,y+1,w-2,33,3,0x180f0b)
+		shade(x+2,top,w-4,y+33-top,2,0x645447ff,0x1b1410ff)
+		brushed(x+2,top,w-4,26,hover ? 0xfff3e5ff : 0xe9e3ddff)
+		shade(x+2,top+22,w-4,4,2,0x100b0600,0x100b0655)
+		if down { shade(x+3,top,w-6,6,1,0x301c174f,0x301c1700) }
+		else { rect(x+4,top,w-8,1,0,0x6a5546) }
 	}
-	if light && hover && !on { face_bottom = 0xe2cbae }
-	rim: u32 = light ? 0xa78f74 : 0x180f0b
-	side: u32 = light || on ? 0x957953 : 0x231912
-	edge: u32 = light || on ? 0xffefd4 : 0x6a5546
-	shadow(x+2, y+5, w-4, 27, 3, 3, light ? 0x5c3c2533 : 0x0d070499)
-	rect(x+1, y+1, w-2, 33, 3, rim)
-	rect(x+2, top, w-4, y+33-top, 2, side)
-	shade(x+2, top, w-4, 26, 2, (face_top << 8) | 255, (face_bottom << 8) | 255)
-	if down { shade(x+3, top, w-6, 6, 1, 0x301c174f, 0x301c1700) }
-	else { rect(x+4, top, w-8, 1, 0, edge) }
+	style := light || on ? Lettering.Cut : Lettering.Inlay
+	if text == "−" || text == "+" {
+		cut_sign(x+w/2,top+13,text == "+",light || on)
+		return
+	}
 	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome) {
 		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w-26) ? 12 : 14
 		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20)/2
+		control_icon(action, left+7, top+14, light || on ? 0xfffef4 : 0x15100b)
 		control_icon(action, left+7, top+13, fg)
-		center_label(x+20, top, w-20, 26, size, fg, text)
+		cap_label(x+20,top,w-20,26,size,fg,text,style)
 	} else {
 		size := w <= 34 ? 19 : (symbol == .Hand ? 13 : 14)
-		center_label(x, top, w, 26, size, fg, text)
+		cap_label(x,top,w,26,size,fg,text,style)
 	}
 }
 

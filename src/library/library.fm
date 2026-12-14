@@ -15,6 +15,7 @@ Query :: struct {
 	revision: u64,
 	bytes: [512]u8,
 	length: int,
+	category: Category,
 }
 
 @(private)
@@ -78,11 +79,14 @@ revision: u64
 unfiltered: bool
 @(private)
 results_pending: bool
+@(private)
+selected_category: Category
 
 start :: proc() {
 	if worker != nil do return
 	revision = 0
 	unfiltered = true
+	selected_category = .All
 	init_mailbox(&requests)
 	init_mailbox(&matches)
 	state.store(.Loading, .Relaxed)
@@ -97,6 +101,7 @@ stop :: proc() {
 	worker = nil
 	memory.growing_arena_destroy(&arena)
 	songs = nil
+	categories = nil
 	state.store(.Loading, .Release)
 }
 
@@ -197,14 +202,16 @@ meter_denominator_at :: proc(id: int, step: int) -> int {
 	return songs[id].steps[step].meter.denominator
 }
 
-search :: proc(query: string) {
+search :: proc(query: string, category: Category = .All) {
 	if worker == nil do return
 	trimmed := strings.trim_space(query)
 	unfiltered = trimmed == ""
+	selected_category = category
 	request := &requests.slots[requests.back]
 	revision += 1
 	request.revision = revision
 	request.length = -1
+	request.category = category
 	if unfiltered {
 		request.length = 0
 	} else if len(query) <= len(request.bytes) {
@@ -216,12 +223,14 @@ search :: proc(query: string) {
 
 results :: proc() -> int {
 	results_pending = false
+	if selected_category == .Studies do return 0
 	status := state.load(.Acquire)
 	if status != .Ready {
 		results_pending = status == .Loading && worker != nil
 		return 0
 	}
-	if unfiltered || len(songs) == 0 do return len(songs)
+	count, _ := scope(selected_category)
+	if unfiltered || count == 0 do return count
 	_ = adopt(&matches)
 	current := &matches.slots[matches.front]
 	results_pending = current.revision != revision
@@ -234,11 +243,22 @@ pending :: proc() -> bool {
 }
 
 result :: proc(index: int) -> int {
-	if index < 0 || index >= total() do return -1
-	if unfiltered do return index
+	if index < 0 || !ready() do return -1
+	count, ids := scope(selected_category)
+	if index >= count do return -1
+	if unfiltered do return selected_category == .All ? index : ids[index]
 	current := &matches.slots[matches.front]
 	if current.revision != revision || index >= current.count do return -1
 	return current.ids[index]
+}
+
+@(private)
+scope :: proc(category: Category) -> (int, []int) {
+	if category == .All do return len(songs), nil
+	index := int(category)
+	if index < 0 || index >= len(categories) do return 0, nil
+	ids := categories[index].ids
+	return ids.count, ids.data[:ids.count]
 }
 
 @(private)
@@ -273,8 +293,8 @@ load :: proc(allocator: Allocator) -> bool {
 
 	html, ok := read_export(path, temporary)
 	if !ok do return false
-	songs = import_html(html, allocator, temporary)
-	return len(songs) > 0
+	songs, categories, ok = import_html(html, allocator, temporary)
+	return ok && len(songs) > 0
 }
 
 @(private)
@@ -312,13 +332,15 @@ import_worker :: proc() {
 		if request.length > 0 {
 			needle, err := search_key(string(request.bytes[:request.length]), temporary)
 			if err == .None {
-				for song, id in songs {
+				count, ids := scope(request.category)
+				for index in 0..<count {
 					// Limit the scan work left behind by a newer request.
-					if id % 32 == 0 && (has_update(&requests) || stopping.load(.Acquire)) {
+					if index % 32 == 0 && (has_update(&requests) || stopping.load(.Acquire)) {
 						memory.growing_arena_clear(&scratch)
 						continue search_loop
 					}
-					if strings.contains(song.search_text, needle) {
+					id := request.category == .All ? index : ids[index]
+					if strings.contains(songs[id].search_text, needle) {
 						current.ids[current.count] = id
 						current.count += 1
 					}

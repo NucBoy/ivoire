@@ -78,20 +78,13 @@ paint_piano_selector :: proc(cursor: int) {
 		left, width := x+5, w-10
 		current := row == p.piano_choice
 		focus := row == cursor
-		shade(left, top+1, width, PIANO_ROW_HEIGHT-2, 2, 0xaf8558ff, 0x67452eff)
-		shade(left, top+1, width, PIANO_ROW_HEIGHT-5, 2,
-			focus ? 0xfff0ceff : 0xf2e5cdff, focus ? 0xe7c38eff : 0xddcdb3ff)
-		shade(left+2, top+1, width-4, 3, 1, 0x603c211c, 0x603c2100)
-		shade(left+3, top+3, width-6, 1, 0, 0xfff6dfdd, 0xfff6df22, true)
+		face := ivory_cap(left,top,width,PIANO_ROW_HEIGHT,focus,focus)
 		color: u32 = current || focus ? 0x67302c : ink
-		label(left+24, top+3, 15, color, i18n.tr(piano.name))
-		if focus {
-			shade(left+width-6, top+5, 2, PIANO_ROW_HEIGHT-13, 1, 0xad6c42ff, 0x774131ff)
-		}
+		inscription(left+24,face+2,15,color,i18n.tr(piano.name),.Cut)
 		if current {
 			// A brass pin marks the selected piano independently of the focus.
 			dc := &surface.drawing
-			a, b := f32(left+12), f32(top+11)
+			a, b := f32(left+12), f32(face+10)
 			draw.triangle(dc, {a-4,b}, {a,b-4}, {a+4,b}, draw.hex(0x9a6540ff))
 			draw.triangle(dc, {a-4,b}, {a,b+4}, {a+4,b}, draw.hex(0x5c3025ff))
 		}

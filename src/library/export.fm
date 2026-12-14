@@ -153,9 +153,14 @@ decode_html_attribute :: proc(value: string, allocator: Allocator) -> string {
 }
 
 @(private)
-import_html :: proc(html: string, allocator, scratch: Allocator) -> []Song {
+import_html :: proc(html: string, allocator, scratch: Allocator) -> ([]Song, []Category_Info, bool) {
 	catalog := collections.array_make(Song, allocator = allocator)
 	cache := collections.map_make(string, ^Voicings, allocator = scratch)
+	names := collections.map_make(string, Category, allocator = scratch)
+	groups := collections.array_make(Category_Info, allocator = allocator)
+	for _ in 0..=int(Category.Uncategorized) {
+		if collections.append(&groups, Category_Info{}) != .None do return nil, nil, false
+	}
 	chart_arena := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&chart_arena)
 	at := 0
@@ -174,10 +179,21 @@ import_html :: proc(html: string, allocator, scratch: Allocator) -> []Song {
 		if strings.ascii_equal_fold(name, "script") || strings.ascii_equal_fold(name, "style") {
 			at = skip_raw_text(html, name, at)
 		} else if strings.ascii_equal_fold(name, "a") && href != "" {
-			import_link(href, &catalog, &cache, &chart_arena, allocator, scratch)
+			first := catalog.count
+			playlist := import_link(href, &catalog, &cache, &chart_arena, allocator, scratch)
+			if first == catalog.count do continue
+			category, ok := import_category(playlist, &names, &groups, allocator)
+			if !ok do return nil, nil, false
+			group := &groups.data[category].ids
+			if group.count == 0 do group^ = collections.array_make(int, allocator = allocator)
+			for id in first..<catalog.count {
+				catalog.data[id].category = category
+				catalog.data[id].category_position = group.count
+				if collections.append(group, id) != .None do return nil, nil, false
+			}
 		}
 	}
-	return catalog.data[:catalog.count]
+	return catalog.data[:catalog.count], groups.data[:groups.count], true
 }
 
 @(private)
@@ -185,20 +201,22 @@ import_link :: proc(
 	href: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
 	chart_arena: ^memory.Growing_Arena,
 	allocator, scratch: Allocator,
-) {
+) -> string {
 	href := strings.trim_space(decode_html_attribute(href, scratch))
 	scheme, payload, found := strings.cut(href, "://")
-	if !found || !(strings.ascii_equal_fold(scheme, "irealb") || strings.ascii_equal_fold(scheme, "irealbook")) do return
+	if !found || !(strings.ascii_equal_fold(scheme, "irealb") || strings.ascii_equal_fold(scheme, "irealbook")) do return ""
 	decoded, ok := address.percent_decode_alloc(payload, scratch)
-	if !ok do return
+	if !ok do return ""
 
 	// A playlist ends in its name; an individual link has only a song.
 	part, remaining, more := strings.cut(decoded, "===")
 	import_song(part, catalog, cache, chart_arena, allocator)
+	if !more do return ""
 	for more {
 		part, remaining, more = strings.cut(remaining, "===")
 		if more do import_song(part, catalog, cache, chart_arena, allocator)
 	}
+	return strings.trim_space(part)
 }
 
 @(private)

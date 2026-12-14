@@ -276,6 +276,7 @@ halt :: proc() {
 
 blur :: proc() {
 	p.piano_cursor = nil
+	category_menu = {}
 	cancel_search_input()
 	book.drag = false
 	book.submit = false

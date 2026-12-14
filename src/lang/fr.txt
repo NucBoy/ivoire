@@ -3,8 +3,8 @@ language fr
 en Free Play
 fr Jeu libre
 
-en Jazz Workshop
-fr Atelier jazz
+en Workshop
+fr Atelier
 
 en Stop
 fr Arrêter
@@ -86,6 +86,24 @@ fr Répertoire
 
 en Search by title or composer…
 fr Saisis un titre ou un compositeur…
+
+en All
+fr Tout
+
+en Studies
+fr Études
+
+en Jazz
+fr Jazz
+
+en Pop
+fr Pop
+
+en Classical
+fr Classique
+
+en Uncategorized
+fr Sans catégorie
 
 en Searching…
 fr Recherche…

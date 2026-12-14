@@ -4,8 +4,16 @@ jazz :: #import ".."
 #import "std:testing"
 
 @(test)
+test_triad_spelling :: proc(t: ^testing.T) {
+	testing.expect(t,jazz.uses_sharps(8,0),"D major uses sharps")
+	testing.expect_value(t,jazz.chord(8,3,7).symbol,"C#m")
+	testing.expect_value(t,jazz.chord(8,3,-4).symbol,"Dm")
+	testing.expect(t,!jazz.uses_sharps(8,-4),"B flat major uses flats")
+}
+
+@(test)
 test_lesson_progressions :: proc(t: ^testing.T) {
-	expected := [7][8]string{
+	expected := [9][8]string{
 		{"Dm7", "G7", "Cmaj7"},
 		{"Dm7b5", "G7", "Cm7"},
 		{"Cm7", "F7", "Bbmaj7", "Ebmaj7", "Am7b5", "D7", "Gm7"},
@@ -13,6 +21,8 @@ test_lesson_progressions :: proc(t: ^testing.T) {
 		{"Cmaj7", "E7", "A7", "Dm7"},
 		{"Dm7", "G7", "Dm7", "G7", "Em7", "A7", "Em7", "A7"},
 		{"C6", "D7(#11)", "Dm7", "G7", "C6"},
+		{"C","G","Am","F"},
+		{"D","A","Bm","F#m","G","D","G","A"},
 	}
 	testing.expect_value(t, jazz.lesson_count(), len(expected))
 	for row, lesson in expected {
@@ -28,7 +38,7 @@ test_lesson_progressions :: proc(t: ^testing.T) {
 			duration += jazz.beats(lesson,step)
 		}
 		testing.expect_value(t, jazz.count(lesson), steps)
-		testing.expect_value(t, duration, lesson < 2 || lesson == 5 ? 16 : 32)
+		testing.expect_value(t, duration, lesson < 2 || lesson == 5 || lesson == 7 ? 16 : 32)
 	}
 }
 
@@ -41,15 +51,19 @@ test_transposed_voicings :: proc(t: ^testing.T) {
 				chord := jazz.chord(lesson, step, shift)
 				testing.expect_value(t, chord.symbol, jazz.chord(lesson, step, shift - 12).symbol)
 				held: [128]bool
+				top := 0
 				for note, voice in chord.notes {
+					if note == 0 do break
+					top = note
 					testing.expectf(t, note >= 60 && note <= 76, "MIDI note {} fits the keyboard", note)
 					if voice > 0 do testing.expect(t, chord.notes[voice - 1] < note, "voices rise without duplicates")
 					held[note] = true
 				}
 				for note in original.notes {
+					if note == 0 do break
 					testing.expect(t, jazz.contains(chord, note + shift), "pitch class transposes")
 				}
-				testing.expect(t, chord.notes[3] - chord.notes[0] < 12, "voicing stays in one octave")
+				testing.expect(t, top - chord.notes[0] < 12, "voicing stays in one octave")
 				testing.expect(t, jazz.matches(chord, held), "suggested voicing matches")
 			}
 		}

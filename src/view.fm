@@ -20,19 +20,14 @@ button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = fal
 	light := a == .Menu || a == .Tempo || a == .Shift || a == .Back ||
 		a == .Site || a == .Close || a == .Output || a == .Listen || a == .Export
 	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
-	if a == .Language || a == .Keyboard {
-		center_label(x, y, w, 34, 14, hover ? brass : paper, text)
-	} else {
-		register_key(x, y, w, text, on, hover, light = light, symbol = a)
-	}
+	register_key(x, y, w, text, on, hover, light = light, symbol = a)
 	region(x, y, w, 34, a, v)
 }
 
 adjust :: proc(x, y, w: int, text: string, a: Action, delta: int) {
-	light := a != .Octave
-	rect(x+28, y+2, w-56, 31, 2, light ? 0xb9a68d : 0x110b09)
-	shade(x+28, y+3, w-56, 28, 1, light ? 0xddcab1ff : 0x1d1411ff, light ? 0xe9dac4ff : 0x30231dff)
-	center_label(x+32, y, w-64, 34, 14, light ? ink : paper, text)
+	shade(x-1,y-1,w+2,36,4,0x17100aff,0x91754fff)
+	rect(x,y,w,34,4,0x0e0a07)
+	readout(x+31,y,w-62,text)
 	button(x, y, 32, "−", a, -delta)
 	button(x+w-32, y, 32, "+", a, delta)
 }
@@ -50,7 +45,7 @@ header :: proc(w: int) {
 	engrave(title_x, 11, 34, 0x120805, title)
 	engrave(title_x, 10, 34, 0xf3d9aa, title)
 	button(23, HEADER_CONTROL_Y, 98, i18n.tr("Free Play"), .Free, 0, p.free)
-	button(121, HEADER_CONTROL_Y, 132, i18n.tr("Jazz Workshop"), .Guide, 0, !p.free)
+	button(121, HEADER_CONTROL_Y, 132, i18n.tr("Workshop"), .Guide, 0, !p.free)
 	button(265, HEADER_CONTROL_Y, HEADER_PORTS_RIGHT-265, "MIDI / OSC", .Ports)
 	recording := p.mode == .Record
 	record_x := w - HEADER_RECORD_INSET
@@ -67,15 +62,17 @@ header :: proc(w: int) {
 
 staff_step :: proc(note: int) -> int {
 	positions := [12]int{0,1,1,2,2,3,4,4,5,5,6,6}
-	return (note/12-5)*7 + positions[note%12]
+	step := (note/12-5)*7 + positions[note%12]
+	if staff_accidental(note) && jazz.uses_sharps(p.lesson,p.shift) { step -= 1 }
+	return step
 }
 
-staff_flat :: proc(note: int) -> bool {
+staff_accidental :: proc(note: int) -> bool {
 	pitch := note % 12
 	return pitch == 1 || pitch == 3 || pitch == 6 || pitch == 8 || pitch == 10
 }
 
-staff_note :: proc(x, step, flat_x: int, color: u32, sign: string) {
+staff_note :: proc(x, step, accidental_x: int, color: u32, sign: string) {
 	y := 284 - 3*step
 	for ledger := 0; ledger >= step; ledger -= 2 {
 		rect(x-3, 284-3*ledger, 18, 1, 0, color)
@@ -83,7 +80,7 @@ staff_note :: proc(x, step, flat_x: int, color: u32, sign: string) {
 	for ledger := 12; ledger <= step; ledger += 2 {
 		rect(x-3, 284-3*ledger, 18, 1, 0, color)
 	}
-	if flat_x != 0 { music_sign(flat_x, y, color, "") }
+	if accidental_x != 0 { music_sign(accidental_x,y,color,jazz.uses_sharps(p.lesson,p.shift) ? "" : "") }
 	music_sign(x, y, color, sign)
 }
 
@@ -100,13 +97,13 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 	for note, i in line {
 		if note == 0 { continue }
 		head := x + left + i * (w-left) / len(line)
-		flat := staff_flat(note) ? head - 9 : 0
+		accidental := staff_accidental(note) ? head - 9 : 0
 		tint: u32 = 0x31634e
 		if current && i == step && (!playing || p.automatic[note]) {
 			rect(head-4, 278-3*staff_step(note), 20, 13, 3, 0xd4e8ce)
 			tint = 0x185239
 		}
-		staff_note(head, staff_step(note), flat, tint, "")
+		staff_note(head, staff_step(note), accidental, tint, "")
 	}
 }
 
@@ -119,17 +116,20 @@ staff_harmony :: proc(center: int, chord: jazz.Chord, color: u32) {
 		step := staff_step(n)
 		displaced = step-last <= 1 && !displaced
 		head := center-6 + (displaced ? 11 : 0)
-		flat := 0
-		if staff_flat(n) {
-			flat = center-15-accidentals*7
+		accidental := 0
+		if staff_accidental(n) {
+			accidental = center-15-accidentals*7
 			accidentals += 1
 		}
-		staff_note(head, step, flat, color, "")
+		staff_note(head, step, accidental, color, "")
 		last = step
 	}
 }
 
 hand_selection :: proc(x: int) {
+	shadow(x-2,131,272,37,5,4,0x36170455)
+	shade(x-3,128,274,39,5,0x84613bff,0xe4c491ff)
+	rect(x-2,129,272,36,4,0x261a12)
 	english := [Hand]string{.Left = "Left hand", .Right = "Right hand", .Both = "Both hands"}
 	french_names := [Hand]string{.Left = "Main gauche", .Right = "Main droite", .Both = "Ensemble"}
 	for hand in Hand {
@@ -144,22 +144,38 @@ hand_selection :: proc(x: int) {
 workshop :: proc(w: int, c: jazz.Chord) {
 	rect(20,61,w-40,242,3,0x190d07)
 	shade(21,62,w-42,239,2,0x7b5631ff,0xd6ac70ff)
-	rect(22,63,w-44,236,2,0x684a2c)
-	rect(23,65,w-46,233,2,0xc6a881)
-	shade(23, 63, w-46, 233, 2, 0xfff9efff, 0xf4e8d6ff)
-	shade(23,63,w-46,10,1,0x60311336,0x60311300)
-	shade(23,64,5,231,1,0x49240c24,0x49240c00,true)
-	shade(w-28,64,5,231,1,0x49240c00,0x49240c24,true)
+	paper_sheet(23,117,w-46,179)
+	shade(23,117,w-46,13,0,0x341e0940,0x341e0900)
 	shade(24,293,w-48,3,1,0xfff8e900,0xfffcf4ff)
+	rect(23,296,w-46,1,0,0x9d8763)
+	rect(24,297,w-48,1,0,0xead8b8)
 	shade(21,300,w-42,3,0,0x6a4621ff,0x130905ff)
-	button(34, 79, 125, i18n.tr("Songbook"), .Menu)
-	rect(165, 84, 1, 22, 0, 0xcfbaa4)
-	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-574)/13))
+	shade(21,62,w-42,55,2,0x58493bff,0x241e1aff)
+	brushed(22,63,w-44,51,0xe3e1dcff)
+	shade(23,64,w-46,2,0,0x8e7962bb,0x3f352b00)
+	shade(21,114,w-42,3,0,0xb69460ff,0x402912ff)
+	slotted_pin(31,89)
+	slotted_pin(w-31,89)
+	button(43,72,125,i18n.tr("Songbook"),.Menu)
+	rail_divider(179,66)
+	name := song(p.lesson)
+	low, limit := 0, min(len(name),(w-590)/4)
+	title := short_text(name,limit)
+	if font.text_width(&surface.fonts,serif,27,title) > f32(w-590) {
+		for low+1 < limit {
+			mid := (low+limit)/2
+			candidate := short_text(name,mid)
+			if font.text_width(&surface.fonts,serif,27,candidate) <= f32(w-590) { low = mid }
+			else { limit = mid }
+		}
+		title = short_text(name,low)
+	}
+	engrave(197,74,27,0x110905,title)
+	engrave(197,73,27,0xf5dfb7,title)
 	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
-	adjust(w-378, 79, 168, fmt.temp(unit, p.shift), .Shift, 1)
+	adjust(w-378, 72, 168, fmt.temp(unit, p.shift), .Shift, 1)
 	tempo := p.suggested_tempo ? fmt.temp("≈{} bpm", p.tempo) : fmt.temp("{} bpm", p.tempo)
-	adjust(w-198, 79, 154, tempo, .Tempo, 5)
-	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
+	adjust(w-198, 72, 154, tempo, .Tempo, 5)
 	caption := c.function == "" ? c.symbol : c.function
 	if p.hand != .Left && c.notes[0] == 0 && melody(p.step)[0] != 0 {
 		caption = p.in_french ? "Appel" : "Call"
@@ -226,10 +242,6 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		cw := 126+(i+1)*(w-205)/cells-x
 		current := idx == p.step
 		ch := chart(idx)
-		if current || inside(x, 201, cw, 92) {
-			shade(x, 201, cw, 92, 0, current ? 0x9a3e2d17 : 0xa5814715, 0xb06c4c06)
-			rect(x, 200, cw, 2, 0, current ? wine : 0xbda280)
-		}
 		size := len(ch.symbol) > 6 && cw < 145 ? 19 : 26
 		text := short_text(ch.symbol, max(8,(cw-8)/11))
 		if p.hand != .Left && ch.notes[0] == 0 && melody(idx)[0] != 0 {
@@ -237,6 +249,7 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		}
 		width := int(font.text_width(&surface.fonts,serif,f32(size),text))
 		engrave(x+(cw-width)/2, 202, size, current ? wine : ink, text)
+		if current || inside(x,201,cw,92) { pen_stroke(x+(cw-width)/2,204+size,width,current) }
 		staff(x,cw,idx,ch,current)
 		region(x,201,cw,92,.Step,idx)
 	}
@@ -252,7 +265,7 @@ overlay :: proc(w, h: int) {
 	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
 	shadow(x - 5, y, 714, height+10, 10, 14, 0x000000cc)
 	shade(x - 4, y - 4, 712, height+8, 10, 0xecd29aff, 0x74512aff)
-	shade(x, y, 704, height, 7, 0xfffaebff, 0xe3d5bbff)
+	paper_sheet(x,y,704,height,7)
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
 	if p.licence {
@@ -305,7 +318,7 @@ frame :: proc(width, height: int) {
 		x, y := 392, footer
 		register_key(x, y, 28, "−", false, inside(x, y, 28, 34))
 		region(x, y, 28, 34, .Tempo, -5)
-		center_label(x+28, y, 66, 34, 13, paper, fmt.temp("{} bpm", p.tempo))
+		readout(x+28,y,66,fmt.temp("{} bpm",p.tempo))
 		register_key(x+94, y, 28, "+", false, inside(x+94, y, 28, 34))
 		region(x+94, y, 28, 34, .Tempo, 5)
 		status_x = x+134

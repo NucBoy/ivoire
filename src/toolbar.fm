@@ -65,23 +65,14 @@ voice_register :: proc(y: int) {
 paint_voice_stop :: proc(left, y, width: int, name: string, selected: bool, selector: bool = false) {
 	open := selector && p.piano_cursor != nil
 	hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, width, 27)
-	top := y + (selected || open ? 21 : 17)
-	face: u32 = hover || open ? 0xf7ead0 : selected ? 0xe2caa4 : 0xe9dcc3
-	shadow(left+1, top+2, width-2, y+40-top, 2, 2, 0x12090788)
-	shade(left+1, top, width-2, y+40-top, 2, 0xb18d60ff, 0x72583dff)
-	shade(left+1, top, width-2, 18, 2, (face << 8) | 255, selected ? 0xd1b48cff : 0xd9c7a9ff)
-	if selected || open {
-		shade(left+1, top, width-2, 4, 1, 0x45312344, 0x45312300)
-		rect(left+width/2-9, y+18, 18, 2, 1, 0xad6650)
-	} else {
-		rect(left+3, top, width-6, 1, 0, 0xf7ebd3)
-	}
+	top := ivory_cap(left,y+16,width,24,selected || open,hover)
+	if selected || open { shade(left+width/2-9,y+17,18,2,1,0xb6542aff,0xffca7aff) }
 	color: u32 = selected || open ? 0x562b26 : ink
 	if !selector {
-		center_label(left, top, width, 18, 13, color, name)
+		cap_label(left,top,width,18,13,color,name,.Cut)
 		return
 	}
-	label(left+8, top+1, 13, color, name)
+	inscription(left+8,top+1,13,color,name,.Cut)
 	a, b := f32(left+width-12), f32(top+9)
 	direction: f32 = open ? 1 : -1
 	draw.triangle(&surface.drawing, {a-3,b+2*direction}, {a+3,b+2*direction}, {a,b-2*direction},
@@ -142,7 +133,7 @@ sustain_switch :: proc(x, y: int) {
 	rect(tip-4, y+20, 8, 1, 0, 0xead8b4)
 	rect(x+64, y+18, 49, 19, 3, 0x614d39)
 	rect(x+65, y+19, 47, 17, 2, 0x241d19)
-	center_label(x+64, y+18, 49, 19, 11, muted, i18n.tr("Space"))
+	cap_label(x+64,y+18,49,19,11,muted,i18n.tr("Space"),.Inlay)
 	lamp(x+129, y+27, amber, p.pedal || p.pedals != 0)
 	region(x-3, y+1, 142, 41, .Pedal)
 }

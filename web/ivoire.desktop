@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Name=Ivoire
-Comment=Play piano and practise jazz standards
+Comment=Play piano, practise songs and record a take
 Exec=ivoire %f
 Icon=ivoire
 Terminal=false

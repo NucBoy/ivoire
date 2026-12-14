@@ -294,6 +294,7 @@ run :: proc(options: Options) -> bool {
 	defer draw.destroy(&surface.drawing)
 	if !load_finish() { return false }
 	defer render.destroy_texture(&surface.renderer, walnut)
+	defer render.destroy_texture(&surface.renderer, materials)
 	defer render.destroy_texture(&surface.renderer, key_surfaces)
 	init_piano()
 	defer close_piano()

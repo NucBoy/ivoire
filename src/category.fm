@@ -1,0 +1,205 @@
+#module main
+
+#import "library"
+#import "trame:draw"
+#import "trame:font"
+#import "trame:i18n"
+#import "trame:platform"
+
+CATEGORY_X :: 305
+CATEGORY_Y :: 17
+CATEGORY_WIDTH :: 265
+CATEGORY_HEIGHT :: 34
+CATEGORY_GAP :: 5
+CATEGORY_INSET :: 5
+CATEGORY_ROW :: 30
+CATEGORY_VISIBLE :: 8
+CATEGORY_SCROLL_WIDTH :: 13
+
+Category_Menu :: struct {
+	open: bool,
+	cursor, first: int,
+	painted_first, painted_count: int,
+	wheel: f32,
+}
+
+category_choice: library.Category
+category_menu: Category_Menu
+
+category_origin :: proc(size: [2]int) -> [2]int {
+	return {(size.x-704)/2+CATEGORY_X, (size.y-book_height(size.y))/2+CATEGORY_Y}
+}
+
+category_popup_top :: proc(y: int) -> int { return y+CATEGORY_HEIGHT+CATEGORY_GAP }
+
+category_select :: proc(choice: library.Category) {
+	category_menu = {}
+	if choice == category_choice { return }
+	category_choice = choice
+	filter_songs()
+}
+
+open_category :: proc() {
+	cancel_search_input()
+	book.drag = false
+	book.submit = false
+	row := int(category_choice)
+	count := library.category_count()
+	if category_choice == .Uncategorized { row = count-1 }
+	else if row > int(library.Category.Uncategorized) { row -= 1 }
+	first := max(0, row-CATEGORY_VISIBLE+1)
+	category_menu = {open = true, cursor = row, first = first, painted_first = first, painted_count = count}
+}
+
+category_navigate :: proc(row, count, visible: int) {
+	category_menu.cursor = clamp(row, 0, count-1)
+	category_menu.first = clamp(category_menu.first, max(0, category_menu.cursor-visible+1), category_menu.cursor)
+}
+
+category_scroll :: proc(first, count, visible: int) {
+	category_menu.first = clamp(first, 0, count-visible)
+	category_menu.cursor = clamp(category_menu.cursor, category_menu.first, category_menu.first+visible-1)
+}
+
+route_category :: proc(event: platform.Event, size: [2]int) -> bool {
+	if event.kind == .Frame_Press || event.lost {
+		category_menu = {}
+		return false
+	}
+	origin := category_origin(size)
+	x, y := origin.x, origin.y
+	over_key := event.pos.x >= f32(x) && event.pos.x < f32(x+CATEGORY_WIDTH) &&
+		event.pos.y >= f32(y) && event.pos.y < f32(y+CATEGORY_HEIGHT)
+	if !category_menu.open {
+		if event.kind == .Key_Press && event.key == .Tab {
+			if !event.repeat { open_category() }
+			return true
+		}
+		if event.kind == .Mouse_Press && event.button == .Left && over_key {
+			open_category()
+			return true
+		}
+		return false
+	}
+	count := library.category_count()
+	visible := min(count, CATEGORY_VISIBLE)
+	top := category_popup_top(y)
+	rows := top+CATEGORY_INSET
+	bottom := rows+visible*CATEGORY_ROW
+	over_popup := event.pos.x >= f32(x) && event.pos.x < f32(x+CATEGORY_WIDTH) &&
+		event.pos.y >= f32(top) && event.pos.y < f32(bottom+CATEGORY_INSET)
+	#partial switch event.kind {
+	case .Key_Press:
+		#partial switch event.key {
+		case .Escape, .Tab:
+			if !event.repeat { category_menu = {} }
+		case .Up: category_navigate(category_menu.cursor-1, count, visible)
+		case .Down: category_navigate(category_menu.cursor+1, count, visible)
+		case .Home: category_navigate(0, count, visible)
+		case .End: category_navigate(count-1, count, visible)
+		case .Page_Up: category_navigate(category_menu.cursor-visible, count, visible)
+		case .Page_Down: category_navigate(category_menu.cursor+visible, count, visible)
+		case .Return:
+			if !event.repeat { category_select(library.category_at(category_menu.cursor)) }
+		}
+		return true
+	case .Text, .Key_Release, .Clipboard_Data, .Mouse_Move, .Mouse_Leave: return true
+	case .Scroll:
+		if over_key || over_popup {
+			category_menu.wheel += event.delta.y
+			shift := int(category_menu.wheel)
+			category_menu.wheel -= f32(shift)
+			category_scroll(category_menu.first+shift, count, visible)
+		}
+		return true
+	case .Mouse_Press:
+		if event.button != .Left {
+			if !over_popup { category_menu = {} }
+			return false
+		}
+		if over_popup {
+			if category_menu.painted_first != category_menu.first || category_menu.painted_count != count { return true }
+			row := int(event.pos.y)-rows
+			if row >= 0 && row < visible*CATEGORY_ROW {
+				if count > visible && event.pos.x >= f32(x+CATEGORY_WIDTH-CATEGORY_SCROLL_WIDTH) {
+					track := visible*CATEGORY_ROW-1
+					category_scroll((row*(count-visible)+track/2)/track, count, visible)
+				} else {
+					category_select(library.category_at(category_menu.first+row/CATEGORY_ROW))
+				}
+			}
+			return true
+		}
+		category_menu = {}
+		origin := search_origin(size)
+		// The click that returns to the editor also places its caret.
+		return over_key || event.pos.x < f32(origin.x) || event.pos.x >= f32(origin.x+SEARCH_WIDTH) ||
+			event.pos.y < f32(origin.y) || event.pos.y >= f32(origin.y+SEARCH_HEIGHT)
+	}
+	return false
+}
+
+category_label :: proc(category: library.Category, width: int) -> string {
+	text := library.category_name(category)
+	if int(category) <= int(library.Category.Uncategorized) { text = i18n.tr(text) }
+	shown := short_text(text, width/4)
+	for len(shown) > 4 && font.text_width(&surface.fonts, surface.face, 15, shown) > f32(width) {
+		shown = short_text(shown, len(shown)-4)
+	}
+	return shown
+}
+
+paint_category :: proc(book_x, book_y: int) {
+	x, y := book_x+CATEGORY_X, book_y+CATEGORY_Y
+	hover := inside(x, y, CATEGORY_WIDTH, CATEGORY_HEIGHT)
+	open := category_menu.open
+	register_key(x, y, CATEGORY_WIDTH, "", open, hover, light = true)
+	face := y + (open || (hover && pointer_down) ? 5 : 2)
+	inscription(x+13,face+4,15,open ? wine : ink,category_label(category_choice,CATEGORY_WIDTH-52),.Cut)
+	rect(x+CATEGORY_WIDTH-30, face+5, 1, 16, 0, 0xb09771)
+	dc := &surface.drawing
+	cx, cy := f32(x+CATEGORY_WIDTH-15), f32(face+13)
+	direction: f32 = open ? -1 : 1
+	chevron := draw.hex((quiet<<8)|255)
+	draw.line(dc, {cx-4,cy-2*direction}, {cx,cy+2*direction}, 1.5, chevron)
+	draw.line(dc, {cx,cy+2*direction}, {cx+4,cy-2*direction}, 1.5, chevron)
+	if !open { return }
+
+	count := library.category_count()
+	visible := min(CATEGORY_VISIBLE, count)
+	category_menu.painted_count = count
+	category_menu.painted_first = category_menu.first
+	top := category_popup_top(y)
+	height := visible*CATEGORY_ROW+2*CATEGORY_INSET
+	w := CATEGORY_WIDTH
+	shadow(x+1, top+4, w-2, height, 6, 12, 0x321f13a8)
+	rect(x,top+2,w,height,1,0xbaa582)
+	paper_sheet(x,top,w,height,1)
+	scroll := count > visible
+	body := w-2*CATEGORY_INSET
+	if scroll { body -= CATEGORY_SCROLL_WIDTH-4 }
+	left := x+CATEGORY_INSET
+	for row in 0..<visible {
+		index := category_menu.first+row
+		id := library.category_at(index)
+		line := top+CATEGORY_INSET+row*CATEGORY_ROW
+		selected := id == category_choice
+		focus := index == category_menu.cursor
+		hot := inside(left, line, body, CATEGORY_ROW)
+		name := category_label(id,body-39)
+		if focus || hot { pen_stroke(left+27,line+25,int(font.text_width(&surface.fonts,surface.face,15,name)),focus) }
+		if selected {
+			a, b := f32(left+13), f32(line+15)
+			draw.line(dc, {a-4,b}, {a-1,b+3}, 1.7, draw.hex((wine<<8)|255))
+			draw.line(dc, {a-1,b+3}, {a+4,b-3}, 1.7, draw.hex((wine<<8)|255))
+		}
+		label(left+27,line+6,15,selected || focus ? wine : ink,name)
+	}
+	if scroll {
+		track := visible*CATEGORY_ROW
+		thumb := max(18, track*visible/count)
+		position := (track-thumb)*category_menu.first/(count-visible)
+		rect(x+w-9, top+CATEGORY_INSET, 2, track, 1, 0xd2bd9e)
+		rect(x+w-11, top+CATEGORY_INSET+position, 6, thumb, 3, 0x937557)
+	}
+}

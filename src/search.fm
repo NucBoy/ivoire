@@ -2,6 +2,7 @@
 
 #import "jazz"
 #import "library"
+#import "std:strings"
 time :: #import "std:temporal"
 #import "std:text/utf8"
 #import "trame:draw"
@@ -61,7 +62,7 @@ build_search :: proc(size: [2]int, events: []platform.Event = nil) {
 		base = {font = surface.face, font_size = 17, text_pad = 4},
 		disable_zoom = true, clipboard_set = search_copy,
 		time_ms = at,
-		inactive = search.window != nil && !search.window.focused,
+		inactive = category_menu.open || (search.window != nil && !search.window.focused),
 	}, size, build_search_boxes)
 	search.size = size
 }
@@ -69,8 +70,8 @@ build_search :: proc(size: [2]int, events: []platform.Event = nil) {
 build_search_boxes :: proc(size: [2]int) {
 	origin := search_origin(size)
 	ui.next({fixed_x = f32(origin.x), fixed_y = f32(origin.y),
-		fixed_w = SEARCH_WIDTH, fixed_h = SEARCH_HEIGHT, radius = 7})
-	if ui.input_frame("###songbook-search") {
+		fixed_w = SEARCH_WIDTH, fixed_h = SEARCH_HEIGHT})
+	if ui.row(.Center, id = "###songbook-search") {
 		if ui.tags("weak") {
 			ui.next({width = ui.px(SEARCH_ICON_WIDTH), height = ui.pct(1), font = ui.lucide_icons(),
 				text_align = .Center, text_pad = 0})
@@ -93,6 +94,8 @@ build_search_boxes :: proc(size: [2]int) {
 
 paint_search :: proc() {
 	build_search({screen_w, screen_h})
+	origin := search_origin(search.size)
+	rect(origin.x+7,origin.y+SEARCH_HEIGHT-2,SEARCH_WIDTH-14,1,0,0xbca989)
 	ui.draw_tree(&search.state, &surface.drawing)
 }
 
@@ -192,6 +195,7 @@ search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
 
 route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 	if !p.menu { return false }
+	if route_category(event, size) { return true }
 	#partial switch event.kind {
 	case .Key_Press:
 		ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
@@ -238,19 +242,23 @@ route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 	return true
 }
 
-builtin_count, chart_matches: int
-builtin_ids: [256]int
+builtin_count, chart_matches, result_count: int
+chart_first: bool
+builtin_ids: [jazz.LESSON_COUNT]int
 
 filter_songs :: proc() {
 	book = {}
 	chart_matches = 0
+	result_count = 0
 	text := search_query()
 	builtin_count = 0
-	for i in 0..<jazz.lesson_count() {
-		if search_matches(song(i), text) {
+	// Only the fixed set of bundled titles is matched here. The worker scans imported titles.
+	for i in 0..<jazz.LESSON_COUNT {
+		if (category_choice == .All || category_choice == jazz.category(i)) && search_matches(song(i), text) {
 			builtin_ids[builtin_count] = i
 			builtin_count += 1
 		}
 	}
-	if !headless { library.search(text) }
+	chart_first = strings.trim_space(text) != ""
+	if !headless { library.search(text, category_choice) }
 }

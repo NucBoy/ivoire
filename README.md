@@ -1,6 +1,6 @@
 # Ivoire
 
-Play piano, practise jazz changes and record a take.
+Play piano, practise songs and record a take.
 
 ## Run
 
@@ -26,7 +26,7 @@ Press **Space** or click **Sustain** to toggle the pedal. A blue line marks each
 Press **Escape** to stop all sound and release the pedal.
 Click lower on a key to play louder.
 
-Select **Jazz Workshop**. Start with **Dm7**: press **S F H K** together.
+Select **Workshop**. Start with **Dm7**: press **S F H K** together.
 Amber marks the target. Red warns of a note outside the chord.
 When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
@@ -39,7 +39,10 @@ Release all keys to advance. The study follows transposition. It does not reprod
 Select **Metronome** to hear the beat. The first beat of each bar gets an accent.
 Use **−** and **+** beside the tempo to change speed. The click stays out of recordings and MIDI output.
 
-**Songbook** includes two cadences and passages from five standards.
+Open **Songbook** and select a category. **All** includes the built-in pieces and your imported charts.
+**Studies** has two cadences. **Jazz** includes passages from five standards.
+Try the four-chord loop in **Pop** or the chord sequence from Pachelbel’s Canon in **Classical**.
+Named playlists add categories. Individual charts without a playlist appear in **Uncategorized**.
 Save an iReal Pro HTML export as `~/Music/Ivoire/Songbook.html` to load it at every start.
 To use a different collection for one session, launch Ivoire with that export.
 Type a title or composer in **Songbook**. Gold marks the matching text.

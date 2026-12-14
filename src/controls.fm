@@ -70,12 +70,14 @@ activate :: proc(a: Action, v: int) {
 	case .Menu:
 		halt()
 		p.menu = true
+		category_menu = {}
 		reset_search()
-		book.cursor = p.lesson
+		book.cursor = max(0, book_position(p.lesson))
 		book.reveal = true
 	case .Lesson:
 		halt()
 		cancel_search_input()
+		category_menu = {}
 		p.menu = false
 		p.lesson = v
 		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both : .Left }
@@ -130,6 +132,7 @@ activate :: proc(a: Action, v: int) {
 		}
 	case .Close:
 		if p.menu { cancel_search_input() }
+		category_menu = {}
 		p.ports = false
 		p.licence = false
 		p.menu = false
@@ -191,21 +194,32 @@ pointer :: proc(x, y: int, down: bool) {
 }
 
 found :: proc() -> int {
-	if headless { return builtin_count }
-	count := library.results()
-	if search_query() != "" {
-		if library.pending() { return 0 }
-		chart_matches = count
+	result_count = builtin_count
+	if !headless {
+		chart_matches = library.results()
+		result_count += chart_matches
+		if chart_first && library.pending() { result_count = 0 }
 	}
-	return builtin_count + count
+	return result_count
 }
 
 result_id :: proc(index: int) -> int {
 	// Use the same result snapshot for the row and its click target.
-	if index >= chart_matches && index < chart_matches + builtin_count {
-		return builtin_ids[index - chart_matches]
-	}
-	id := library.result(index < chart_matches ? index : index - builtin_count)
+	if index < 0 || index >= result_count { return -1 }
+	first_builtin := chart_first ? chart_matches : 0
+	if index >= first_builtin && index < first_builtin+builtin_count { return builtin_ids[index-first_builtin] }
+	id := library.result(chart_first ? index : index-builtin_count)
 	if id < 0 { return -1 }
 	return jazz.lesson_count() + id
+}
+
+book_position :: proc(id: int) -> int {
+	if id >= jazz.lesson_count() {
+		position := library.category_position(category_choice, id-jazz.lesson_count())
+		return position < 0 ? -1 : builtin_count+position
+	}
+	for i in 0..<builtin_count {
+		if builtin_ids[i] == id { return i }
+	}
+	return -1
 }
