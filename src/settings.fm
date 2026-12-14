@@ -291,6 +291,7 @@ test_settings :: proc() -> bool {
 	config.set_int(&s.prefs, VOLUME_PREF, 40)
 	config.set_float(&s.prefs, ZOOM_PREF, 1.25)
 	if p.instrument != 4 || p.piano_choice != 2 || p.volume != 40 || ui.zoom(&s.state) != 1.25 { return false }
+	if !test_settings_reopen() { return false }
 	activate(.Language, 0)
 	if !p.in_french || i18n.tr("Settings") != "Réglages" { return false }
 	memory.free(s.page.current, context.allocator)
@@ -306,4 +307,32 @@ test_settings :: proc() -> bool {
 	render_piano(MINIMUM_SIZE, layout, false)
 	s.events = nil
 	return !p.licence
+}
+
+test_settings_reopen :: proc() -> bool {
+	s := &settings
+	partial := ui.partial_redraw(&s.state)
+	defer ui.set_partial_redraw(&s.state, partial)
+	ui.set_partial_redraw(&s.state, true)
+	layout := layout_for(WINDOW_SIZE, 1, ui.zoom(&s.state))
+	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+	expected := render.read_pixels(&surface.renderer)
+	defer memory.free(expected, context.allocator)
+	s.events = {{kind = .Key_Press, key = .Escape}}
+	render_piano(WINDOW_SIZE, layout, false)
+	s.events = nil
+	if p.licence { return false }
+	render_piano(WINDOW_SIZE, layout, false)
+	activate(.Licence, 0)
+	render_piano(WINDOW_SIZE, layout, false)
+	actual := render.read_pixels(&surface.renderer)
+	defer memory.free(actual, context.allocator)
+	if len(expected) != WINDOW_SIZE.x*WINDOW_SIZE.y*4 || len(actual) != len(expected) { return false }
+	for b, i in expected {
+		if actual[i] != b {
+			_ = os.write_standard_error(fmt.temp("Reopened settings differ at pixel {}, {}.\n", i/4%WINDOW_SIZE.x, i/4/WINDOW_SIZE.x))
+			return false
+		}
+	}
+	return true
 }

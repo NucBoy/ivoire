@@ -83,6 +83,8 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 	if p.licence {
 		paint_settings(pixels)
 	} else {
+		// The piano replaces the frame that Trame uses for partial redraw.
+		draw.damage_memory_reset(&settings.state.damage)
 		draw.push_scale(&surface.drawing, {}, layout.scale)
 		frame(layout.size.x, layout.size.y)
 		if settings.window == nil || platform.is_integrated_title(settings.window) {

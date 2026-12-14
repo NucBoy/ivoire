@@ -155,6 +155,9 @@ Compute counts and filter results when the index changes. Draw only visible rows
 
 Use Trame's settings registry and standard pages. Apply the same preferences to
 the piano and settings, save on a worker and use the standard per-user folders.
+The piano and settings share a render target. A piano frame replaces the pixels
+that Trame tracks for partial redraw. Repaint the entire first settings frame
+after the piano, even when the controls and window size did not change.
 Keep licence verification, trial status and signed updates in the same settings
 surface. Never replace a package managed by Nix. Trust only signed releases for
 the matching product and platform. Keep development builds outside automatic installs.
