@@ -52,10 +52,31 @@ cabinet :: proc(w, h: int) {
 	draw.image(&surface.drawing, walnut, box(0, 0, w, h))
 	shade(0, 0, w, h, 0, 0x240a0888, 0x350f0866, true)
 	shade(0, 0, w, 64, 0, 0x240d0c77, 0x200905a0)
-	shade(0, 0, w, 3, 0, 0xf5c78b88, 0x00000000)
-	shade(0, h - 41, w, 41, 0, 0x050302e0, 0x190b0560)
-	shade(0, 0, 17, h, 0, 0x080302bd, 0x10080400, true)
-	shade(w - 17, 0, 17, h, 0, 0x10080400, 0x080302bd, true)
+	shade(0, h-49, w, 49, 0, 0x050302d0, 0x190b0550)
+	// Light catches the upper and left cuts of the same moulding.
+	shade(1,1,w-2,5,0,0xffdb9c9b,0x52250a00)
+	shade(1,2,5,h-4,0,0xf2bc7777,0x34140800,true)
+	shade(w-6,2,5,h-4,0,0x240d0300,0x0d0502de,true)
+	shade(1,h-6,w-2,5,0,0x230b0300,0x0b0402ee)
+	trim(0,0,w,h,0,0x100704ff)
+	trim(5,5,w-10,h-10,2,0x1b0b06ff)
+	trim(6,6,w-12,h-12,2,0xc39960ff)
+	trim(7,7,w-14,h-14,1,0x4c2b14ff)
+	shade(8,8,w-16,6,0,0x10060393,0x10060300)
+	shade(8,8,7,h-16,0,0x10060373,0x10060300,true)
+	shade(w-15,8,7,h-16,0,0x10060300,0x1006038a,true)
+	shade(8,h-12,w-16,4,0,0x0a040200,0x160a05ac)
+
+	start := p.free ? key_top()-65 : 60
+	height := h-48-start
+	trim(17,start-1,w-34,height+2,5,0xdaa2649a)
+	trim(18,start,w-36,height,4,0x170903ff)
+	trim(19,start+1,w-38,height-2,3,0x241006ff)
+	shade(19,h-49,w-38,3,0,0x100604ff,0xa8723eff)
+}
+
+trim :: proc(x,y,w,h,r: int, color: u32) {
+	draw.rect(&surface.drawing,box(x,y,w,h),draw.hex(color),f32(r),1)
 }
 
 Lamp :: struct { dark, glass, glow: u32 }

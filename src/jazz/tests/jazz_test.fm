@@ -137,9 +137,14 @@ test_chart_phrase_voice_leading :: proc(t: ^testing.T) {
 @(test)
 test_short_dyad_study :: proc(t: ^testing.T) {
 	dyad := jazz.Chord{notes = {60, 67}}
-	study := jazz.chart_phrase({}, dyad, {}, 0.5)
+	short := jazz.chart_phrase({}, dyad, {}, 0.5)
+	testing.expect(t,jazz.contains(dyad,short.notes[0]) && short.notes[1] == 0 && short.notes[2] == 0,"A half beat needs only one attack.")
+	study := jazz.chart_phrase({}, dyad, {}, 2)
+	swing := jazz.chart_phrase({}, dyad, {}, 2, true)
+	testing.expect(t,study.onset[1] == 60 && swing.onset[1] == 80,"Swing moves the first offbeat from half a beat to two thirds.")
+	testing.expect(t,study.notes == swing.notes && swing.onset[2] == 200,"The second offbeat stays two thirds into the second beat.")
 	for pitch, i in study.notes {
-		testing.expect(t, jazz.contains(dyad, pitch), "short changes still play three chord tones")
+		testing.expect(t, jazz.contains(dyad, pitch), "two beats can hold three chord tones")
 		testing.expect(t, study.onset[i] < study.release[i], "even repeated notes have an attack")
 		if i > 0 {
 			testing.expect(t, study.release[i-1] < study.onset[i], "short note gates do not overlap")

@@ -176,3 +176,12 @@ write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo
 	stream.next = (stream.next + 1) % WAVE_BUFFER_COUNT
 	return true
 }
+
+@(private)
+stream_delay_ns :: proc(stream: ^Audio_Stream) -> i64 {
+	count := 0
+	for &header in stream.buffers.headers {
+		if intrinsics.volatile_load(&header.flags) & WAVE_IN_QUEUE != 0 { count += 1 }
+	}
+	return block_offset_ns(count * BLOCK_FRAMES)
+}

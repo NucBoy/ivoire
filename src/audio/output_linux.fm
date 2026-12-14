@@ -46,12 +46,16 @@ Pulse_Flush :: #type proc "c" (stream: rawptr, error: ^i32) -> i32
 Pulse_Free :: #type proc "c" (stream: rawptr)
 
 @(private)
+Pulse_Latency :: #type proc "c" (stream: rawptr, error: ^i32) -> u64
+
+@(private)
 Audio_Stream :: struct {
 	library: dynlib.Library,
 	handle: rawptr,
 	write: Pulse_Write,
 	flush: Pulse_Flush,
 	free: Pulse_Free,
+	latency: Pulse_Latency,
 }
 
 @(private)
@@ -82,11 +86,13 @@ open_stream :: proc(stream: ^Audio_Stream) -> bool {
 	write_address, _ := dynlib.symbol_address(library, "pa_simple_write")
 	flush_address, _ := dynlib.symbol_address(library, "pa_simple_flush")
 	free_address, _ := dynlib.symbol_address(library, "pa_simple_free")
+	latency_address, _ := dynlib.symbol_address(library, "pa_simple_get_latency")
 	if open_address == nil || write_address == nil || flush_address == nil || free_address == nil do return false
 	open := transmute(Pulse_Open) open_address
 	stream.write = transmute(Pulse_Write) write_address
 	stream.flush = transmute(Pulse_Flush) flush_address
 	stream.free = transmute(Pulse_Free) free_address
+	stream.latency = transmute(Pulse_Latency) latency_address
 
 	spec := Pulse_Sample_Spec{format = 5, rate = synth.SAMPLE_RATE, channels = 2} // PA_SAMPLE_FLOAT32LE
 	attributes := Pulse_Buffer_Attributes{
@@ -120,4 +126,13 @@ flush_stream :: proc(stream: ^Audio_Stream) -> bool {
 @(private)
 write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo_Frame) -> bool {
 	return stream.write(stream.handle, &samples^[0], PULSE_BLOCK_BYTES, nil) >= 0
+}
+
+@(private)
+stream_delay_ns :: proc(stream: ^Audio_Stream) -> i64 {
+	if stream.latency != nil {
+		delay := stream.latency(stream.handle, nil)
+		if delay != ~u64(0) { return i64(delay) * 1000 }
+	}
+	return block_offset_ns(4 * BLOCK_FRAMES)
 }

@@ -31,7 +31,8 @@ Amber marks the target. Red warns of a note outside the chord.
 When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
 Select **Play chord** to hear one chord or **Loop** to hear the sequence.
-Select **Right hand** to play a three-note study derived from each chord. Follow the green notes with **8**, **9** and **0**.
+Select **Right hand** to play a study derived from each chord. Follow the green notes with **8**, **9** and **0**.
+For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
 
@@ -45,7 +46,9 @@ Type a title or composer in **Songbook**. Gold marks the matching text.
 Scroll with the wheel or drag the scrollbar. Use **↑** and **↓** to select a chart. Press **Enter** to open it.
 Use **Home** and **End** to reach the first and last results. Select **×** to clear the search.
 Imported sequences follow the written order, chord spacing and meter.
-Ivoire uses the chart tempo when available. Otherwise, it suggests a tempo for recognized styles.
+Ivoire uses the chart tempo when available. **≈** marks a practice tempo when the chart has no tempo.
+The demonstration keeps written rests and meter changes. The metronome follows the same audio clock.
+On swing charts, the right hand delays offbeat eighth notes.
 The right hand plays a study based on the chord changes. The export contains no original melody.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 

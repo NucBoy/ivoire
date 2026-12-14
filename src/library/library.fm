@@ -130,12 +130,35 @@ count :: proc(id: int) -> int {
 
 chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	if step < 0 || step >= count(id) do return {}
-	return songs[id].steps[step].voicings[pitch_class(transpose)]
+	voicings := songs[id].steps[step].voicings
+	if voicings == nil do return {symbol = "N.C."}
+	return voicings[pitch_class(transpose)]
+}
+
+is_rest :: proc(id: int, step: int) -> bool {
+	if step < 0 || step >= count(id) do return false
+	return songs[id].steps[step].voicings == nil
+}
+
+next_playable :: proc(id: int, step: int) -> int {
+	steps := count(id)
+	if step < 0 || steps == 0 do return -1
+	return songs[id].steps[step % steps].next_playable
 }
 
 beats :: proc(id: int, step: int) -> f64 {
 	if step < 0 || step >= count(id) do return 0
 	return songs[id].steps[step].beats
+}
+
+bar_offset :: proc(id: int, step: int) -> f64 {
+	if step < 0 || step >= count(id) do return 0
+	return songs[id].steps[step].bar_offset
+}
+
+swing :: proc(id: int) -> bool {
+	if id < 0 || id >= total() do return false
+	return songs[id].swing
 }
 
 tempo :: proc(id: int) -> int {
@@ -156,6 +179,16 @@ meter :: proc(id: int) -> int {
 meter_denominator :: proc(id: int) -> int {
 	if id < 0 || id >= total() do return 0
 	return songs[id].meter.denominator
+}
+
+meter_at :: proc(id: int, step: int) -> int {
+	if step < 0 || step >= count(id) do return 0
+	return songs[id].steps[step].meter.numerator
+}
+
+meter_denominator_at :: proc(id: int, step: int) -> int {
+	if step < 0 || step >= count(id) do return 0
+	return songs[id].steps[step].meter.denominator
 }
 
 search :: proc(query: string) {

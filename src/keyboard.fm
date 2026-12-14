@@ -20,7 +20,7 @@ computer_pitch :: proc(code: int) -> int {
 		}
 	}
 	if !p.free && p.hand != .Left {
-		line := melody(p.step)
+		line := melody(practice_step())
 		for expected, i in melody_codes {
 			if code == expected && melody_shortcut(line, i) == i { return line[i] }
 		}
@@ -55,7 +55,7 @@ white_notes :: [7]int{5, 7, 9, 11, 12, 14, 16}
 KeyRect :: struct { x, y, w, h, pitch: int }
 
 key_top :: proc() -> int { return p.free ?172: 366 }
-key_height :: proc() -> int { return screen_h - key_top() - 46 }
+key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
 key_box :: proc(i: int, black: bool) -> KeyRect {
 	x := 24 + i * (screen_w - 48) / 21
@@ -112,10 +112,15 @@ key_surface :: proc(k: KeyRect, index: int, black, down: bool) -> int {
 	return front
 }
 
-paint_keys :: proc(c: jazz.Chord) {
+paint_keys :: proc(current: jazz.Chord) {
+	c := current
 	playing := p.mode == .Example || p.mode == .Sequence
 	line: jazz.Melody
-	if !p.free && p.hand != .Left { line = melody(p.step) }
+	if !p.free {
+		step := playing ? p.step : practice_step()
+		if step != p.step { c = chart(step) }
+		if p.hand != .Left { line = melody(step) }
+	}
 	top := key_top()
 	rect(19, top - 11, screen_w - 38, key_height() + 17, 4, 0x0b0706)
 	shade(21, top - 12, screen_w - 42, 3, 1, 0xe1bb79ff, 0x582e0fff)

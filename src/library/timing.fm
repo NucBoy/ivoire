@@ -1,6 +1,5 @@
 #module library
 
-#import "std:collections"
 #import "std:strings"
 
 @(private)
@@ -34,37 +33,53 @@ suggested_tempo :: proc "contextless" (style: string) -> int {
 }
 
 @(private)
-Timed_Cell :: struct {
-	index: int,
-	step: int,
+swing_style :: proc "contextless" (style: string) -> bool {
+	start := 0
+	for index in 0..=len(style) {
+		if index < len(style) && !strings.is_ascii_space(style[index]) && style[index] != '-' do continue
+		if strings.ascii_equal_fold(style[start:index], "Swing") do return true
+		start = index + 1
+	}
+	return false
 }
 
 @(private)
-time_measure :: proc(chart: ^Chart) {
-	cells := chart.cells.data[:chart.cells.count]
-	if len(cells) == 0 do return
-	// A leading blank cannot delay the first event in iReal.
-	width := chart.cell_count - cells[0].index
-	meter := chart.meter
-	resolution := meter.numerator == 3 ? 2 : 1
-	units := meter.numerator * resolution
-	unit_beats := 4.0 / f64(meter.denominator * resolution)
+exact_spacing :: proc "contextless" (steps: []Step, width, meter_beats: int) -> bool {
+	span := width - steps[0].cell
+	for step, index in steps {
+		end := width
+		if index + 1 < len(steps) do end = steps[index + 1].cell
+		twice := 2 * (end - step.cell) * meter_beats
+		if twice == 3 * span do continue
+		if twice < 2 * span || twice % (2 * span) != 0 do return false
+	}
+	return true
+}
+
+@(private)
+time_measure :: proc "contextless" (steps: []Step, width: int, meter: Meter) {
+	// Written ratios ignore empty cells before the first event.
+	origin := steps[0].cell
+	span := width - origin
+	unit_beats := 4.0 / f64(meter.denominator)
+	// Keep exact playable ratios, including dotted beats in meters other than 3/4.
+	round := len(steps) <= meter.numerator && !exact_spacing(steps, width, meter.numerator)
 	previous := 0.0
-	for cell, i in cells {
-		boundary := f64(units)
-		remaining := len(cells) - i - 1
+	for &step, i in steps {
+		boundary := f64(meter.numerator)
+		remaining := len(steps) - i - 1
 		if remaining > 0 {
-			offset := cells[i + 1].index - cells[0].index
-			boundary = f64(offset) * f64(units) / f64(width)
-			if len(cells) <= meter.numerator {
-				// Round to the beat grid, leaving at least one beat for every written event.
-				lower := int(previous) + resolution
-				upper := units - remaining * resolution
+			offset := steps[i + 1].cell - origin
+			boundary = f64(offset * meter.numerator) / f64(span)
+			if round {
+				lower := int(previous) + 1
+				upper := meter.numerator - remaining
 				boundary = f64(min(max(int(boundary + 0.5), lower), upper))
 			}
 		}
-		if cell.step >= 0 do chart.steps.data[cell.step].beats = (boundary - previous) * unit_beats
+		step.meter = meter
+		step.bar_offset = previous * unit_beats
+		step.beats = (boundary - previous) * unit_beats
 		previous = boundary
 	}
-	collections.clear(&chart.cells)
 }

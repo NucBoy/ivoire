@@ -1,6 +1,7 @@
 #module main
 
 #import "jazz"
+#import "audio/demo"
 #import "audio/synth"
 
 test_piano_selector :: proc() -> bool {
@@ -8,7 +9,7 @@ test_piano_selector :: proc() -> bool {
 	defer p = before
 	if p.instrument != 3 || p.piano_choice != 0 { return false }
 	transport(.Sequence)
-	started, deadline, step := p.started, p.deadline, p.step
+	started, id, step := p.started, p.demo_id, p.step
 	notes := p.automatic
 	x, y := REGISTER_X+8, piano_key_top()+10
 	pointer(x, y, true)
@@ -41,7 +42,7 @@ test_piano_selector :: proc() -> bool {
 	pointer(loop_x, loop_y, true)
 	pointer(loop_x, loop_y, false)
 	if p.piano_cursor != nil || p.mode != .Sequence || p.started != started ||
-	p.deadline != deadline || p.step != step || p.automatic != notes { return false }
+	p.demo_id != id || p.step != step || p.automatic != notes { return false }
 	pointer(x, y, true)
 	pointer(x, y, false)
 	blur()
@@ -159,7 +160,7 @@ test_piano :: proc() -> bool {
 	if found() != 1 || book.cursor != 0 || book.offset != 0 { return false }
 	search_key(28)
 	if p.menu || p.step != 0 { return false }
-	return test_melody_practice() && test_melody_playback() && test_short_example()
+	return test_melody_practice() && test_demo_clock() && test_demo_transport()
 }
 
 test_melody_practice :: proc() -> bool {
@@ -211,54 +212,107 @@ test_melody_practice :: proc() -> bool {
 	return p.step == 1 && !p.matched && p.outside == 0
 }
 
-test_melody_playback :: proc() -> bool {
+test_demo_transport :: proc() -> bool {
 	p = {}
 	p.tempo = 120
-	line := melody(0)
 	activate(.Hand, int(Hand.Right))
 	transport(.Example)
-	at := p.started
-	left := chart(0).notes[0]
-	if !p.automatic[line[0]] || p.automatic[left] || p.melody_step != 0 { return false }
-	tick(at + 666)
-	if p.automatic[line[0]] || !p.automatic[line[1]] { return false }
-	tick(at + 1333)
-	if p.automatic[line[1]] || !p.automatic[line[2]] { return false }
-	tick(at + 2000)
-	if p.mode != .Idle || p.automatic[line[2]] || p.step != 0 { return false }
+	if p.mode != .Example || p.demo_id == 0 { return false }
+	transport(.Example)
+	if p.mode != .Idle || p.demo_id != 0 { return false }
 	activate(.Hand, int(Hand.Both))
 	transport(.Sequence)
-	tick(p.started + 1333)
-	if !p.automatic[left] || !p.automatic[line[2]] || p.matched { return false }
-	tick(p.deadline)
-	if p.step != 1 || !p.automatic[melody(1)[0]] || p.matched { return false }
+	id := p.demo_id
+	adjust_tempo(90, p.started + 250)
+	if p.mode != .Sequence || p.demo_id != id || p.tempo != 90 { return false }
 	key(melody_codes[0], true)
-	if p.mode != .Idle || p.automatic[melody(1)[0]] || p.melody_step != 0 { return false }
-	activate(.Hand, int(Hand.Left))
-	transport(.Example)
-	return p.automatic[chart(1).notes[0]] && !p.automatic[melody(1)[0]]
+	return p.mode == .Idle && p.demo_id == 0 && !p.matched
 }
 
-test_short_example :: proc() -> bool {
-	p = {}
-	p.lesson = jazz.lesson_count()
-	p.hand = .Both
-	p.started = 100
-	p.deadline = 175
-	chord := jazz.Chord{notes = {60, 67}}
-	next := jazz.Chord{notes = {62, 67, 71}}
-	play_harmony({}, chord, false)
-	p.example_phrase = jazz.chart_phrase({}, chord, next, 0.5)
-	score := p.example_phrase
-	for note, i in score.notes {
-		offset := 75 * score.onset[i] / jazz.PHRASE_LENGTH
-		tick_melody(p.started + offset)
-		if !p.automatic[note] || p.cursor != i + 1 { return false }
-		end := 75 * score.release[i] / jazz.PHRASE_LENGTH
-		tick_melody(p.started + end)
-		if p.automatic[note] { return false }
-		if !p.automatic[60] || !p.automatic[67] { return false }
+demo_fixture :: proc(_: ^demo.Request, step: int) -> demo.Step {
+	switch step {
+	case 0:
+		return {harmony = {60, 67}, phrase = {{79, 0, 0}, {0, 0, 0}, {120, 0, 0}, {82, 0, 0}},
+			quarters = 1.5, beats = 4, beat_unit = 4}
+	case 1:
+		return {quarters = 0.5, bar_offset = 1.5, beats = 4, beat_unit = 4}
+	case:
+		return {harmony = {62, 67}, phrase = {{80, 82, 84}, {0, 80, 160}, {60, 140, 220}, {82, 82, 82}},
+			quarters = 1.5, beats = 3, beat_unit = 8}
 	}
-	play_harmony(chord, next, false)
-	return !p.automatic[60] && p.automatic[62] && p.automatic[67] && p.automatic[71]
+}
+
+Demo_Event_Check :: struct {
+	frame, value: int,
+}
+
+Demo_Trace :: struct {
+	clicks, notes: [32]Demo_Event_Check,
+	click_count, note_count: int,
+}
+
+demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: Demo_Trace, state: demo.State) {
+	demo.start(&state, request)
+	for frame := 0; frame < end; {
+		bpm := frame < change ? 120 : 90
+		bound := min(end, (frame / block + 1) * block)
+		if frame < change { bound = min(bound, change) }
+		events, span := demo.advance(&state, bpm, bound - frame)
+		if events.click > 0 {
+			trace.clicks[trace.click_count] = {frame, events.click}
+			trace.click_count += 1
+		}
+		for event in events.notes[:events.count] {
+			trace.notes[trace.note_count] = {frame, event.velocity > 0 ? event.pitch : -event.pitch}
+			trace.note_count += 1
+		}
+		frame += span
+	}
+	return
+}
+
+test_demo_clock :: proc() -> bool {
+	request := demo.Request{count = 3, loop = true, imported = true, hand = .Both, lookup = demo_fixture}
+	trace, state := demo_trace(request, 240, 84001, 84001)
+	stalled, late := demo_trace(request, 84001, 84001, 84001)
+	// No display update during the entire loop changes any event or the next visible state.
+	if trace != stalled || late.notes != state.notes || state.step != 0 || !state.notes[60] ||
+		!state.notes[79] || state.playing_melody != 1 { return false }
+	clicks := [?]Demo_Event_Check{{0,1},{24000,2},{48000,1},{60000,2},{72000,3},{84000,1}}
+	notes := [?]Demo_Event_Check{{0,60},{0,67},{0,79},{18000,-79},{36000,-60},{36000,-67},
+		{48000,62},{48000,67},{48000,80},{57000,-80},{60000,82},{69000,-82},{72000,84},{81000,-84},
+		{84000,-62},{84000,60},{84000,79}}
+	if trace.click_count != len(clicks) || trace.note_count != len(notes) { return false }
+	for event, i in clicks { if trace.clicks[i] != event { return false } }
+	for event, i in notes { if trace.notes[i] != event { return false } }
+	retimed, _ := demo_trace(request, 240, 92001, 12000)
+	if retimed.clicks[1] != {28000, 2} || retimed.clicks[2] != {60000, 1} ||
+		retimed.clicks[3] != {76000, 2} || retimed.clicks[4] != {92000, 3} { return false }
+	if retimed.notes[3] != {20000, -79} || retimed.notes[4] != {44000, -60} ||
+		retimed.notes[6] != {60000, 62} || retimed.notes[10] != {76000, 82} { return false }
+	request.loop = false
+	request.first = 2
+	request.hand = .Right
+	solo, finished := demo_trace(request, 240, 36001, 36001)
+	return !finished.active && finished.step == 2 && finished.notes == {} &&
+		solo.note_count == 6 && solo.notes[0] == {0, 80} && solo.notes[5] == {33000, -84} &&
+		demo.end_click_phase(&finished) == 60 * synth.SAMPLE_RATE / 2 && test_fractional_demo_loop()
+}
+
+fractional_demo_step :: proc(_: ^demo.Request, _: int) -> demo.Step {
+	return {quarters = 1.0 / 3, beats = 4, beat_unit = 4}
+}
+
+test_fractional_demo_loop :: proc() -> bool {
+	state: demo.State
+	demo.start(&state, {count = 1, loop = true, lookup = fractional_demo_step})
+	frame := 0
+	for boundary in 0..<192 {
+		events, span := demo.advance(&state, 137, 100000)
+		constant := 60 * synth.SAMPLE_RATE / 3
+		expected := (boundary * constant + 136) / 137
+		if frame != expected || events.click != 1 { return false }
+		frame += span
+	}
+	return true
 }

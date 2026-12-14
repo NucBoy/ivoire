@@ -7,19 +7,20 @@ metronome_request: Atomic(u64)
 metronome_position: Atomic(u64)
 
 // Publish tempo and time signature together so a new bar cannot use the previous meter.
-set_metronome :: proc(bpm: int, beats: int = 4, beat_unit: int = 4) {
+set_metronome :: proc(bpm: int, beats: int = 4, beat_unit: int = 4, enabled: bool = true) {
 	tempo := u64(clamp(bpm, 0, 999))
 	request := metronome_request.load(.Relaxed)
 	meter := (u64(clamp(beats,1,32)) << 12) | (u64(clamp(beat_unit,1,32)) << 18)
-	run := request >> 24
-	if (request & 0xfff == 0) != (tempo == 0) || request & 0xfff000 != meter { run += 1 }
-	metronome_request.store((run << 24) | meter | tempo, .Release)
+	click := u64(enabled && tempo > 0) << 24
+	run := request >> 25
+	if request & 0x1fff000 != meter | click { run += 1 }
+	metronome_request.store((run << 25) | click | meter | tempo, .Release)
 }
 
 metronome_beat :: proc() -> int {
 	request := metronome_request.load(.Acquire)
-	if request & 0xfff == 0 || !available() do return 0
+	if request & (1 << 24) == 0 || !available() do return 0
 	position := metronome_position.load(.Acquire)
-	if request >> 24 != position >> 8 do return 0
+	if request >> 25 != position >> 8 do return 0
 	return int(position & 0xff)
 }

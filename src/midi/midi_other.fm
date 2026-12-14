@@ -12,4 +12,10 @@ read :: proc() -> (event: Event, ok: bool) { return {}, false }
 
 send :: proc(_: int, _: int) {}
 
+demo_generation :: proc() -> u64 { return 0 }
+
+cancel_demo :: proc(_: u64) {}
+
+send_demo :: proc(_: u64, _, _: int, _: i64) {}
+
 silence :: proc() {}

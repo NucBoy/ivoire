@@ -1,0 +1,74 @@
+#module audio
+
+#import "demo"
+#import "../midi"
+#import "std:threads"
+
+Demo_Request :: demo.Request
+Demo_Step :: demo.Step
+Demo_Hand :: demo.Hand
+
+Demo_Position :: struct {
+	generation: u64,
+	step, beat, playing_melody: int,
+	active: bool,
+	notes: [128]bool,
+}
+
+@(private)
+Demo_Command :: struct {
+	generation, midi_generation: u64,
+	request: Demo_Request,
+}
+
+// Each side keeps one slot. The middle slot holds the newest unread value.
+@(private)
+Demo_Mailbox :: struct ($Value: typeid) {
+	slots: [3]Value,
+	front: int,
+	middle: Atomic(u32),
+	back: int,
+}
+
+@(private)
+demo_commands: Demo_Mailbox(Demo_Command) = {middle = 1, back = 2}
+
+@(private)
+demo_positions: Demo_Mailbox(Demo_Position) = {middle = 1, back = 2}
+
+@(private)
+demo_generation: Atomic(u64)
+
+@(private)
+demo_closing, demo_reading: Atomic(bool)
+
+@(private)
+put_demo :: proc(box: ^Demo_Mailbox($Value), value: Value) {
+	box.slots[box.back] = value
+	box.back = int(box.middle.exchange(u32(box.back) | 4, .Acq_Rel) & 3)
+}
+
+@(private)
+get_demo :: proc(box: ^Demo_Mailbox($Value)) -> Value {
+	if box.middle.load(.Acquire) & 4 != 0 {
+		box.front = int(box.middle.exchange(u32(box.front), .Acq_Rel) & 3)
+	}
+	return box.slots[box.front]
+}
+
+start_demo :: proc(request: Demo_Request) -> u64 {
+	id := demo_generation.add(1, .Acq_Rel) + 1
+	put_demo(&demo_commands, {id, midi.demo_generation(), request})
+	return id
+}
+
+demo_position :: proc(id: u64) -> (Demo_Position, bool) {
+	position := get_demo(&demo_positions)
+	return position, id != 0 && position.generation == id && demo_generation.load(.Acquire) == id
+}
+
+// The library is immutable until shutdown. Wait only for a lookup already in progress.
+quiesce_demo :: proc() {
+	demo_closing.store(true, .Seq_Cst)
+	for demo_reading.load(.Seq_Cst) { threads.yield() }
+}

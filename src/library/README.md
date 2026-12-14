@@ -11,17 +11,28 @@ Without an argument, Ivoire looks for `~/Music/Ivoire/Songbook.html`. If it is a
 An unreadable file or a file without playable songs gives an import failure.
 
 Call `start()` before entering the interface loop and `stop()` during shutdown.
-Call the public API from the same thread. `ready()` and `failed()` are false while the worker loads the file.
+Keep search and lifecycle calls on the interface thread. `ready()` and `failed()` are false while the worker loads the file.
+After publication, the audio worker can read immutable song data. Stop audio lookups before calling `stop()`.
 After `ready()`, use `total()`, `title(id)`, `count(id)` and `chord(id, step, transpose)` to read the imported data.
 IDs and steps start at zero. Invalid IDs and steps return empty values.
 Transposition is in semitones.
 
 - `beats(id, step)` gives the step duration in quarter notes. It returns zero for an invalid ID or step.
+- `bar_offset(id, step)` gives the step's start in quarter notes from the start of its bar.
+  It returns zero for an invalid ID or step.
 - `meter(id)` and `meter_denominator(id)` give the opening time signature. For 6/8, they return 6 and 8.
   An unspecified signature defaults to 4/4. An invalid ID returns zero for both values.
+- `meter_at(id, step)` and `meter_denominator_at(id, step)` give the time signature at the step.
+  They return zero for an invalid ID or step.
+- `is_rest(id, step)` reports whether a step is N.C. It returns false for an invalid ID or step.
+  For a rest, `chord(id, step, transpose)` returns the symbol `N.C.` and zero notes at every transposition.
+- `next_playable(id, step)` gives the first chord step at or after the given step, wrapping at the end.
+  It returns `-1` for an invalid ID or negative step.
 - `tempo(id)` gives the explicit playback tempo in beats per minute. It returns zero if the export omits the tempo.
 - `style_tempo(id)` gives a practice starting tempo for Ballad, Ballad Swing, Slow Swing, Medium Swing, Medium Up Swing and Up Tempo Swing.
   It returns zero for other styles. Use the explicit tempo first. Both tempo functions return zero for an invalid ID.
+- `swing(id)` reports an explicit Swing label in the playback groove or, without a groove, the chart style.
+  It returns false for an invalid ID.
 
 When the library is ready, an empty or whitespace-only query returns all songs immediately.
 For these queries, the result index is the song ID in import order.
@@ -43,12 +54,14 @@ Call `result(index)` to read each ID. Invalid result indices return `-1`.
 
 The importer supports plain `irealbook://` charts and scrambled `irealb://` charts.
 It keeps the written chord order, resolves one- and two-bar similes, and retains slash bass notes.
-It uses the active time signature for each measure, including inline changes.
+Each measure uses the time signature in force at that bar. A simile copies the source cell pattern into the destination meter.
 Chord lengths follow the share of the measure occupied by each chord and its following cells.
-Ivoire rounds to the beat grid when the measure has room, including half-beats in 3/4.
-For example, two equal cells in 5/4 give three beats and two beats.
-Beat slashes hold a chord. A slash at the start of a measure carries the preceding harmony into that measure.
-N.C. occupies space in the measure but adds no practice step. Alternate chords take no space.
+Ivoire keeps exact whole-beat and dotted-beat lengths. It rounds other changes to the beat grid when there is room.
+For example, two equal cells in 5/4 give three beats and two beats. Cells in the ratio 3:3:4 give 1½, 1½ and 2 beats.
+If a bar has more events than beats, the practice sequence keeps every event and uses the written proportions.
+Leading blanks and empty bars take no time. Alternate chords take no space.
+Beat slashes hold the preceding chord or rest. A slash at the start of a measure carries it into that measure.
+N.C. is a timed rest. A chart with only rests has no play target and receives no ID.
 It does not perform repeat brackets, numbered endings, codas or other jumps.
 It does not use the export's playback transposition.
 

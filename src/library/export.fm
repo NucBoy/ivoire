@@ -206,7 +206,7 @@ Song_Export :: struct {
 	title, composer, music: string,
 	meter: Meter,
 	tempo, style_tempo: int,
-	scrambled: bool,
+	scrambled, swing: bool,
 }
 
 @(private)
@@ -237,10 +237,13 @@ split_song :: proc(text: string) -> Song_Export {
 			if index >= 6 || (index == 5 && style == "") do style = fields[3]
 			export.style_tempo = suggested_tempo(style)
 			if field_count - index == 4 {
-				if groove_tempo := suggested_tempo(fields[index + 1]); groove_tempo > 0 {
+				groove := fields[index + 1]
+				if groove_tempo := suggested_tempo(groove); groove_tempo > 0 {
 					export.style_tempo = groove_tempo
 				}
+				if strings.trim_space(groove) != "" do style = groove
 			}
+			export.swing = swing_style(style)
 			return export
 		}
 	}
@@ -250,6 +253,7 @@ split_song :: proc(text: string) -> Song_Export {
 		if meter_field == "n" || (ok && numeric > 0) {
 			export.music = fields[5]
 			export.style_tempo = suggested_tempo(fields[2])
+			export.swing = swing_style(fields[2])
 			if meter, width := read_meter(meter_field); width > 0 && width == len(meter_field) do export.meter = meter
 			return export
 		}

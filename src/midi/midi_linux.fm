@@ -4,6 +4,7 @@
 #import "internal"
 #import "std:sync"
 #import "std:sys/linux"
+#import "std:temporal"
 
 @(private)
 libc :: #foreign "system:c"
@@ -28,6 +29,7 @@ State :: enum u32 {
 Command :: struct {
 	generation: u64,
 	note, velocity: u8,
+	at: i64,
 }
 
 @(private)
@@ -48,7 +50,13 @@ output_storage: [internal.QUEUE_SIZE]Command
 @(private)
 output: sync.Spsc_Ring(Command)
 
-// The interface owns these calls. The worker owns the ALSA handle and both ports.
+@(private)
+demo_storage: [internal.QUEUE_SIZE]Command
+
+@(private)
+demo_output: sync.Spsc_Ring(Command)
+
+// The worker owns the ALSA handle and both ports.
 start :: proc() {
 	for {
 		switch state.load(.Acquire) {
@@ -56,6 +64,7 @@ start :: proc() {
 			if !initialized {
 				internal.init(&inbox)
 				output, _ = sync.spsc_make(output_storage[:])
+				demo_output, _ = sync.spsc_make(demo_storage[:])
 				initialized = true
 			}
 			state.store(.Starting, .Release)
@@ -92,8 +101,25 @@ read :: proc() -> (event: Event, ok: bool) {
 
 send :: proc(note, velocity: int) {
 	if note < 0 || note > 127 || velocity < 0 || velocity > 127 || !available() do return
-	command := Command{output_generation.load(.Relaxed), u8(note), u8(velocity)}
+	command := Command{output_generation.load(.Relaxed), u8(note), u8(velocity), 0}
 	if !sync.spsc_try_push(&output, command) do silence()
+}
+
+demo_generation :: proc() -> u64 {
+	return output_generation.load(.Acquire)
+}
+
+cancel_demo :: proc(generation: u64) {
+	_, _ = output_generation.compare_exchange(generation, generation + 1, .Acq_Rel, .Acquire)
+}
+
+// The audio worker is the only producer of timestamped demonstration notes.
+send_demo :: proc(generation: u64, note, velocity: int, at: i64) {
+	if !available() || generation != demo_generation() do return
+	if !sync.spsc_try_push(&demo_output, {generation, u8(note), u8(velocity), at}) {
+		// If cancellation raced with a full queue, preserve the newer generation.
+		cancel_demo(generation)
+	}
 }
 
 silence :: proc() {
@@ -133,18 +159,23 @@ run :: proc() {
 		_, queued := sync.spsc_try_pop(&output)
 		if !queued do break
 	}
+	for _ in 0..<internal.QUEUE_SIZE {
+		_, queued := sync.spsc_try_pop(&demo_output)
+		if !queued do break
+	}
 	last_generation := output_generation.load(.Acquire)
 	_, ready := state.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
 	if !ready do return
 	defer internal.reset(&inbox)
 	defer _ = panic_output(&seq, u8(output_port))
 
+	pending: Maybe(Command)
 	for available() {
 		drained, connected := receive(&seq, u8(input_port))
 		if !connected do return
-		transmit(&seq, u8(output_port), &last_generation)
+		wait := transmit(&seq, u8(output_port), &last_generation, &pending)
 		if !drained do continue
-		_, err := linux.poll(seq.poll[:], 4)
+		_, err := linux.poll(seq.poll[:], wait)
 		if err == .EINTR do continue
 		if err != .NONE do return
 		errors := linux.Fd_Poll_Events{.Hup, .Err, .Nval}
@@ -180,20 +211,35 @@ receive :: proc(seq: ^alsa.Sequencer, port: u8) -> (drained, connected: bool) {
 }
 
 @(private)
-transmit :: proc(seq: ^alsa.Sequencer, port: u8, last_generation: ^u64) {
+transmit :: proc(seq: ^alsa.Sequencer, port: u8, last_generation: ^u64, pending: ^Maybe(Command)) -> i32 {
 	for _ in 0..<internal.QUEUE_SIZE {
 		generation := output_generation.load(.Acquire)
 		if generation != last_generation^ {
-			if !panic_output(seq, port) do return
+			if !panic_output(seq, port) do return 4
 			last_generation^ = generation
 		}
 		command, queued := sync.spsc_try_pop(&output)
-		if !queued do return
+		if !queued {
+			if pending^ == nil {
+				command, queued = sync.spsc_try_pop(&demo_output)
+				if !queued do return 4
+				pending^ = command
+			}
+			command = pending^.?
+			if command.generation > generation do continue
+			if command.generation == generation {
+				remaining := command.at - i64(temporal.monotonic_now())
+				if remaining > 0 {
+					return i32(clamp((remaining + i64(temporal.Millisecond) - 1) / i64(temporal.Millisecond), 1, 4))
+				}
+			}
+			pending^ = nil
+		}
 		// If silence raced with the pop, send the panic before the newer note.
 		if command.generation > generation {
 			if !panic_output(seq, port) {
 				silence()
-				return
+				return 4
 			}
 			last_generation^ = command.generation
 		}
@@ -201,9 +247,10 @@ transmit :: proc(seq: ^alsa.Sequencer, port: u8, last_generation: ^u64) {
 		packet := alsa.note_packet(port, alsa.SUBSCRIBERS, int(command.note), int(command.velocity))
 		if seq.output(seq.handle, &packet) < 0 {
 			silence()
-			return
+			return 4
 		}
 	}
+	return 0
 }
 
 @(private)

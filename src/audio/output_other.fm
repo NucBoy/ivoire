@@ -10,14 +10,16 @@ available :: proc() -> bool {
 	return false
 }
 
+demo_running :: proc(_: u64) -> bool { return false }
+
 configure :: proc(_: int, _: int) {}
 
 note_on :: proc(_: int, _: int) {}
 
-metronome_note_on :: proc(_: int, _: int) {}
-
 note_off :: proc(_: int) {}
 
-silence :: proc() {}
+silence :: proc() {
+	_ = demo_generation.add(1, .Acq_Rel)
+}
 
 set_pedal :: proc(_: bool) {}

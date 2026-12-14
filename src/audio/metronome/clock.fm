@@ -49,3 +49,15 @@ mix :: proc(clock: ^Clock, click: ^Wood_Click, samples: []synth.Stereo_Frame, bp
 		clock.phase += bpm
 	}
 }
+
+mix_click :: proc(click_frame: ^int, beat: int, click: ^Wood_Click, samples: []synth.Stereo_Frame, volume: int) {
+	gain: f32 = beat == 1 ? 1.0 : 0.55
+	level := gain * (f32(volume) / 100) * 0.24
+	count := min(len(samples), CLICK_FRAMES - click_frame^)
+	for &frame in samples[:count] {
+		value := click^[click_frame^] * level
+		frame.left = clamp(frame.left + value, -1.0, 1.0)
+		frame.right = clamp(frame.right + value, -1.0, 1.0)
+		click_frame^ += 1
+	}
+}

@@ -5,6 +5,9 @@ Give each playing surface one uninterrupted reflection. Joining translucent stri
 on the sharps at fractional scales. Bake fine grain and distant reflections into a shared material
 atlas. Draw the front lip, bevel and cast shadow at the key's current travel. The physical outline
 stays under the pointer while the playing surface sinks.
+Use one continuous walnut frame around the window. A brass line follows the inside of the
+outer bevel. Recess the score, register and key bed into the same side rails. Leave the top
+and bottom controls inside the frame so the trim never looks like a clickable control.
 Group the workshop transports like adjacent keys on a tape deck. A recessed key and lit lens
 identify the running transport. Keep the stop mark on that key so stopping needs no second target.
 Computer keys and pointer gestures can hold the same pitch. Release it only after the last source lets go.
@@ -37,7 +40,13 @@ Give the right hand a short melodic study derived from each chord. This works ev
 without a melody. Separate hand targets keep the harmony and the upper line playable in isolation.
 The instrument rail uses distinct shapes for register selection, continuous volume and the sustain latch.
 The audio worker counts metronome beats in frames. Keep the fractional beat when the tempo changes.
-Start the bar with the first note of a workshop demonstration. Accent beat one in four.
+The demonstration and click must share that clock. A late screen update must never move the
+next downbeat. Keep rests and meter changes in musical time. At a loop boundary return to the
+written first beat rather than accumulating display delays. A short change need not fit three
+new attacks. Use a single right-hand note for changes of one quarter or less in both practice
+and playback. Swing the offbeat on whole beats only when the chart names a swing style.
+Start a demonstration at the selected change's position in the bar. Accent the first beat of each bar.
+Mark an inferred practice tempo with ≈ until the player sets a speed. An export can specify a style without a tempo.
 Mix the wooden click after the instrument voices. Only note events go to takes and MIDI output.
 Keep the Songbook local. Discover the player's installed collection at startup when no export is specified.
 Compare physically held pitch classes, not sustained sound or the demonstration. Accept inversions and reject extra notes.

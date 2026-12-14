@@ -70,7 +70,7 @@ melodic_distance :: proc(from, to: int) -> int {
 	return distance + max(0, distance - 5) * 3
 }
 
-chart_phrase :: proc(previous, chord, next: Chord, beats: f64) -> Phrase {
+chart_phrase :: proc(previous, chord, next: Chord, beats: f64, swing: bool = false) -> Phrase {
 	tones := upper_tones(chord)
 	if tones[0] == 0 { return {} }
 	_, entry := connection(upper_tones(previous), tones)
@@ -98,7 +98,7 @@ chart_phrase :: proc(previous, chord, next: Chord, beats: f64) -> Phrase {
 		}
 	}
 
-	if beats <= 1 { return {line, {0, 80, 160}, {74, 154, 234}, {84, 76, 80}} }
+	if beats <= 1 { return {{line[0],0,0}, {0,240,240}, {210,240,240}, {84,0,0}} }
 
 	// Give longer changes distinct rhythms on the eighth-note grid.
 	eighths := max(3, int(beats * 2 + 0.5))
@@ -117,6 +117,12 @@ chart_phrase :: proc(previous, chord, next: Chord, beats: f64) -> Phrase {
 	}
 	third = clamp(third, second + 1, eighths - 1)
 	onset := [3]int{0, second * PHRASE_LENGTH / eighths, third * PHRASE_LENGTH / eighths}
+	if swing && beats == f64(eighths/2) && eighths%2 == 0 {
+		for slot,i in ([3]int{0,second,third}) {
+			// A swung pair divides one beat into two thirds and one third.
+			if slot%2 == 1 { onset[i] = (slot*3+1)*PHRASE_LENGTH/(3*eighths) }
+		}
+	}
 	upcoming := [3]int{onset[1], onset[2], PHRASE_LENGTH}
 	release: [3]int
 	for end, i in upcoming {

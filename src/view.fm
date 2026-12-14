@@ -142,23 +142,35 @@ hand_selection :: proc(x: int) {
 }
 
 workshop :: proc(w: int, c: jazz.Chord) {
-	shadow(23, 69, w-46, 232, 2, 6, 0x1e0a04bb)
-	rect(23, 65, w-46, 234, 2, 0xc6a881)
+	rect(20,61,w-40,242,3,0x190d07)
+	shade(21,62,w-42,239,2,0x7b5631ff,0xd6ac70ff)
+	rect(22,63,w-44,236,2,0x684a2c)
+	rect(23,65,w-46,233,2,0xc6a881)
 	shade(23, 63, w-46, 233, 2, 0xfff9efff, 0xf4e8d6ff)
-	shade(24, 64, w-48, 10, 1, 0x6031131a, 0x60311300)
+	shade(23,63,w-46,10,1,0x60311336,0x60311300)
+	shade(23,64,5,231,1,0x49240c24,0x49240c00,true)
+	shade(w-28,64,5,231,1,0x49240c00,0x49240c24,true)
+	shade(24,293,w-48,3,1,0xfff8e900,0xfffcf4ff)
+	shade(21,300,w-42,3,0,0x6a4621ff,0x130905ff)
 	button(34, 79, 125, i18n.tr("Songbook"), .Menu)
 	rect(165, 84, 1, 22, 0, 0xcfbaa4)
 	engrave(187, 76, 27, ink, short_text(song(p.lesson), (w-574)/13))
 	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
 	adjust(w-378, 79, 168, fmt.temp(unit, p.shift), .Shift, 1)
-	adjust(w-198, 79, 154, fmt.temp("{} bpm", p.tempo), .Tempo, 5)
+	tempo := p.suggested_tempo ? fmt.temp("≈{} bpm", p.tempo) : fmt.temp("{} bpm", p.tempo)
+	adjust(w-198, 79, 154, tempo, .Tempo, 5)
 	rect(45, 122, w-90, 1, 0, 0xd7c3aa)
 	engrave(48, 132, 22, wine, short_text(c.function == "" ? c.symbol : c.function, 25))
 	hand_selection(w-566)
 	transport_keys(w-284, 130)
 	limit := (w-620)/9
 	tip := c.tip
-	if p.lesson >= jazz.lesson_count() && p.hand != .Left {
+	if p.lesson >= jazz.lesson_count() && c.notes[0] == 0 {
+		tip = p.in_french ? "Silence" : "Rest"
+		if p.mode == .Idle {
+			tip = p.in_french ? "Jouez l’accord suivant" : "Play the next change"
+		}
+	} else if p.lesson >= jazz.lesson_count() && p.hand != .Left {
 		tip = p.in_french ? "Étude mélodique d’après les accords" : "Melodic study from the chords"
 	}
 	if len(tip) <= limit {
@@ -181,12 +193,14 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		}
 	} else {
 		line := melody(p.step)
-		if line[0] != 0 {
+		if line[0] != 0 && line[1] == 0 {
+			notes = pitch_name(line[0])
+		} else if line[0] != 0 {
 			notes = fmt.temp("{}  ·  {}  ·  {}", pitch_name(line[0]), pitch_name(line[1]), pitch_name(line[2]))
 		}
 	}
 	label(w-566, 174, 14, p.hand == .Left || p.matched ? quiet : 0x31634e, notes)
-	if p.hand != .Left && !p.matched {
+	if p.hand != .Left && !p.matched && c.notes[0] != 0 {
 		hint := p.in_french ? "Une note à la fois" : "One note at a time"
 		if p.hand == .Both { hint = p.in_french ? "Gardez l’accord enfoncé" : "Hold the chord down" }
 		label(w-424, 174, 14, quiet, hint)
@@ -271,18 +285,19 @@ frame :: proc(width, height: int) {
 		status = fmt.temp("{}    {} min {} s", p.mode == .Record ?i18n.tr("Recording"): i18n.tr("Playback"), seconds / 60, seconds % 60)
 	}
 	if !headless && at - p.boot > 2000 && !audio.available() { status = i18n.tr("Audio output unavailable") }
-	button(12, h-36, 90, p.azerty ? "AZERTY" : "QWERTY", .Keyboard)
-	button(104, h-36, 94, p.in_french ? "Français" : "English", .Language)
-	button(208, h-36, 112, p.in_french ? "Métronome" : "Metronome", .Metronome, 0, p.metronome)
+	footer := h-45
+	button(12, footer, 90, p.azerty ? "AZERTY" : "QWERTY", .Keyboard)
+	button(104, footer, 94, p.in_french ? "Français" : "English", .Language)
+	button(208, footer, 112, p.in_french ? "Métronome" : "Metronome", .Metronome, 0, p.metronome)
 	beat := audio.metronome_beat()
 	beat_count := min(12, workshop_meter())
 	for i in 1..=beat_count {
 		size := i == 1 ? 9 : 7
-		rect(322+14*i - size/2, h-19 - size/2, size, size, size/2, beat == i ? brass : 0x6a5546)
+		rect(322+14*i - size/2, footer+17 - size/2, size, size, size/2, beat == i ? brass : 0x6a5546)
 	}
 	status_x := 398 + 14 * (beat_count - 4)
 	if p.free {
-		x, y := 392, h-36
+		x, y := 392, footer
 		register_key(x, y, 28, "−", false, inside(x, y, 28, 34))
 		region(x, y, 28, 34, .Tempo, -5)
 		center_label(x+28, y, 66, 34, 13, paper, fmt.temp("{} bpm", p.tempo))
@@ -290,10 +305,10 @@ frame :: proc(width, height: int) {
 		region(x+94, y, 28, 34, .Tempo, 5)
 		status_x = x+134
 	}
-	label(status_x, h - 29, 13, muted, status)
+	label(status_x, footer+7, 13, muted, status)
 	stop_hint := p.piano_cursor == nil ? i18n.tr("Esc   ·   Stop all sounds") : i18n.tr("Esc   ·   Close register")
 	hint_width := int(font.text_width(&surface.fonts, surface.face, 13, stop_hint))
-	label(w - 22 - hint_width, h - 29, 13, muted, stop_hint)
+	label(w - 22 - hint_width, footer+7, 13, muted, stop_hint)
 	hover_x, hover_y = pointer_x, pointer_y
 	if p.menu || p.licence || p.ports { overlay(w, h) }
 	if cursor, open := p.piano_cursor.?; open { paint_piano_selector(cursor) }

@@ -1,8 +1,21 @@
 #module main
 
 #import "jazz"
+#import "library"
+
+practice_step :: proc() -> int {
+	id := p.lesson-jazz.lesson_count()
+	if id < 0 { return p.step }
+	return library.next_playable(id,p.step)
+}
 
 practice :: proc(note: int, down: bool) {
+	next := practice_step()
+	if next < 0 || (!down && next != p.step) { return }
+	if next != p.step {
+		p.step = next
+		update_metronome()
+	}
 	chord := chart(p.step)
 	if p.hand == .Left {
 		if !jazz.contains(chord, note) { mark_rejected(note, down) }
@@ -15,6 +28,9 @@ practice :: proc(note: int, down: bool) {
 	p.matched = false
 	p.melody_step = 0
 	advance(1)
+	next = practice_step()
+	if next >= 0 { p.step = next }
+	update_metronome()
 }
 
 mark_rejected :: proc(note: int, rejected: bool) {
@@ -48,7 +64,7 @@ practice_melody :: proc(chord: jazz.Chord, note: int, down: bool) {
 		return
 	}
 	p.melody_step += 1
-	p.matched = p.melody_step == len(line)
+	p.matched = p.melody_step == len(line) || line[p.melody_step] == 0
 }
 
 held_harmony :: proc(chord: jazz.Chord) -> bool {
