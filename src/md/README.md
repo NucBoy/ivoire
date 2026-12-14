@@ -14,6 +14,7 @@ player, across searches and transpositions. Never infer jazz from a chord or the
 Mount the title, tuning and tempo on a separate rail. Keep the notation on warm pressed paper.
 Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
 engraving must move together. Reserve the richest contrast for the keyboard and current notes.
+Show the active ivory key by its recessed position and shadow. Leave the socket unmarked.
 Light the controls from above. Dark cuts in ivory catch a bright lower lip. Inlaid lettering
 on the dark caps sits between the upper shadow and the reflected edge. Give the tempo and
 transposition windows a matte back and raised brass numerals. Keep music ink flat on the paper.

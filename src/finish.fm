@@ -225,9 +225,6 @@ register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool 
 	if light || on {
 		top = ivory_cap(x+1,y+1,w-2,32,down,hover)
 		fg = on ? 0x55231d : ink
-		if on {
-			shade(x+w/2-10,y+2,20,2,1,0x7d311aff,0xffc475ff)
-		}
 	} else {
 		shadow(x+2,y+5,w-4,27,3,3,0x0d070499)
 		rect(x+1,y+1,w-2,33,3,0x180f0b)

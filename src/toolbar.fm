@@ -66,7 +66,6 @@ paint_voice_stop :: proc(left, y, width: int, name: string, selected: bool, sele
 	open := selector && p.piano_cursor != nil
 	hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, width, 27)
 	top := ivory_cap(left,y+16,width,24,selected || open,hover)
-	if selected || open { shade(left+width/2-9,y+17,18,2,1,0xb6542aff,0xffca7aff) }
 	color: u32 = selected || open ? 0x562b26 : ink
 	if !selector {
 		cap_label(left,top,width,18,13,color,name,.Cut)
