@@ -299,7 +299,7 @@ run :: proc(options: Options) -> bool {
 	font.init(&surface.fonts)
 	defer font.destroy(&surface.fonts)
 	ok: bool
-	surface.face, ok = font.load_embedded(&surface.fonts, font.FALLBACK_UI_DATA)
+	surface.face, ok = font.load_embedded(&surface.fonts, #load("assets/SourceSans3-Semibold.ttf"))
 	if !ok {
 		_ = os.write_standard_error("Ivoire: cannot load the font.\n")
 		return false
@@ -330,6 +330,7 @@ run :: proc(options: Options) -> bool {
 	defer draw.destroy(&surface.drawing)
 	if !load_finish() { return false }
 	defer render.destroy_texture(&surface.renderer, walnut)
+	defer render.destroy_texture(&surface.renderer, wordmark)
 	defer render.destroy_texture(&surface.renderer, materials)
 	defer render.destroy_texture(&surface.renderer, rotor)
 	defer render.destroy_texture(&surface.renderer, lamps)

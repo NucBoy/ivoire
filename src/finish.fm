@@ -6,6 +6,9 @@
 #import "std:math"
 
 walnut: render.Texture
+wordmark: render.Texture
+wordmark_pixels :: #load("assets/wordmark.rgba")
+#assert(len(wordmark_pixels) == 880*200*4)
 rotor: render.Texture
 rotor_pixels :: #load("assets/rotary.rgba")
 ROTOR_SIZE :: 160
@@ -33,6 +36,8 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
+	wordmark = render.create_texture_rgba(&surface.renderer,880,200,mips=true)
+	render.update_texture_rgba(&surface.renderer,wordmark,0,0,880,200,wordmark_pixels)
 	rotor = render.create_texture_rgba(&surface.renderer,ROTOR_SIZE,ROTOR_SIZE,mips=true)
 	render.update_texture_rgba(&surface.renderer,rotor,0,0,ROTOR_SIZE,ROTOR_SIZE,rotor_pixels)
 	lamps = render.create_texture_rgba(&surface.renderer,3*LAMP_CELL,2*LAMP_CELL,mips=true)
@@ -125,31 +130,38 @@ center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
 
 Lettering :: enum { Cut, Inlay, Brass }
 
-inscription :: proc(x,y,size: int, color: u32, text: string, style: Lettering) {
+inscription :: proc(x,y,size: int, color: u32, text: string, style: Lettering,
+		width: int = 0, face: font.Font_Id = surface.face) {
 	if text == "" { return }
-	origin := [2]f32{f32(x), f32(y)+font.metrics(&surface.fonts,surface.face,f32(size)).ascent}
 	dc := &surface.drawing
-	// The two lips share the glyph mask. Their polarity reverses for raised metal.
-	upper: u32 = 0x090502ed
-	lower: u32 = 0xb9997266
-	switch style {
-	case .Cut:
-		upper = 0x55391c66
-		lower = 0xfffef7ff
-	case .Inlay:
-	case .Brass:
-		upper = 0xffefbfaf
-		lower = 0x060301ff
-		_ = draw.text(dc,surface.face,f32(size),origin+{1,2},draw.hex(0x000000a6),text)
+	em := f32(size)
+	run := font.shape(&surface.fonts,face,em,text,{},context.temp_allocator)
+	left := f32(x) + (width > 0 ? (f32(width)-run.width)/2 : 0)
+	origin := [2]f32{left,f32(y)+font.metrics(&surface.fonts,face,em).ascent}
+	if style == .Cut {
+		draw.glyph_run(dc,em,origin+{0,1},draw.hex(0xfffff3ea),run.glyphs)
+		draw.glyph_run(dc,em,origin+{-0.25,-0.65},draw.hex(0x56371862),run.glyphs)
+	} else {
+		draw.glyph_run(dc,em,origin+{0.5,1.45},draw.hex(0x090301da),run.glyphs)
+		draw.glyph_run(dc,em,origin+{0,0.82},draw.hex(0x63370bd9),run.glyphs)
+		if size >= 20 {
+			draw.glyph_run(dc,em,origin+{-0.25,-0.7},draw.hex(0xfff4bd99),run.glyphs)
+		}
 	}
-	_ = draw.text(dc,surface.face,f32(size),origin+{-0.25,-1},draw.hex(upper),text)
-	_ = draw.text(dc,surface.face,f32(size),origin+{0.25,1},draw.hex(lower),text)
-	_ = draw.text(dc,surface.face,f32(size),origin,draw.hex((color<<8)|255),text)
+	if style == .Brass {
+		// Draw each half once. Overlapping the antialiased edges fills small counters.
+		split := origin.y-em*0.34
+		draw.push_clip(dc,{{left-em,origin.y-em},{left+run.width+em,split}})
+		draw.glyph_run(dc,em,origin,draw.hex(0xffe6aaff),run.glyphs)
+		draw.pop_clip(dc)
+		draw.push_clip(dc,{{left-em,split},{left+run.width+em,origin.y+em}})
+	}
+	draw.glyph_run(dc,em,origin,draw.hex((color<<8)|255),run.glyphs)
+	if style == .Brass { draw.pop_clip(dc) }
 }
 
 cap_label :: proc(x,y,w,h,size: int, color: u32, text: string, style: Lettering) {
-	width := int(font.text_width(&surface.fonts,surface.face,f32(size),text))
-	inscription(x+(w-width)/2,y+(h-size)/2-1,size,color,text,style)
+	inscription(x,y+(h-size)/2-1,size,color,text,style,w)
 }
 
 brushed :: proc(x,y,w,h: int, tint: u32, radius: f32 = 2) {
@@ -231,7 +243,7 @@ ivory_cap :: proc(x,y,w,h: int, down, hover: bool) -> int {
 register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
 	down := on || (enabled && hover && pointer_down && !dragging && dial_drag == nil)
 	top := y + (down ? 5 : 2)
-	fg: u32 = enabled ? paper : 0xb9a894
+	fg: u32 = enabled ? 0xe9b86a : 0xb9a894
 	if light || on {
 		top = ivory_cap(x+1,y+1,w-2,32,down,hover)
 		fg = on ? 0x55231d : ink
@@ -244,7 +256,7 @@ register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool 
 		if down { shade(x+3,top,w-6,6,1,0x301c174f,0x301c1700) }
 		else { rect(x+4,top,w-8,1,0,0x6a5546) }
 	}
-	style := light || on ? Lettering.Cut : Lettering.Inlay
+	style := light || on ? Lettering.Cut : enabled ? Lettering.Brass : Lettering.Inlay
 	if text == "−" || text == "+" {
 		cut_sign(x+w/2,top+13,text == "+",light || on)
 		return

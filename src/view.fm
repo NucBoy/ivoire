@@ -7,6 +7,7 @@ fmt :: #import "std:format"
 #import "jazz"
 #import "support"
 #import "trame:font"
+#import "trame:draw"
 
 ink :: 0x211810
 paper :: 0xf7edd7
@@ -62,20 +63,18 @@ header_switch :: proc(x,w: int, text: string, action: Action, on: bool = false, 
 		shade(x+1,top+1,2,26,0,0xffefd436,0xffefd400,true)
 	}
 	shade(x+2,top+24,w-4,4,0,0x0a080400,0x0a080472)
-	color: u32 = !enabled ? 0x998e7f : on ? 0xffda92 : 0xeee2cb
-	cap_label(x,top,w,28,14,color,text,.Inlay)
+	color: u32 = !enabled ? 0x918673 : on ? 0xffd576 : 0xe9b86a
+	cap_label(x,top,w,28,15,color,text,enabled ? .Brass : .Inlay)
 	if enabled { region(x,HEADER_CONTROL_Y,w,34,action,0) }
 }
 
 header :: proc(w: int) {
-	title :: "I V O I R E"
-	title_x := (w - int(font.text_width(&surface.fonts, serif, 34, title))) / 2
-	if title_x > 428 {
-		shade(394,32,title_x-412,1,0,0x95602d22,0xe8c683cc,true)
-		shade(w-title_x+18,32,title_x-412,1,0,0xe8c683cc,0x95602d22,true)
+	center := min(w/2,w-494)
+	if center > 520 {
+		shade(393,32,center-494,1,0,0x95602d22,0xe8c683cc,true)
+		shade(center+101,32,w-center-516,1,0,0xe8c683cc,0x95602d22,true)
 	}
-	engrave(title_x, 11, 34, 0x120805, title)
-	engrave(title_x, 10, 34, 0xf3d9aa, title)
+	draw.image(&surface.drawing,wordmark,box(center-88,12,176,40))
 	header_plate(19,HEADER_PORTS_RIGHT-19)
 	header_switch(24,103,i18n.tr("Free Play"),.Free,p.free)
 	header_switch(128,123,i18n.tr("Workshop"),.Guide,!p.free)
@@ -214,8 +213,7 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		}
 		title = short_text(name,low)
 	}
-	engrave(197,74,27,0x110905,title)
-	engrave(197,73,27,0xf5dfb7,title)
+	inscription(197,73,27,0xe6b464,title,.Brass,face=serif)
 	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
 	adjust(w-468,72,168,fmt.temp(unit,p.shift),.Shift,1)
 	transport_keys(w-284,72)
@@ -307,8 +305,7 @@ licence_card :: proc(x,y: int) {
 	brushed(x+3,y+3,698,61,0xd5cfcbff)
 	slotted_pin(x+17,y+33)
 	slotted_pin(x+687,y+33)
-	engrave(x+38,y+16,31,0x100a06,i18n.tr("Supporter License"))
-	engrave(x+38,y+15,31,0xf0d4a0,i18n.tr("Supporter License"))
+	inscription(x+38,y+15,31,0xe6b464,i18n.tr("Supporter License"),.Brass,face=serif)
 	button(x+579,y+16,88,i18n.tr("Close"),.Close)
 	shade(x+3,y+62,698,3,0,0xccab6bff,0x392012ff)
 	shade(x+4,y+65,696,9,0,0x39201248,0x39201200)

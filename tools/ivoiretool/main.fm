@@ -143,6 +143,7 @@ package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	if !execute({"strip", "--strip-all", program}) { return false }
 	if !execute({"install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory)}) { return false }
+	if !execute({"install", "-m", "644", "src/assets/SourceSans3-OFL.txt", fmt.temp("{}/licenses/SourceSans3-OFL.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory)}) { return false }
 	if !execute({"install", "-m", "644", "src/assets/dr_flac-LICENSE.txt", fmt.temp("{}/licenses/dr_flac-LICENSE.txt", directory)}) { return false }

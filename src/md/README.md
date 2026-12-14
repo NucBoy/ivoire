@@ -22,8 +22,10 @@ The red felt runs behind the case cheeks and lies over the key pivots. Draw it l
 individual key shadows never break its edge. Fade the contact shadow across the entire bed.
 Let Trame own the window zoom. Apply it once, alongside DPI, to the drawing, pointer and
 caption regions. Keep the full keyboard visible when the window manager limits the size.
-Light the controls from above. Dark cuts in ivory catch a bright lower lip. Inlaid lettering
-on the dark caps sits between the upper shadow and the reflected edge. Give the transposition
+Light the controls from above. Dark cuts in ivory catch a bright lower lip. Raise the gold
+lettering above the dark keys. Use Source Sans 3 Semibold for the controls so small counters
+stay open. Keep Cormorant on the score. Bake the bevels and reflections of the fixed Cinzel
+wordmark into one transparent image. Shape each changing label once for all its layers. Give the transposition
 window a matte back and raised brass numerals. Keep music ink flat on the paper.
 Mark the current title, category and chord with a pen stroke fitted to the printed text.
 Use pressure and a taper to distinguish the mark from the straight rules on the page.

@@ -32,7 +32,7 @@ deck_key :: proc(x, y, w: int, action: Action, title: string, running: bool) {
 	cy := top+13
 	text := running ? i18n.tr("Stop") : title
 	size := font.text_width(&surface.fonts,surface.face,14,text) > f32(w-44) ? 12 : 14
-	cap_label(x+24,top,w-39,26,size,paper,text,.Inlay)
+	cap_label(x+24,top,w-39,26,size,0xebbb70,text,.Brass)
 	transport_mark(action, x+15, cy+1, running, 0x100d0bff)
 	transport_mark(action, x+15, cy, running, running ? 0xffc98aff : 0xeee3cbff)
 	lens := x+w-13

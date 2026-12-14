@@ -143,6 +143,7 @@ package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	files := [][2]string{
 		{"tools/ivoiretool/README-windows.md", "README.md"},
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},
+		{"src/assets/SourceSans3-OFL.txt", "licenses/SourceSans3-OFL.txt"},
 		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
 		{"src/assets/Salamander-LICENSE.txt", "licenses/Salamander-LICENSE.txt"},
 		{"src/assets/dr_flac-LICENSE.txt", "licenses/dr_flac-LICENSE.txt"},

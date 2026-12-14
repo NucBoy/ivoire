@@ -61,7 +61,7 @@ dial :: proc(x,y:int,action:Action) {
 	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,3.8,draw.hex(0x0b0703e8))
 	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,2,draw.hex(held || hot ? 0xfffbe7ff : 0xf2c57eff))
 	value := volume ? fmt.temp("VOLUME  {}%",p.volume) : fmt.temp(p.suggested_tempo ? "TEMPO  ≈{} bpm" : "TEMPO  {} bpm",p.tempo)
-	cap_label(x-59,y+57,118,17,11,hot || held ? paper : 0xf6deaf,value,.Inlay)
+	cap_label(x-59,y+56,118,18,12,hot || held ? paper : 0xeab967,value,.Brass)
 	region(x-31,y,62,63,action)
 }
 
@@ -71,8 +71,7 @@ rail_divider :: proc(x, y: int) {
 }
 
 rail_mark :: proc(x, y: int, text: string) {
-	label(x, y+1, 11, 0x120e0c, text)
-	label(x, y, 11, 0xcfb695, text)
+	inscription(x,y-1,12,0xe3af5e,text,.Brass)
 }
 
 voice_register :: proc(y: int) {
@@ -128,7 +127,7 @@ sustain_switch :: proc(x, y: int) {
 	rect(tip-4, y+20, 8, 1, 0, 0xead8b4)
 	rect(x+64, y+18, 49, 19, 3, 0x614d39)
 	rect(x+65, y+19, 47, 17, 2, 0x241d19)
-	cap_label(x+64,y+18,49,19,11,muted,i18n.tr("Space"),.Inlay)
+	cap_label(x+64,y+18,49,19,12,0xe9b86a,i18n.tr("Space"),.Brass)
 	lamp(x+129, y+27, amber, p.pedal || p.pedals != 0)
 	region(x-3, y+1, 142, 41, .Pedal)
 }
@@ -136,5 +135,5 @@ sustain_switch :: proc(x, y: int) {
 feedback_lamp :: proc(x, y: int, tint: Lamp, lit: bool, text: string) {
 	shadow(x-10,y-9,21,21,10,4,0x120703ba)
 	lamp(x,y,tint,lit)
-	cap_label(x-37,y+12,74,20,12,lit ? paper : 0xdbc29d,text,.Inlay)
+	cap_label(x-37,y+12,74,20,13,lit ? paper : 0xe7b56c,text,.Brass)
 }

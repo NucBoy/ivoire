@@ -193,7 +193,9 @@ paint_keys :: proc(current: jazz.Chord) {
 			if !black {
 				name := pitch_name(n)
 				if n % 12 == 0 { name = fmt.temp("{}{}", name, n / 12 - 1) }
-				center_label(x,front-84,w,24,13,fg,name)
+				// Leave room between the black key fronts and the guide lights.
+				name_y := max(front-81,key_top()+key_height()*60/100+1)
+				center_label(x,name_y,w,18,13,fg,name)
 			}
 		}
 	}
