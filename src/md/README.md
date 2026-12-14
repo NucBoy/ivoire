@@ -70,8 +70,8 @@ without a melody. Separate hand targets keep the harmony and the upper line play
 Two knurled rotary controls flank the feedback lamps. Keep the register on the left and
 the sustain latch on the right. Center each group name over its full switch plate.
 Leave clearance between the lettering, the bevel and the switches.
-Keep the three lamp captions on a higher baseline than the dial values. At compact widths
-bring the lamps closer to the centre so the outer captions clear both dial rims.
+Reserve a column for each dial and its value. Between them, the three lamps share one
+caption above the lenses. Only one state is active. The caption identifies it without colour.
 Bake directional lighting, machining marks and reflections into a small material atlas.
 Filter dials and lamp lenses with mipmaps. Single samples miss narrow brass rings at
 fractional display scales. Leave transparent gutters around each lens so adjacent colours
