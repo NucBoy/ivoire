@@ -751,10 +751,10 @@ test_demo_clock :: proc() -> bool {
 	// No display update during the entire loop changes any event or the next visible state.
 	if trace != stalled || late.notes != state.notes || state.step != 0 || !state.notes[60] ||
 		!state.notes[79] || state.playing_melody != 1 { return false }
-	clicks := [?]Demo_Event_Check{{0,1},{24000,2},{48000,1},{60000,2},{72000,3},{84000,1}}
-	notes := [?]Demo_Event_Check{{0,60},{0,67},{0,79},{18000,-79},{36000,-60},{36000,-67},
+	clicks := Demo_Event_Check.[{0,1},{24000,2},{48000,1},{60000,2},{72000,3},{84000,1}]
+	notes := Demo_Event_Check.[{0,60},{0,67},{0,79},{18000,-79},{36000,-60},{36000,-67},
 		{48000,62},{48000,67},{48000,80},{57000,-80},{60000,82},{69000,-82},{72000,84},{81000,-84},
-		{84000,-62},{84000,60},{84000,79}}
+		{84000,-62},{84000,60},{84000,79}]
 	if trace.click_count != len(clicks) || trace.note_count != len(notes) { return false }
 	for event, i in clicks { if trace.clicks[i] != event { return false } }
 	for event, i in notes { if trace.notes[i] != event { return false } }

@@ -13,11 +13,11 @@ encode_midi :: proc(take: Job) -> []u8 {
 	if take.duration < 0 || take.duration / MAX_DELTA > MAX_TRACK / 7 do return nil
 	midi := collections.array_make(u8, 0, context.temp_allocator)
 	// Format 0, one track, 500 ticks per beat. At 500000 µs per beat, one tick is one ms.
-	header := [?]u8{
+	header := u8.[
 		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xf4,
 		'M', 'T', 'r', 'k', 0, 0, 0, 0,
 		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
-	}
+	]
 	if collections.append_slice(&midi, header[:]) != .None do return nil
 	last := 0
 	held: [128]bool

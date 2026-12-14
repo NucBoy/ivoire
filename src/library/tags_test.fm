@@ -41,8 +41,8 @@ test_personal_tags :: proc(t: ^testing.T) {
 	dir,err := os.make_directory_temp("", "ivoire-tags-*",context.temp_allocator)
 	if !testing.expect(t,err == .None,"create the test profile") do return
 	defer _ = os.remove_all(dir)
-	keys := [?]string{target.OS == .Windows ? "USERPROFILE" : "HOME",
-		target.OS == .Windows ? "LOCALAPPDATA" : "XDG_DATA_HOME"}
+	keys := string.[target.OS == .Windows ? "USERPROFILE" : "HOME",
+		target.OS == .Windows ? "LOCALAPPDATA" : "XDG_DATA_HOME"]
 	previous: [2]string
 	present: [2]bool
 	for key,i in keys {

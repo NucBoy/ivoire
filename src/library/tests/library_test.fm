@@ -94,8 +94,8 @@ test_playlists :: proc(t: ^testing.T) {
 	defer _ = os.remove(path)
 
 	// Reuse the test executable to exercise the real launch argument path.
-	env := [?]string{format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir),
-		format.temp("XDG_DATA_HOME={}", dir), format.temp("LOCALAPPDATA={}", dir)}
+	env := string.[format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir),
+		format.temp("XDG_DATA_HOME={}", dir), format.temp("LOCALAPPDATA={}", dir)]
 	command := [2]string{args[0], path}
 	check_child(t, {command = command[:], env = env[:]}, "the import checks pass")
 
@@ -141,7 +141,7 @@ test_playlists :: proc(t: ^testing.T) {
 	defer _ = os.remove(format.temp("{}/ivoire", dir))
 	defer _ = os.remove(format.temp("{}/ivoire/songbook.lock", dir))
 	defer _ = os.remove(format.temp("{}/ivoire/songbook.ivr", dir))
-	transaction := [?]string{args[0], "--transactions", category_path, incoming}
+	transaction := string.[args[0], "--transactions", category_path, incoming]
 	check_child(t, {command = transaction[:], env = env[:]}, "transactions preserve the launch file")
 }
 
@@ -240,7 +240,7 @@ check_categories :: proc(t: ^testing.T) {
 	library.start()
 	defer library.stop()
 	if !testing.expect(t, await_load(), "load multiple playlists") do return
-	labels := [?]string{"All", "Studies", "Jazz", "Pop", "Classical", "Indie & Folk", "Bossa Nova", "Film", "Choir", "Uncategorized"}
+	labels := string.["All", "Studies", "Jazz", "Pop", "Classical", "Indie & Folk", "Bossa Nova", "Film", "Choir", "Uncategorized"]
 	testing.expect_value(t, library.category_count(), len(labels))
 	for label, row in labels {
 		testing.expect_value(t, library.category_name(library.category_at(row)), label)

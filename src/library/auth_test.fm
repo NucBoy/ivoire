@@ -11,11 +11,11 @@ TEST_TOKEN :: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 test_device_response :: proc(t: ^testing.T) {
 	secret, label, ok := parse_device(TEST_TOKEN + "\tAB12cd34")
 	testing.expect(t, ok && secret == TEST_TOKEN && label == "AB12cd34", "accept the registry device response")
-	invalid := [?]string{
+	invalid := string.[
 		TEST_TOKEN + "\tAB12&d34", TEST_TOKEN + "\tAB12cd34\n",
 		TEST_TOKEN + "\t1234567", TEST_TOKEN + "\tAB12\t345",
 		"A123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\tAB12cd34",
-	}
+	]
 	for body in invalid {
 		_, _, accepted := parse_device(body)
 		testing.expect(t, !accepted, "reject malformed credentials before opening the browser")

@@ -40,7 +40,7 @@ Lesson :: struct {
 }
 
 @(private)
-LESSONS :: [?]Lesson{
+LESSONS :: Lesson.[
 	{.Studies, "Major ii–V–I", 90, 3, {
 			{.D, .Minor7, "ii7 · predominant", "The minor ii chord sets up the dominant."},
 			{.G, .Dominant7, "V7 · dominant", "The third rises to the tonic. The seventh falls to the third of the next chord."},
@@ -106,7 +106,7 @@ LESSONS :: [?]Lesson{
 			{.G, .Major, "IV · subdominant", "Prepare the last step up to the dominant."},
 			{.A, .Major, "V · dominant", "Let the leading tone rise into the next cycle."},
 		}, {4,4,4,4,4,4,4,4}},
-}
+]
 
 tempo :: proc(lesson: int) -> int {
 	if lesson < 0 || lesson >= lesson_count() { return 0 }

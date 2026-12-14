@@ -24,12 +24,12 @@ test_export :: proc(t: ^testing.T) {
 
 	takefile.start()
 	defer takefile.stop()
-	events := [?]takefile.EventNote{{5, 60, 90}, {5, 64, 70}, {145, 60, 0}, {145, 60, 85}, {180, 60, 0}}
+	events := takefile.EventNote.[{5, 60, 90}, {5, 64, 70}, {145, 60, 0}, {145, 60, 85}, {180, 60, 0}]
 	if !testing.expect(t, takefile.save(events[:], 400) && await_result(), "save notes on the worker") do return
 	first, clone_err := strings.clone(takefile.path(), context.temp_allocator)
 	if !testing.expect(t, clone_err == .None && first != "", "keep the first path") do return
 	if !testing.expect(t, strings.has_prefix(first, format.temp("{}/Music/Ivoire/", home)), "save under Music/Ivoire") do return
-	expected := [?]u8{
+	expected := u8.[
 		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xf4,
 		'M', 'T', 'r', 'k', 0, 0, 0, 37,
 		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
@@ -40,31 +40,31 @@ test_export :: proc(t: ^testing.T) {
 		35, 0x80, 60, 0,
 		0x81, 0x5c, 0x80, 64, 0,
 		0, 0xff, 0x2f, 0,
-	}
+	]
 	check_file(t, first, expected[:])
 
-	released := [?]takefile.EventNote{{0, 0, 127}, {1, 0, 0}}
+	released := takefile.EventNote.[{0, 0, 127}, {1, 0, 0}]
 	if !testing.expect(t, takefile.save(released[:], 300) && await_result(), "save a second take") do return
 	if !testing.expect(t, takefile.path() != first, "use a new path for the second take") do return
 	check_file(t, first, expected[:])
-	silence := [?]u8{
+	silence := u8.[
 		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xf4,
 		'M', 'T', 'r', 'k', 0, 0, 0, 20,
 		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
 		0, 0x90, 0, 127,
 		1, 0x80, 0, 0,
 		0x82, 0x2b, 0xff, 0x2f, 0,
-	}
+	]
 	check_file(t, takefile.path(), silence[:])
 
 	if !testing.expect(t, takefile.save(nil, 0x1000_0000) && await_result(), "save a gap longer than one MIDI delta") do return
-	long_gap := [?]u8{
+	long_gap := u8.[
 		'M', 'T', 'h', 'd', 0, 0, 0, 6, 0, 0, 0, 1, 0x01, 0xf4,
 		'M', 'T', 'r', 'k', 0, 0, 0, 18,
 		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
 		0xff, 0xff, 0xff, 0x7f, 0xff, 0x01, 0,
 		1, 0xff, 0x2f, 0,
-	}
+	]
 	check_file(t, takefile.path(), long_gap[:])
 
 	if !testing.expect(t, os.set_env(home_variable, first) == .None, "block directory creation with a regular file") do return

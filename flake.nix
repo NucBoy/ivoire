@@ -7,7 +7,7 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     formula = {
-      url = "github:sachahjkl/formula/9c619568ca4076af180aa64b2c7235b8397be9d2";
+      url = "github:sachahjkl/formula/f4e5dee295fb9a45364d0a31b2c5a8b799255d68";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     trame = {

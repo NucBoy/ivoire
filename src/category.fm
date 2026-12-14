@@ -49,13 +49,13 @@ Side_Filter :: struct {
 	name: string,
 }
 
-SIDE_FILTERS :: [?]Side_Filter{
+SIDE_FILTERS :: Side_Filter.[
 	{.Favorite,"Favorites"},
 	{.Any,"Tempo · bpm"},
 	{.Slow,"< 90"}, {.Moderate,"90 – 139"}, {.Fast,"≥ 140"},
 	{.Any,"Meter and rhythm"},
 	{.Triple,"3/4"}, {.Common,"4/4"}, {.Compound,"6/8"}, {.Other,"Other"}, {.Swing,"Swing"},
-}
+]
 TAG_HEADER :: library.CATEGORY_BUILTINS+len(SIDE_FILTERS)
 
 playlist_header :: proc() -> int {
