@@ -54,8 +54,8 @@ fr À jouer
 en Correct
 fr Juste
 
-en Wrong note
-fr Hors accord
+en Wrong
+fr Erreur
 
 en Close
 fr Fermer

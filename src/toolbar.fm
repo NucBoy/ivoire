@@ -26,9 +26,10 @@ toolbar :: proc(w: int) {
 		adjust(mid-83,y+22,166,fmt.temp("Octave {}",p.octave),.Octave,1)
 		sustain_switch(w-245,y+16)
 	} else {
-		feedback_lamp(mid-65,y+30,amber,!p.matched && p.outside == 0,i18n.tr("Target"))
-		feedback_lamp(mid-6,y+30,sapphire,p.matched,i18n.tr("Correct"))
-		feedback_lamp(mid+62,y+30,ruby,p.outside>0,i18n.tr("Wrong note"))
+		spacing := min(76,offset-66)
+		feedback_lamp(mid-spacing,y+23,amber,!p.matched && p.outside == 0,i18n.tr("Target"))
+		feedback_lamp(mid,y+23,sapphire,p.matched,i18n.tr("Correct"))
+		feedback_lamp(mid+spacing,y+23,ruby,p.outside>0,i18n.tr("Wrong"))
 		switch_plate(w-325,y+8,294,p.in_french ? "MAINS" : "HANDS")
 		hand_selection(w-312,y+28)
 	}
