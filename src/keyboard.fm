@@ -59,7 +59,7 @@ pitch_name :: proc(note: int) -> string {
 white_notes :: [7]int{5, 7, 9, 11, 12, 14, 16}
 KeyRect :: struct { x, y, w, h, pitch: int }
 
-key_top :: proc() -> int { return p.free ?172: 366 }
+key_top :: proc() -> int { return p.free ? 195 : 395 }
 key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
 key_box :: proc(i: int, black: bool) -> KeyRect {
@@ -91,8 +91,8 @@ key_surface :: proc(k: KeyRect, index: int, black, down: bool) -> int {
 	face := h-lip
 	front := y+face
 	if black {
-		lift := down ? 2 : 6
-		shadow(x+lift,y+lift,w,h,4,down ? 3 : 8,0x170d06a6)
+		lift := down ? 2 : 8
+		shadow(x+lift,y+lift,w,h,4,down ? 3 : 10,0x170d0699)
 		shadow(x,y+2,w+1,h,3,3,0x0d0706a8)
 		rect(x-1,y,w+2,h,4,0x0c0908)
 		shade(x,y,w,h-2,3,0x554f49ff,0x181412ff,true)

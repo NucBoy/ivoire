@@ -15,7 +15,7 @@ PIANO_POPUP_INSET :: 5
 PIANO_ROW_HEIGHT :: 26
 PIANO_POPUP_HEIGHT :: PIANO_ROW_HEIGHT * len(pianos) + 2 * PIANO_POPUP_INSET
 
-piano_key_top :: proc() -> int { return key_top() - 48 }
+piano_key_top :: proc() -> int { return key_top() - 64 }
 piano_popup_top :: proc() -> int { return piano_key_top() - PIANO_POPUP_HEIGHT }
 
 select_instrument :: proc(instrument: int) {
@@ -58,7 +58,7 @@ piano_selector_pointer :: proc(pressed: bool) -> bool {
 		return true
 	}
 	if pressed && !(p.menu || p.licence || p.ports) &&
-	inside(REGISTER_X, piano_key_top(), PIANO_KEY_WIDTH, 27) {
+	inside(REGISTER_X,piano_key_top(),PIANO_KEY_WIDTH,34) {
 		p.piano_cursor = p.piano_choice
 		return true
 	}

@@ -5,6 +5,9 @@
 #import "trame:font"
 
 walnut: render.Texture
+rotor: render.Texture
+rotor_pixels :: #load("assets/rotary.rgba")
+#assert(len(rotor_pixels) == 128*128*4)
 materials: render.Texture
 material_pixels :: #load("assets/paper-ivory.rgba")
 #assert(len(material_pixels) == 2048*512*4)
@@ -24,6 +27,8 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
+	rotor = render.create_texture_rgba(&surface.renderer,128,128,false)
+	render.update_texture_rgba(&surface.renderer,rotor,0,0,128,128,rotor_pixels)
 	materials = render.create_texture_rgba(&surface.renderer, 2048, 512, false)
 	render.update_texture_rgba(&surface.renderer, materials, 0, 0, 2048, 512, material_pixels)
 	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
@@ -54,8 +59,12 @@ engrave :: proc(x, y, size: int, color: u32, text: string) {
 }
 
 cabinet :: proc(w, h: int) {
-	draw.image(&surface.drawing, walnut, box(0, 0, w, h))
-	shade(0, 0, w, h, 0, 0x240a0888, 0x350f0866, true)
+	start := p.free ? key_top()-94 : 60
+	// The score and keyboard occlude the middle of the cabinet.
+	draw.image(&surface.drawing,walnut,box(0,0,w,start+5),box(0,0,1024,44),draw.hex(0xc0a592ff))
+	draw.image(&surface.drawing,walnut,box(0,h-51,w,51),box(0,477,1024,35),draw.hex(0xc0a592ff))
+	draw.image(&surface.drawing,walnut,box(0,start,22,h-48-start),box(0,42,19,437),draw.hex(0xac8d7aff))
+	draw.image(&surface.drawing,walnut,box(w-22,start,22,h-48-start),box(1005,42,19,437),draw.hex(0xc5a895ff))
 	shade(0, 0, w, 64, 0, 0x240d0c77, 0x200905a0)
 	shade(0, h-49, w, 49, 0, 0x050302d0, 0x190b0550)
 	// Light catches the upper and left cuts of the same moulding.
@@ -72,7 +81,6 @@ cabinet :: proc(w, h: int) {
 	shade(w-15,8,7,h-16,0,0x10060300,0x1006038a,true)
 	shade(8,h-12,w-16,4,0,0x0a040200,0x160a05ac)
 
-	start := p.free ? key_top()-65 : 60
 	height := h-48-start
 	trim(17,start-1,w-34,height+2,5,0xdaa2649a)
 	trim(18,start,w-36,height,4,0x170903ff)
@@ -219,7 +227,7 @@ ivory_cap :: proc(x,y,w,h: int, down, hover: bool) -> int {
 }
 
 register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
-	down := on || (enabled && hover && pointer_down && !dragging && volume_drag == nil)
+	down := on || (enabled && hover && pointer_down && !dragging && dial_drag == nil)
 	top := y + (down ? 5 : 2)
 	fg: u32 = enabled ? paper : 0xb9a894
 	if light || on {

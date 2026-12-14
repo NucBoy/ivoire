@@ -2,36 +2,68 @@
 
 fmt :: #import "std:format"
 #import "trame:i18n"
-#import "trame:font"
+#import "std:math"
 #import "trame:draw"
 
-VOLUME_TRAVEL :: 176
-VOLUME_THUMB_WIDTH :: 21
-VOLUME_THUMB_HEIGHT :: 20
-VOLUME_THUMB_INSET :: 2
-
 toolbar :: proc(w: int) {
-	y := key_top() - 63
-	shadow(20, y+1, w-40, 47, 3, 5, 0x170903cc)
-	shade(20, y, w-40, 48, 3, 0x9b7750ff, 0x4c3522ff)
-	shade(21, y+1, w-42, 44, 2, 0x35312bff, 0x211c19ff)
-	shade(21,y+43,w-42,4,0,0x2d251eff,0x100a06ff)
-	slotted_pin(31, y+23)
-	slotted_pin(w-31, y+23)
-
-	voice_register(y)
-	rail_divider(293, y)
-	volume_fader(312, y)
-	rail_divider(514, y)
-	sustain_switch(532, y)
+	y := key_top()-92
+	span := w-40
+	draw.image(&surface.drawing,walnut,box(20,y,span,77),box(8,215,1008,76))
+	shade(20,y,span,77,0,0x2313084a,0x210e0763)
+	shade(20,y,span,9,0,0x1007029e,0x10070200)
+	shade(20,y+67,span,10,0,0x180b0400,0x180b0499)
+	shade(20,y,12,76,0,0x110702a6,0x11070200,true)
+	shade(w-32,y,12,76,0,0x11070200,0x110702a6,true)
+	switch_plate(31,y+11,260)
+	voice_register(y+14)
+	// Leave room for the engraved values between the two switch plates.
+	mid := (291+w-325)/2
+	offset := min(204,(w-716)/2)
+	dial(mid-offset,y,.Volume)
+	dial(mid+offset,y,.Tempo)
+	switch_plate(w-325,y+11,294)
 	if p.free {
-		adjust(w-218, y+6, 166, fmt.temp("Octave {}", p.octave), .Octave, 1)
+		adjust(mid-83,y+22,166,fmt.temp("Octave {}",p.octave),.Octave,1)
+		sustain_switch(w-245,y+16)
 	} else {
-		rail_divider(w-277, y)
-		feedback_lamp(w-261, y+24, amber, !p.matched && p.outside == 0, i18n.tr("Target"))
-		feedback_lamp(w-193, y+24, sapphire, p.matched, i18n.tr("Correct"))
-		feedback_lamp(w-123, y+24, ruby, p.outside > 0, i18n.tr("Wrong note"))
+		feedback_lamp(mid-65,y+30,amber,!p.matched && p.outside == 0,i18n.tr("Target"))
+		feedback_lamp(mid-6,y+30,sapphire,p.matched,i18n.tr("Correct"))
+		feedback_lamp(mid+62,y+30,ruby,p.outside>0,i18n.tr("Wrong note"))
+		rail_mark(w-310,y+14,p.in_french ? "MAINS" : "HANDS")
+		hand_selection(w-312,y+28)
 	}
+}
+
+switch_plate :: proc(x,y,w:int) {
+	shadow(x+1,y+3,w,54,4,5,0x16080399)
+	shade(x,y,w,54,4,0x130c07ff,0xbf905aff)
+	shade(x+1,y+1,w-2,51,3,0xb69b70ff,0x5b4127ff)
+	brushed(x+2,y+2,w-4,49,0xede9e5ff)
+	shade(x+4,y+3,w-8,3,1,0x05030299,0x05030200)
+	slotted_pin(x+8,y+27)
+	slotted_pin(x+w-8,y+27)
+}
+
+dial :: proc(x,y:int,action:Action) {
+	volume := action == .Volume
+	hot := !dial_blocked() && inside(x-31,y,62,63)
+	held := false
+	if drag,ok := dial_drag.?; ok { held = drag.action == action }
+	cy := y+30
+	draw.image(&surface.drawing,rotor,box(x-32,cy-32,64,64),box(0,0,128,128))
+	// Reserve most of the sweep for everyday tempos.
+	t := f32(p.volume)/100
+	if !volume {
+		t = p.tempo <= 240 ? f32(p.tempo)/300 : 0.8+f32(p.tempo-240)/3795
+	}
+	angle := (t-0.5)*4.712389
+	dir := [2]f32{math.sin(angle),-math.cos(angle)}
+	axis := [2]f32{f32(x),f32(cy)}
+	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,3.8,draw.hex(0x0b0703e8))
+	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,2,draw.hex(held || hot ? 0xfffbe7ff : 0xf2c57eff))
+	value := volume ? fmt.temp("VOLUME  {}%",p.volume) : fmt.temp(p.suggested_tempo ? "TEMPO  ≈{} bpm" : "TEMPO  {} bpm",p.tempo)
+	cap_label(x-59,y+57,118,17,11,hot || held ? paper : 0xf6deaf,value,.Inlay)
+	region(x-31,y,62,63,action)
 }
 
 rail_divider :: proc(x, y: int) {
@@ -49,68 +81,33 @@ voice_register :: proc(y: int) {
 	width :: REGISTER_WIDTH
 	other_width :: (width - PIANO_KEY_WIDTH) / 2
 	rail_mark(x, y+2, i18n.tr("REGISTER"))
-	rect(x-2, y+15, width+4, 27, 3, 0x71583d)
-	rect(x-1, y+16, width+2, 25, 2, 0x170e0c)
-	rect(x+1, y+17, width-2, 4, 1, 0x541e23)
+	rect(x-2,y+13,width+4,36,4,0x130c07)
 	piano := pianos[p.piano_choice]
 	paint_voice_stop(x, y, PIANO_KEY_WIDTH, i18n.tr(piano.name),
 		p.instrument == piano.instrument, selector = true)
 	for voice, index in other_voices {
 		left := x + PIANO_KEY_WIDTH + index * other_width
 		paint_voice_stop(left, y, other_width, i18n.tr(voice.name), p.instrument == voice.instrument)
-		region(left, y+15, other_width, 27, .Voice, voice.instrument)
+		region(left,y+14,other_width,34,.Voice,voice.instrument)
 	}
 }
 
 paint_voice_stop :: proc(left, y, width: int, name: string, selected: bool, selector: bool = false) {
 	open := selector && p.piano_cursor != nil
-	hover := !(p.menu || p.licence || p.ports) && inside(left, y+15, width, 27)
-	top := ivory_cap(left,y+16,width,24,selected || open,hover)
+	hover := !dial_blocked() && inside(left,y+14,width,34)
+	top := ivory_cap(left+1,y+15,width-2,32,selected || open,hover)
 	color: u32 = selected || open ? 0x562b26 : ink
 	if !selector {
-		cap_label(left,top,width,18,13,color,name,.Cut)
+		cap_label(left,top,width,26,13,color,name,.Cut)
 		return
 	}
-	inscription(left+8,top+1,13,color,name,.Cut)
-	a, b := f32(left+width-12), f32(top+9)
+	inscription(left+8,top+5,13,color,name,.Cut)
+	a, b := f32(left+width-12), f32(top+13)
 	direction: f32 = open ? 1 : -1
 	draw.triangle(&surface.drawing, {a-3,b+2*direction}, {a+3,b+2*direction}, {a,b-2*direction},
 		draw.hex((color << 8) | 255))
 }
 
-volume_position :: proc() -> int { return (p.volume*VOLUME_TRAVEL+50)/100 }
-
-volume_fader :: proc(x, y: int) {
-	rail_mark(x, y+2, i18n.tr("VOLUME"))
-	value := fmt.temp("{} %", p.volume)
-	width := int(font.text_width(&surface.fonts, surface.face, 11, value))
-	rail_mark(x+VOLUME_TRAVEL-width, y+2, value)
-	for tick in 0..<11 {
-		mark := x + tick*VOLUME_TRAVEL/10
-		long := tick % 5 == 0
-		rect(mark, y+35, 1, long ? 7 : 4, 0, long ? 0xcbac7b : 0x836b50)
-	}
-	half_thumb :: VOLUME_THUMB_WIDTH/2
-	rect(x-half_thumb, y+22, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH, 11, 3, 0x665238)
-	shade(x-half_thumb+1, y+22, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH-2, 10, 3, 0x100b09ff, 0x211611ff)
-	rect(x-half_thumb+3, y+26, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH-6, 3, 1, 0x0d0807)
-
-	left := x + volume_position() - half_thumb
-	top := y+15+VOLUME_THUMB_INSET
-	gripped := pointer_down && volume_drag != nil
-	hover := !(p.menu || p.licence || p.ports) && inside(left, top, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT)
-	shadow(left, y+20, VOLUME_THUMB_WIDTH, 16, 2, 3, 0x090604cc)
-	rect(left, top, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT, 2, 0x110b08)
-	shade(left+1, top, VOLUME_THUMB_WIDTH-2, VOLUME_THUMB_HEIGHT-2, 2, 0xb09262ff, 0x5e4930ff)
-	shade(left+2, y+18, VOLUME_THUMB_WIDTH-4, 14, 1,
-		gripped || hover ? 0xaa8e63ff : 0x8e7755ff, 0x776044ff)
-	for ridge in 0..<3 {
-		groove := left+6+ridge*4
-		rect(groove, y+21, 1, 9, 0, 0x51412e)
-		rect(groove+1, y+21, 1, 9, 0, 0xb2986c)
-	}
-	region(x-half_thumb, y+15, VOLUME_TRAVEL+VOLUME_THUMB_WIDTH, 27, .Volume)
-}
 
 sustain_switch :: proc(x, y: int) {
 	rail_mark(x, y+2, i18n.tr("SUSTAIN"))
@@ -138,6 +135,7 @@ sustain_switch :: proc(x, y: int) {
 }
 
 feedback_lamp :: proc(x, y: int, tint: Lamp, lit: bool, text: string) {
-	lamp(x, y, tint, lit)
-	label(x+13, y-8, 12, lit ? paper : muted, text)
+	shadow(x-10,y-9,21,21,10,4,0x120703ba)
+	lamp(x,y,tint,lit)
+	cap_label(x-37,y+12,74,20,12,lit ? paper : 0xdbc29d,text,.Inlay)
 }

@@ -39,8 +39,11 @@ For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
 
+Drag **Volume** or **Tempo** up or right to increase its value. Drag down or left to decrease it.
+Turn the mouse wheel over either dial to adjust it.
+
 Select **Metronome** to hear the beat. The first beat of each bar gets an accent.
-Use **−** and **+** beside the tempo to change speed. The click stays out of recordings and MIDI output.
+The click stays out of recordings and MIDI output.
 
 Open **Songbook** and select a category. **All** includes the built-in pieces and your imported charts.
 **Studies** has two cadences. **Jazz** includes passages from five standards.

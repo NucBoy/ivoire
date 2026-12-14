@@ -17,7 +17,7 @@ transport_keys :: proc(x, y: int) {
 
 deck_key :: proc(x, y, w: int, action: Action, title: string, running: bool) {
 	hover := inside(x,y,w,34) && !(p.menu || p.licence || p.ports)
-	down := running || (hover && pointer_down && !dragging && volume_drag == nil)
+	down := running || (hover && pointer_down && !dragging && dial_drag == nil)
 	top := y + (down ? 6 : 1)
 	shade(x, top, w, y+33-top, 3, 0x514839ff, 0x171412ff)
 	shade(x+1, top+23, w-2, y+33-top-23, 2, 0x463d33ff, 0x201c19ff)

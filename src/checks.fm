@@ -13,6 +13,94 @@ time :: #import "std:temporal"
 #import "trame:platform"
 #import "trame:ui"
 
+test_dials :: proc() -> bool {
+	before := p
+	before_scroll := dial_scroll_remainder
+	defer {
+		blur()
+		p = before
+		dial_scroll_remainder = before_scroll
+	}
+	p.free = false
+	p.volume, p.tempo = 0, 120
+	p.suggested_tempo = true
+	dial_scroll_remainder = {}
+	transport(.Sequence)
+	started, id, step := p.started, p.demo_id, p.step
+	notes := p.automatic
+	layout := layout_for(MINIMUM_SIZE)
+	render_piano(MINIMUM_SIZE, layout, false)
+
+	volume, tempo: Hit
+	for h in hits[:hit_count] {
+		if h.action == .Volume && h.value == 0 { volume = h }
+		if h.action == .Tempo && h.value == 0 { tempo = h }
+	}
+	if volume.w == 0 || tempo.w == 0 { return false }
+	vx, vy := volume.x+volume.w/2, volume.y+volume.h/2
+	tx, ty := tempo.x+tempo.w/2, tempo.y+tempo.h/2
+
+	pointer(vx, vy, true)
+	if p.volume != 0 { return false }
+	pointer(vx+130, vy, true)
+	if p.volume != 100 { return false }
+	pointer(vx+130, vy+260, true)
+	if p.volume != 0 { return false }
+	pointer(vx+130, vy+130, true)
+	if p.volume != 100 { return false }
+	pointer(-1, -1, false)
+	pointer(vx, vy, false)
+	if dial_drag != nil || p.volume != 100 { return false }
+	pointer(vx, vy, true)
+	pointer(vx, vy, false)
+	if p.volume != 100 { return false }
+
+	pointer(tx, ty, true)
+	pointer(tx, ty, false)
+	if p.tempo != 120 || !p.suggested_tempo { return false }
+	pointer(tx, ty, true)
+	pointer(tx, ty-120, true)
+	if p.tempo != 240 || p.suggested_tempo { return false }
+	pointer(tx-600, ty+120, true)
+	if p.tempo != 1 { return false }
+	pointer(tx+600, ty+120, true)
+	if p.tempo != 999 { return false }
+	pointer(tx+600, ty+120, false)
+	if dial_drag != nil { return false }
+
+	dial_scroll(vx, vy, -0.0625)
+	dial_scroll(tx, ty, -0.0625)
+	if p.volume != 100 || p.tempo != 999 { return false }
+	dial_scroll(vx, vy, -0.0625)
+	dial_scroll(tx, ty, -0.0625)
+	if p.volume != 99 || p.tempo != 998 { return false }
+	dial_scroll(vx, vy, 0.125)
+	dial_scroll(tx, ty, 0.125)
+	if p.volume != 100 || p.tempo != 999 || p.mode != .Sequence ||
+	p.started != started || p.demo_id != id || p.step != step || p.automatic != notes { return false }
+
+	render_piano(MINIMUM_SIZE, layout, false)
+	p.piano_cursor = p.piano_choice
+	dial_scroll(tx, ty, -1)
+	pointer(tx, ty, true)
+	pointer(tx, ty, false)
+	if p.tempo != 999 || dial_drag != nil { return false }
+	p.piano_cursor = nil
+	p.ports = true
+	dial_scroll(vx, vy, -1)
+	pointer(vx, vy, true)
+	pointer(vx, vy, false)
+	if p.volume != 100 || dial_drag != nil { return false }
+	p.ports = false
+	render_piano(MINIMUM_SIZE, layout, false)
+	pointer(vx, vy, true)
+	if dial_drag == nil { return false }
+	blur()
+	if dial_drag != nil { return false }
+	pointer(vx-130, vy, false)
+	return p.volume == 100
+}
+
 test_piano_selector :: proc() -> bool {
 	before := p
 	defer p = before
@@ -47,7 +135,7 @@ test_piano_selector :: proc() -> bool {
 
 	pointer(x, y, true)
 	pointer(x, y, false)
-	loop_x, loop_y := MINIMUM_SIZE.x - 100, 146
+	loop_x, loop_y := MINIMUM_SIZE.x - 100, 89
 	pointer(loop_x, loop_y, true)
 	pointer(loop_x, loop_y, false)
 	if p.piano_cursor != nil || p.mode != .Sequence || p.started != started ||

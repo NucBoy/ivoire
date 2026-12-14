@@ -21,8 +21,13 @@ Hit :: struct {
 hits: [96]Hit
 hit_count, hover_x, hover_y, screen_w, screen_h: int
 dragging, pointer_down: bool
-Volume_Drag :: struct { left, grab: int }
-volume_drag: Maybe(Volume_Drag)
+Dial_Drag :: struct {
+	action: Action,
+	x, y: int,
+	value: f32,
+}
+dial_drag: Maybe(Dial_Drag)
+dial_scroll_remainder: [2]f32
 
 inside :: proc(x, y, w, h: int) -> bool {
 	return hover_x >= x && hover_x < x + w && hover_y >= y && hover_y < y + h
@@ -132,9 +137,38 @@ activate :: proc(a: Action, v: int) {
 	}
 }
 
-fader_move :: proc(drag: Volume_Drag, x: int) {
-	distance := clamp(x - drag.left - drag.grab, 0, VOLUME_TRAVEL)
-	activate(.Volume, (distance*100 + VOLUME_TRAVEL/2) / VOLUME_TRAVEL)
+dial_hit :: proc(h: Hit) -> bool {
+	return h.value == 0 && (h.action == .Volume || h.action == .Tempo)
+}
+
+dial_blocked :: proc() -> bool {
+	return p.menu || p.licence || p.ports || p.piano_cursor != nil
+}
+
+dial_value :: proc(action: Action) -> int {
+	return action == .Volume ? p.volume : p.tempo
+}
+
+dial_apply :: proc(action: Action, value: f32) -> (clamped: f32, rounded: int) {
+	clamped = action == .Volume ? clamp(value, 0, 100) : clamp(value, 1, 999)
+	rounded = int(clamped + 0.5)
+	current := dial_value(action)
+	if rounded != current {
+		activate(action, action == .Volume ? rounded : rounded - current)
+	}
+	return
+}
+
+dial_scroll :: proc(x, y: int, delta: f32) {
+	if delta == 0 || dial_drag != nil || dial_blocked() { return }
+	for h in hits[:hit_count] {
+		if !dial_hit(h) || x < h.x || x >= h.x+h.w || y < h.y || y >= h.y+h.h { continue }
+		index := h.action == .Volume ? 0 : 1
+		value := f32(dial_value(h.action)) + dial_scroll_remainder[index] + 5*delta
+		clamped, rounded := dial_apply(h.action, value)
+		dial_scroll_remainder[index] = clamped - f32(rounded)
+		return
+	}
 }
 
 pointer :: proc(x, y: int, down: bool) {
@@ -142,33 +176,32 @@ pointer :: proc(x, y: int, down: bool) {
 	hover_y = y
 	pressed := down && !pointer_down
 	// A focus loss resets pointer_down even when no release event arrives.
-	if !pointer_down { volume_drag = nil }
+	if !pointer_down || !down || dial_blocked() { dial_drag = nil }
 	pointer_down = down
 	if piano_selector_pointer(pressed) { return }
 	if p.menu && book_pointer(x, y, pressed, down) { return }
-	if drag, active := volume_drag.?; active {
-		if x != -1 || y != -1 { fader_move(drag, x) }
-		if !down { volume_drag = nil }
+	if drag, active := dial_drag.?; active {
+		if x != -1 || y != -1 {
+			distance := x - drag.x + drag.y - y
+			rate := drag.action == .Volume ? f32(100.0/130.0) : 1
+			drag.value, _ = dial_apply(drag.action, drag.value + f32(distance)*rate)
+			drag.x, drag.y = x, y
+			dial_drag = drag
+		}
 		return
 	}
 	if pressed {
 		for i in 0..<hit_count {
 			h := hits[i]
 			if inside(h.x, h.y, h.w, h.h) {
-				if h.action == .Volume {
-					left := h.x + VOLUME_THUMB_WIDTH/2
-					center := left + volume_position()
-					grab := 0
-					if inside(center-VOLUME_THUMB_WIDTH/2, h.y+VOLUME_THUMB_INSET, VOLUME_THUMB_WIDTH, VOLUME_THUMB_HEIGHT) {
-						grab = x-center
+				if dial_hit(h) {
+					if !dial_blocked() {
+						dial_drag = Dial_Drag{h.action, x, y, f32(dial_value(h.action))}
 					}
-					drag := Volume_Drag{left, grab}
-					volume_drag = drag
-					fader_move(drag, x)
 				} else {
 					activate(h.action, h.value)
+					hit_count = 0
 				}
-				hit_count = 0
 				return
 			}
 		}

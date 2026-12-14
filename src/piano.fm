@@ -279,6 +279,7 @@ halt :: proc() {
 }
 
 blur :: proc() {
+	dial_drag = nil
 	p.piano_cursor = nil
 	category_menu = {}
 	cancel_search_input()

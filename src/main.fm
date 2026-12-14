@@ -118,6 +118,7 @@ window_loop :: proc(window: ^platform.Window) {
 		}
 		for event in events {
 			if route_zoom(&zoom_state,event,pixels) {
+				dial_drag = nil
 				zoom_changed = true
 				layout = layout_for(pixels,window.dpi_scale,ui.zoom(&zoom_state))
 				hit_count = 0
@@ -133,6 +134,7 @@ window_loop :: proc(window: ^platform.Window) {
 				case .Mouse_Press, .Mouse_Release:
 					left_down = event.kind == .Mouse_Press && !event.lost
 					pointer_down = left_down
+					if !left_down { dial_drag = nil }
 					hover_x, hover_y = int(math.floor(logical.pos.x)), int(math.floor(logical.pos.y))
 				case .Mouse_Move:
 					hover_x, hover_y = int(math.floor(logical.pos.x)), int(math.floor(logical.pos.y))
@@ -186,6 +188,7 @@ window_loop :: proc(window: ^platform.Window) {
 				pointer(x, y, left_down)
 			case .Scroll:
 				if p.menu { scroll_book(event.delta.y) }
+				else { dial_scroll(int(logical.pos.x),int(logical.pos.y),-event.delta.y) }
 			case .Mouse_Move:
 				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
 			case .Mouse_Leave:
@@ -328,6 +331,7 @@ run :: proc(options: Options) -> bool {
 	if !load_finish() { return false }
 	defer render.destroy_texture(&surface.renderer, walnut)
 	defer render.destroy_texture(&surface.renderer, materials)
+	defer render.destroy_texture(&surface.renderer, rotor)
 	defer render.destroy_texture(&surface.renderer, key_surfaces)
 	init_piano()
 	defer close_piano()
@@ -348,6 +352,7 @@ run :: proc(options: Options) -> bool {
 			activate(.Ports, 0)
 			render_piano(MINIMUM_SIZE, layout, false)
 			activate(.Close, 0)
+			if !test_dials() { return false }
 			if !test_piano_selector() {
 				_ = os.write_standard_error("Ivoire: piano selector check failed.\n")
 				return false

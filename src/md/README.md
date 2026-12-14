@@ -11,7 +11,8 @@ and bottom controls inside the frame so the trim never looks like a clickable co
 Keep the instrument, practice mode and repertoire independent. The workshop plays any chart.
 Categories describe the music, not the controls. Preserve collection names supplied by the
 player, across searches and transpositions. Never infer jazz from a chord or the export format.
-Mount the title, tuning and tempo on a separate rail. Keep the notation on warm pressed paper.
+Mount the title and transposition above the score. Hold the curved edges of the sheet under
+brass clips. Keep the notation on warm pressed paper.
 Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
 engraving must move together. Reserve the richest contrast for the keyboard and current notes.
 Show the active ivory key by its recessed position and shadow. Leave the socket unmarked.
@@ -22,8 +23,8 @@ individual key shadows never break its edge. Fade the contact shadow across the 
 Let Trame own the window zoom. Apply it once, alongside DPI, to the drawing, pointer and
 caption regions. Keep the full keyboard visible when the window manager limits the size.
 Light the controls from above. Dark cuts in ivory catch a bright lower lip. Inlaid lettering
-on the dark caps sits between the upper shadow and the reflected edge. Give the tempo and
-transposition windows a matte back and raised brass numerals. Keep music ink flat on the paper.
+on the dark caps sits between the upper shadow and the reflected edge. Give the transposition
+window a matte back and raised brass numerals. Keep music ink flat on the paper.
 Mark the current title, category and chord with a pen stroke fitted to the printed text.
 Use pressure and a taper to distinguish the mark from the straight rules on the page.
 Group the workshop transports like adjacent keys on a tape deck. A recessed key and lit lens
@@ -64,7 +65,13 @@ The first chord supplies the tonic. An imported chart can change keys, so this r
 Practice pairs a chord symbol with a playable voicing, a function and a next chord.
 Give the right hand a short melodic study derived from each chord. This works even for charts
 without a melody. Separate hand targets keep the harmony and the upper line playable in isolation.
-The instrument rail uses distinct shapes for register selection, continuous volume and the sustain latch.
+Two knurled rotary controls flank the feedback lamps. Keep the register on the left and
+the sustain latch on the right. Label each action and keep both values readable at rest.
+Bake directional lighting, machining marks and reflections into a small material atlas.
+Rotate only the pointers. Draw the four visible rails instead of shading a hidden slab
+behind the keyboard. No per-pixel lighting work belongs on the interface thread.
+Drag up or right to increase a value. Start at the current value so grabbing a knob never
+changes it. The wheel adjusts the hovered knob. Ctrl+wheel always zooms the instrument.
 The audio worker counts metronome beats in frames. Keep the fractional beat when the tempo changes.
 The demonstration and click must share that clock. A late screen update must never move the
 next downbeat. Keep rests and meter changes in musical time. At a loop boundary return to the
