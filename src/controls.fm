@@ -39,6 +39,7 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 }
 
 activate :: proc(a: Action, v: int) {
+	if play_blocked() && a != .Site && a != .Language && a != .Licence { return }
 	switch a {
 	case .Language:
 		p.in_french = !p.in_french

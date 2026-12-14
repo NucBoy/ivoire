@@ -2,6 +2,8 @@
 
 #import "jazz"
 #import "library"
+#import "product"
+#import "support"
 #import "audio/demo"
 #import "audio/synth"
 #import "base:target"
@@ -166,6 +168,72 @@ test_window_zoom :: proc() -> bool {
 	return ui.zoom(&state) == 1 && layout_for(MINIMUM_SIZE,2,2).size == MINIMUM_SIZE
 }
 
+test_trial :: proc() -> bool {
+	before := p
+	defer {
+		blur()
+		p = before
+		access = .Trial
+	}
+	p.free = true
+	activate(.Metronome, 0)
+	activate(.Pedal, 0)
+	key(30, true)
+	receive(0, 0, 61, 90)
+	receive(16, 0, 62, 90)
+	if !p.held[60] || !p.held[61] || !p.held[62] { return false }
+	end_states := [2]support.State{.Expired, .Invalid}
+	for state in end_states {
+		update_access(.Trial)
+		update_access(state)
+		if p.licence == product.DEVELOPMENT || p.metronome != product.DEVELOPMENT ||
+			p.pedal != product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
+			p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT { return false }
+	}
+	for state in end_states {
+		update_access(.Loading)
+		update_access(state)
+		if !p.licence { return false }
+		activate(.Close, 0)
+		update_access(state)
+		if p.licence == product.DEVELOPMENT { return false }
+	}
+	states := [3]support.State{.Expired, .Invalid, .Loading}
+	for state in states {
+		update_access(state)
+		key(1, true)
+		activate(.Close, 0)
+		update_access(state)
+		black := key_box(0, true)
+		pointer(black.x+2, black.y+5, true)
+		if p.held[54] != product.DEVELOPMENT { return false }
+		pointer(black.x+2, black.y+5, false)
+		key(30, true)
+		receive(0, 0, 61, 90)
+		receive(16, 0, 62, 90)
+		if p.licence == product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
+			p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT { return false }
+		activate(.Sequence, 0)
+		if (p.mode == .Sequence) != product.DEVELOPMENT { return false }
+		halt()
+	}
+	update_access(.Licensed)
+	if p.licence { return false }
+	update_access(.Trial)
+	activate(.Sequence, 0)
+	if p.mode != .Sequence { return false }
+	id := p.demo_id
+	for state in end_states {
+		update_access(.Trial)
+		update_access(state)
+		if product.DEVELOPMENT {
+			if p.mode != .Sequence || p.demo_id != id || p.licence { return false }
+		} else if p.mode != .Idle || p.demo_id != 0 || !p.licence { return false }
+	}
+	activate(.Licence, 0)
+	return p.licence
+}
+
 test_piano :: proc() -> bool {
 	defer p = {}
 	if !test_window_zoom() { return false }
@@ -179,6 +247,7 @@ test_piano :: proc() -> bool {
 	for frame in attack { peak = max(peak,abs(frame.left),abs(frame.right)) }
 	if peak < 0.01 { return false }
 	screen_w, screen_h = 1200, 760
+	if !test_trial() { return false }
 	if song(0) != "Major ii–V–I" || pitch_name(60) != "C" { return false }
 	key(piano_key_code(.A), true)
 	activate(.Language, 0)

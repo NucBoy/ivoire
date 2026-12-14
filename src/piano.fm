@@ -3,6 +3,7 @@
 #import "audio"
 #import "jazz"
 #import "support"
+#import "product"
 #import "library"
 #import "midi"
 #import "osc"
@@ -41,6 +42,7 @@ Study_Slot :: struct {
 }
 
 p: Piano
+access: support.State
 take: [16384]takefile.EventNote
 codes :: [17]int{30, 17, 31, 18, 32, 33, 20, 34, 21, 35, 22, 36, 37, 24, 38, 25, 39}
 letters :: [17]string{"A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", "M"}
@@ -60,6 +62,7 @@ init_piano :: proc() {
 	audio.start()
 	audio.configure(p.instrument, p.volume)
 	support.start()
+	p.licence = play_blocked()
 	library.start()
 	midi.start()
 	osc.start()
@@ -278,6 +281,29 @@ halt :: proc() {
 	clear_notes()
 }
 
+play_blocked :: proc() -> bool {
+	return !product.DEVELOPMENT && access != .Trial && access != .Licensed
+}
+
+// Use one worker snapshot for input, playback and painting, even when minimized.
+update_access :: proc(state: support.State) {
+	if state == access { return }
+	initial := access == .Loading
+	was_blocked := play_blocked()
+	access = state
+	if play_blocked() || (initial && (state == .Expired || state == .Invalid)) {
+		p.metronome = false
+		audio.set_metronome(0)
+		blur()
+		p.menu, p.ports = false, false
+		p.licence = true
+		hit_count = 0
+	} else if was_blocked {
+		p.licence = false
+		hit_count = 0
+	}
+}
+
 blur :: proc() {
 	dial_drag = nil
 	p.piano_cursor = nil
@@ -296,6 +322,7 @@ interrupt :: proc() {
 }
 
 key :: proc(code: int, down: bool) {
+	if play_blocked() { return }
 	if p.piano_cursor != nil && down {
 		piano_selector_key(code)
 		return
@@ -323,6 +350,7 @@ key :: proc(code: int, down: bool) {
 }
 
 transport :: proc(mode: Mode) {
+	if play_blocked() { return }
 	if mode == .Record && p.exporting && takefile.busy() { return }
 	same := p.mode == mode
 	halt()

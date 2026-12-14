@@ -60,17 +60,32 @@ fr Hors accord
 en Close
 fr Fermer
 
-en Supporter License
-fr Licence Supporter
+en Ivoire License
+fr Licence Ivoire
 
 en License activated
 fr Licence activée
 
-en You can play Ivoire without a license.
-fr Ivoire reste utilisable sans licence.
+en Checking your license…
+fr Vérification de la licence…
 
-en Licenses are sold only on the Ivoire website.
-fr L’achat se fait exclusivement sur le site d’Ivoire.
+en Trial: 1 day left
+fr Essai : il reste 1 jour
+
+en Trial:
+fr Essai :
+
+en days left
+fr jours restants
+
+en Your 30-day trial has ended.
+fr Les 30 jours d’essai sont terminés.
+
+en Could not verify the trial period.
+fr Impossible de vérifier la période d’essai.
+
+en After 30 days, you need a license to play.
+fr Après 30 jours, tu as besoin d’une licence pour jouer.
 
 en To activate your license, open the .ivoirelicence file with Ivoire.
 fr Pour activer la licence, ouvre le fichier .ivoirelicence avec Ivoire.

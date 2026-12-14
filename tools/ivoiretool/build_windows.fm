@@ -16,10 +16,10 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 	if !ok { return false }
 	if !prepare_windows(trame) { return false }
 	if args[0] == "package" { return package_windows(trame, banks[:]) }
-	if !build_windows(trame, PROGRAM) { return false }
+	if !build_windows(trame, PROGRAM, release = args[0] == "test-distribution") { return false }
 	if !stage_windows_banks(banks[:], "build") { return false }
 	switch args[0] {
-	case "test":
+	case "test", "test-distribution":
 		return test(trame)
 	case "screenshot":
 		path := len(args) == 2 ? args[1] : SCREENSHOT
@@ -45,7 +45,7 @@ prepare_windows :: proc(trame: string) -> bool {
 	return toolbox.run({program, "fetch_d3d12", fmt.temp("-dest:{}/build", root)}, {dir = trame, echo = true})
 }
 
-build_windows :: proc(trame, program: string, release: bool = false) -> bool {
+build_windows :: proc(trame, program: string, release: bool) -> bool {
 	decoder := fmt.temp("{}.bank.obj", program)
 	defer os.remove(decoder)
 	if !compile_decoder_windows(decoder, release) { return false }
@@ -54,6 +54,7 @@ build_windows :: proc(trame, program: string, release: bool = false) -> bool {
 		out = program,
 		root = trame,
 		release = release,
+		defines = {development_define(!release)},
 		windows_gui = release,
 		windows_system32 = release,
 		extra_libs = {decoder},

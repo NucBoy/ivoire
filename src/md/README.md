@@ -109,7 +109,15 @@ meter and tempo where available. Base the exercise on nearby harmony and voice l
 restarting the same arpeggio at every change. Preserve the written first chord even if several songs share it.
 Start imported charts with both hands so the study is audible. Respect an explicit hand choice across songs.
 
-Like Tower, Ivoire sells a Supporter licence only on its website. The program remains fully playable without one.
+Ivoire requires a licence after 30 consecutive days from first launch. A verified licence
+takes priority over trial data. Keep the trial offline and per user across upgrades.
+Check the first launch and the latest observed time on a worker. Reject damaged records
+and clock rollback. Use elapsed time as a floor while the program runs. A local trial cannot
+resist deleting all records or rebuilding public source. A stronger guarantee needs an
+external authority that remembers trial starts.
+Development builds show the same countdown and expiry card but always allow play.
+Keep their records separate. Select enforcement at compile time for distributed builds.
+On expiry, stop sound and playback and keep licence instructions, the site and exit available.
 Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
 
 The repertoire combines the bundled lessons and the player's local iReal exports. Parse and index the collection
@@ -150,7 +158,7 @@ so the Roman numerals stay distinct at small sizes.
 Website controls echo the matte registers. The edge recedes on press and stays down while
 the chord sounds. Reserve the travel inside the frame so the keyboard never moves.
 The website offers the Linux preview directly. The archive contains the application and its font
-licenses, not the Nix build environment. The optional shop stays separate from the download.
+licenses, not the Nix build environment. Keep the shop separate from the download.
 
 MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
 so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.

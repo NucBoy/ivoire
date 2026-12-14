@@ -92,12 +92,18 @@ Select **Stop**, then **Replay** to listen.
 Before closing Ivoire, select **MIDI / OSC → Save as MIDI** to save the take under `~/Music/Ivoire/`.
 The MIDI file stores performance events, not audio.
 
-## Supporter
+## Trial and licence
 
-The optional Supporter licence uses offline verification. All playing features work without a licence.
-The website is the only planned sales channel. Checkout and production licence verification await the shop configuration and public key.
+Ivoire is paid software. The desktop trial starts on first launch and includes all features for 30 consecutive days.
+After the trial, open a valid `.ivoirelicence` file with Ivoire to keep playing.
+Ivoire checks the licence offline. Sales will open on the [Ivoire website](https://ivoire.froment.software/pricing/).
+Checkout and the production verification key are not configured yet. Preview 5 predates the trial.
 
 ## Development
+
+Development builds display the trial status but never block play. They use separate trial data.
+Run `nix run .#dev` for development. To inspect the expiry card, run `IVOIRE_TRIAL_DAYS_LEFT=0 nix run .#dev`.
+Use values from 1 to 30 to check the countdown. Distributed builds ignore this setting.
 
 ```sh
 nix develop

@@ -2,6 +2,8 @@
 
 #import "trame:licence"
 
+DEVELOPMENT :: #config(IVOIRE_DEVELOPMENT, false)
+
 SITE_URL :: "https://ivoire.froment.software/"
 PRICING_URL :: SITE_URL + "pricing/"
 SUPPORTER :: "supporter"

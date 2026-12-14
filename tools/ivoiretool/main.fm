@@ -75,12 +75,17 @@ execute :: proc(command: []string, timeout: time.Duration = os.TIMEOUT_INFINITE)
 	return err == .None && result.exited && result.exit_code == 0
 }
 
-compile_object :: proc(trame, source, object: string) -> bool {
-	return execute({"formula", "build", "--emit", "obj", "--collection", fmt.temp("trame={}/src", trame),
-			"--collection", fmt.temp("vendor={}/vendor", trame), source, "-o", object})
+development_define :: proc(development: bool) -> string {
+	return development ? "IVOIRE_DEVELOPMENT=true" : "IVOIRE_DEVELOPMENT=false"
 }
 
-build :: proc(trame: string, program: string = PROGRAM, object: string = OBJECT) -> bool {
+compile_object :: proc(trame, source, object: string, development: bool = false) -> bool {
+	return execute({"formula", "build", "--emit", "obj", "--collection", fmt.temp("trame={}/src", trame),
+			"--collection", fmt.temp("vendor={}/vendor", trame), "--define", development_define(development),
+			source, "-o", object})
+}
+
+build :: proc(trame: string, development: bool, program: string = PROGRAM, object: string = OBJECT) -> bool {
 	native := fmt.temp("{}/build/native/libtrame_native.a", trame)
 	if prebuilt := os.get_env("TRAME_NATIVE_PREBUILT", context.temp_allocator); prebuilt != "" {
 		native = fmt.temp("{}/lib/libtrame_native.a", prebuilt)
@@ -89,7 +94,7 @@ build :: proc(trame: string, program: string = PROGRAM, object: string = OBJECT)
 		_ = os.write_standard_error(fmt.temp("Archive native Trame absente : {}.\n", native))
 		return false
 	}
-	if !compile_object(trame, "src", object) { return false }
+	if !compile_object(trame, "src", object, development) { return false }
 	defer os.remove(object)
 	decoder := fmt.temp("{}.bank.o", object)
 	defer os.remove(decoder)
@@ -100,6 +105,17 @@ build :: proc(trame: string, program: string = PROGRAM, object: string = OBJECT)
 
 compile_decoder_linux :: proc(object: string) -> bool {
 	return execute({"cc", "-std=c11", "-pthread", "-c", DECODER_SOURCE, "-o", object})
+}
+
+test_trial_linux :: proc(trame: string, development: bool) -> bool {
+	program :: "build/trial"
+	object :: "build/trial.o"
+	defer os.remove(object)
+	if !execute({"formula", "build", "src/support", "--test", "--emit", "obj",
+			"--collection", fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame),
+			"--define", development_define(development), "-o", object}) { return false }
+	if !execute({"cc", "-no-pie", object, "-lm", "-ldl", "-lpthread", "-o", program}) { return false }
+	return execute({program})
 }
 
 test_audio_linux :: proc() -> bool {
@@ -136,7 +152,7 @@ package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	for bank in banks {
 		if !execute({"ln", "-s", bank.source, fmt.temp("{}/{}", directory, bank.name)}) { return false }
 	}
-	if !build(trame, program, object) { return false }
+	if !build(trame, false, program, object) { return false }
 	// An empty runpath clears the old string before patchelf removes its tag.
 	if !execute({"patchelf", "--set-rpath", "", program}) { return false }
 	if !execute({"patchelf", "--set-interpreter", "/lib64/ld-linux-x86-64.so.2", "--remove-rpath", program}) { return false }
@@ -196,8 +212,8 @@ main :: proc() {
 	args := os.args[1:]
 	if len(args) == 0 { args = { "build" } }
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
-	(args[0] != "build" && args[0] != "test" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | screenshot [image.png] | site | package | banks\n")
+	(args[0] != "build" && args[0] != "test" && args[0] != "test-distribution" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
+		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks\n")
 		os.exit(2)
 	}
 	if args[0] == "banks" {
@@ -228,10 +244,11 @@ run_linux :: proc(trame: string, args: []string) -> bool {
 			if !execute({"ln", "-sfnT", bank.source, destination}) { return false }
 		}
 	}
-	if !build(trame) { return false }
+	development := args[0] != "test-distribution"
+	if !build(trame, development) { return false }
 	switch args[0] {
-	case "test":
-		return test(trame)
+	case "test", "test-distribution":
+		return test_trial_linux(trame, development) && test(trame)
 	case "screenshot":
 		path := len(args) == 2 ?args[1]: SCREENSHOT
 		return offscreen(path)

@@ -50,41 +50,53 @@
       # Use the same hash as the Windows workflow.
       sha256 = "43640df28ed3a1badbefcb9cfd5747469b00207962ed0ab8dc14f27d068b8dfd";
     };
-    ivoire = pkgs.stdenv.mkDerivation {
-      name = "ivoire";
-      src = pkgs.lib.fileset.toSource {
-        root = ./.;
-        fileset = pkgs.lib.fileset.unions [./src ./tools ./build.sh ./site ./web];
+    ivoire = development:
+      pkgs.stdenv.mkDerivation {
+        name =
+          if development
+          then "ivoire-dev"
+          else "ivoire";
+        meta.mainProgram = "ivoire";
+        src = pkgs.lib.fileset.toSource {
+          root = ./.;
+          fileset = pkgs.lib.fileset.unions [./src ./tools ./build.sh ./site ./web];
+        };
+        nativeBuildInputs = tools ++ [pkgs.makeWrapper];
+        buildInputs = [pkgs.fontconfig];
+        TRAME = "${trame}";
+        TRAME_NATIVE_PREBUILT = "${native}";
+        IVOIRE_BANK = "${bank}";
+        IVOIRE_VCSL = "${vcsl}";
+        buildPhase = ''
+          export HOME="$TMPDIR"
+          export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
+          export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
+          bash build.sh ${
+            if development
+            then "test"
+            else "test-distribution"
+          }
+          ./build/ivoiretool site
+        '';
+        installPhase = ''
+          install -Dm755 build/ivoire "$out/bin/ivoire"
+          ln -s "$IVOIRE_BANK" "$out/bin/ivoire.ivp"
+          ln -s "$IVOIRE_VCSL" "$out/bin/ivoire-vcsl.ivp"
+          install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
+          install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
+          wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
+          mkdir -p "$out/share/ivoire"
+          cp -r build/site "$out/share/ivoire/"
+          cp src/assets/*.txt "$out/share/ivoire/"
+        '';
       };
-      nativeBuildInputs = tools ++ [pkgs.makeWrapper];
-      buildInputs = [pkgs.fontconfig];
-      TRAME = "${trame}";
-      TRAME_NATIVE_PREBUILT = "${native}";
-      IVOIRE_BANK = "${bank}";
-      IVOIRE_VCSL = "${vcsl}";
-      buildPhase = ''
-        export HOME="$TMPDIR"
-        export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
-        export VK_DRIVER_FILES=${pkgs.mesa}/share/vulkan/icd.d/lvp_icd.x86_64.json
-        bash build.sh test
-        ./build/ivoiretool site
-      '';
-      installPhase = ''
-        install -Dm755 build/ivoire "$out/bin/ivoire"
-        ln -s "$IVOIRE_BANK" "$out/bin/ivoire.ivp"
-        ln -s "$IVOIRE_VCSL" "$out/bin/ivoire-vcsl.ivp"
-        install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
-        install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
-        wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
-        mkdir -p "$out/share/ivoire"
-        cp -r build/site "$out/share/ivoire/"
-        cp src/assets/*.txt "$out/share/ivoire/"
-      '';
-    };
   in {
-    packages.${system}.default = ivoire;
+    packages.${system} = {
+      default = ivoire false;
+      dev = ivoire true;
+    };
     checks.${system} = {
-      build = ivoire;
+      build = ivoire false;
       pre-commit = hooks;
     };
     formatter.${system} = pkgs.alejandra;

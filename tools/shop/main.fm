@@ -10,7 +10,7 @@
 #import "../../src/product"
 
 SHOP :: site.Shop{
-	product_title = "Ivoire Supporter License",
+	product_title = "Ivoire License",
 	edition = product.SUPPORTER,
 	thanks = product.SITE_URL + "thanks/",
 	help = "https://github.com/sachahjkl/ivoire/issues/new",
@@ -18,7 +18,7 @@ SHOP :: site.Shop{
 	repository = "https://github.com/sachahjkl/ivoire",
 	seller = site.SELLER_FROMENT,
 	code_licence = "license in the source repository",
-	platform = "Linux",
+	platform = "Linux and Windows",
 	stylesheet = "../shop.css",
 	home = "../",
 	updated = "13 December 2026",
@@ -64,12 +64,12 @@ run_site :: proc(args: []string) -> cli.Exit {
 closed_page_text :: proc(page: site.Page) -> string {
 	switch page.path {
 	case "pricing/index.html":
-		return closed_page("Supporter license",
-			"All playing features work without a license.",
+		return closed_page("Ivoire license",
+			"Try all features for 30 days from first launch. After that, you need a paid license to keep playing. License sales are not open yet.",
 			`<a class="engraved-link" href="../#cadence">Play the piano <span aria-hidden="true">↗</span></a>`)
 	case "thanks/index.html":
 		return closed_page("License unavailable", "",
-			`<a class="engraved-link" href="../pricing/">Supporter license <span aria-hidden="true">↗</span></a>`)
+			`<a class="engraved-link" href="../pricing/">Ivoire license <span aria-hidden="true">↗</span></a>`)
 	}
 	return page.text
 }

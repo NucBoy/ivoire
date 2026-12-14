@@ -3,6 +3,7 @@
 ## Now
 
 - **Project checks.** Validate the roadmap and fragments and assemble release notes.
+- **Licence sales.** Configure checkout and the production verification key before distributing a time-limited release. Test a purchase and offline activation on both platforms.
 
 ## Next
 

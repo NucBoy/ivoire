@@ -1,0 +1,125 @@
+#module support
+
+#import "std:crypto/sha256"
+fmt :: #import "std:format"
+#import "std:os"
+time :: #import "std:temporal"
+#import "trame:fsx"
+#import "trame:platform"
+
+@(private) DAY :: 86_400_000
+@(private) PERIOD :: 30 * DAY
+
+// Keep UTC separate from elapsed time. Small differences between clock rates
+// must not look like a rollback on the next launch.
+@(private)
+Record :: struct {
+	first, latest, elapsed: i64,
+}
+
+@(private)
+Trial_Clock :: struct {
+	record: Record,
+	tick, saved: i64,
+	running: bool,
+}
+
+@(private)
+utc_ms :: proc() -> i64 {
+	return i64(time.instant_to_unix_nanoseconds(time.instant_now()) / 1_000_000)
+}
+
+@(private)
+countdown :: proc(remaining: i64) -> Status {
+	if remaining <= 0 { return {state = .Expired} }
+	return {state = .Trial, days = u8((remaining + DAY - 1) / DAY)}
+}
+
+@(private)
+advance :: proc(clock: ^Trial_Clock, now: i64, instant: time.Monotonic_Instant) -> Status {
+	r := &clock.record
+	tick := i64(instant) / 1_000_000
+	if now <= 0 || now < r.latest || tick < clock.tick { return {state = .Invalid} }
+	if r.first == 0 { r.first = now }
+	if clock.running {
+		r.elapsed = min(PERIOD, r.elapsed + min(PERIOD, tick - clock.tick))
+	}
+	r.elapsed = max(r.elapsed, min(PERIOD, now - r.first))
+	r.latest = now
+	clock.tick = tick
+	clock.running = true
+	return countdown(PERIOD - r.elapsed)
+}
+
+@(private)
+Envelope :: struct {
+	record: Record,
+	digest: sha256.Digest,
+}
+
+@(private)
+digest :: proc(record: Record) -> sha256.Digest {
+	bytes := transmute([size_of(Record)]u8)record
+	return sha256.hash(bytes[:])
+}
+
+@(private)
+read_record :: proc(path: string) -> (Record, bool) {
+	info, err := os.lstat(path, context.temp_allocator)
+	if err == .Not_Found { return {}, true }
+	if err != .None || info.type != .Regular { return {}, false }
+	data, ok := fsx.read_all(path, context.temp_allocator, size_of(Envelope))
+	if !ok || len(data) != size_of(Envelope) { return {}, false }
+	bytes: [size_of(Envelope)]u8
+	copy(bytes[:], data)
+	envelope := transmute(Envelope)bytes
+	r := envelope.record
+	if envelope.digest != digest(r) || r.first <= 0 || r.latest < r.first ||
+		r.elapsed < min(PERIOD, r.latest - r.first) || r.elapsed > PERIOD { return {}, false }
+	return r, true
+}
+
+@(private)
+checkpoint :: proc(clock: ^Trial_Clock) -> Status {
+	config := platform.user_dir(.Config, PROGRAM, context.temp_allocator)
+	dir := platform.user_dir(.State, PROGRAM, context.temp_allocator)
+	if config == "" || dir == "" || !fsx.make_dirs(config) || !fsx.make_dirs(dir) {
+		return {state = .Invalid}
+	}
+	lock, result := fsx.file_lock(fmt.temp("{}/trial.lock", dir), time.Second)
+	if result != .Locked { return {state = .Invalid} }
+	defer fsx.file_unlock(&lock)
+	paths := [2]string{fmt.temp("{}/trial-v1", dir), fmt.temp("{}/trial-copy-v1", config)}
+	return update_records(clock, paths, utc_ms(), time.monotonic_now())
+}
+
+@(private)
+update_records :: proc(clock: ^Trial_Clock, paths: [2]string, now: i64, instant: time.Monotonic_Instant) -> Status {
+	// A crash can leave one older copy. Never discard a later observation.
+	disk: Record
+	for path in paths {
+		r, ok := read_record(path)
+		if !ok { return {state = .Invalid} }
+		if r.first == 0 { continue }
+		if disk.first != 0 && disk.first != r.first { return {state = .Invalid} }
+		disk.first = r.first
+		disk.latest = max(disk.latest, r.latest)
+		disk.elapsed = max(disk.elapsed, r.elapsed)
+	}
+	if clock.record.first == 0 {
+		clock.record = disk
+	} else if disk.first != 0 && disk.first != clock.record.first {
+		return {state = .Invalid}
+	}
+	if now < disk.latest { return {state = .Invalid} }
+	result := advance(clock, now, instant)
+	if result.state == .Invalid { return result }
+	clock.record.elapsed = max(clock.record.elapsed, disk.elapsed)
+	envelope := Envelope{clock.record, digest(clock.record)}
+	bytes := transmute([size_of(Envelope)]u8)envelope
+	for path in paths {
+		if !fsx.write_atomic(path, bytes[:], {flush = true, private = true}) { return {state = .Invalid} }
+	}
+	clock.saved = clock.record.elapsed
+	return countdown(PERIOD - clock.saved)
+}

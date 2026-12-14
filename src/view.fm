@@ -87,7 +87,7 @@ header :: proc(w: int) {
 	header_switch(record_x,87,recording ? i18n.tr("Stop") : i18n.tr("Record"),.Record,recording)
 	header_switch(record_x+88,82,p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"),.Replay,p.mode == .Replay,p.length>0)
 	slotted_pin(record_x+177,32)
-	header_switch(record_x+184,71,!headless && support.registered() ? "Supporter" : i18n.tr("License"),.Licence)
+	header_switch(record_x+184,71,i18n.tr("License"),.Licence)
 }
 
 staff_step :: proc(note: int) -> int {
@@ -296,8 +296,21 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	rect(w-79,254,3,25,0,quiet)
 }
 
+licence_status :: proc() -> string {
+	switch access {
+	case .Loading: return i18n.tr("Checking your license…")
+	case .Trial:
+		days := support.days_left()
+		if days == 1 { return i18n.tr("Trial: 1 day left") }
+		return fmt.temp("{} {} {}",i18n.tr("Trial:"),days,i18n.tr("days left"))
+	case .Expired: return i18n.tr("Your 30-day trial has ended.")
+	case .Invalid: return i18n.tr("Could not verify the trial period.")
+	case .Licensed: return i18n.tr("License activated")
+	}
+}
+
 licence_card :: proc(x,y: int) {
-	active := !headless && support.registered()
+	active := access == .Licensed
 	failed := !headless && support.failed()
 	shadow(x,y+6,704,318,5,16,0x0c0604da)
 	rect(x,y,704,318,4,0x180d08)
@@ -305,23 +318,23 @@ licence_card :: proc(x,y: int) {
 	brushed(x+3,y+3,698,61,0xd5cfcbff)
 	slotted_pin(x+17,y+33)
 	slotted_pin(x+687,y+33)
-	inscription(x+38,y+15,31,0xe6b464,i18n.tr("Supporter License"),.Brass,face=serif)
-	button(x+579,y+16,88,i18n.tr("Close"),.Close)
+	inscription(x+38,y+15,31,0xe6b464,i18n.tr("Ivoire License"),.Brass,face=serif)
+	if !play_blocked() { button(x+579,y+16,88,i18n.tr("Close"),.Close) }
 	shade(x+3,y+62,698,3,0,0xccab6bff,0x392012ff)
 	shade(x+4,y+65,696,9,0,0x39201248,0x39201200)
-	status := active ? i18n.tr("License activated") : i18n.tr("You can play Ivoire without a license.")
-	engrave(x+40,y+91,27,wine,status)
+	engrave(x+40,y+91,27,wine,licence_status())
 	if failed {
 		label(x+40,y+141,16,wine,i18n.tr("Could not verify the license."))
 	}
-	if !active {
+	if !active && access != .Loading {
 		label(x+40,y+175,16,ink,i18n.tr("To activate your license, open the .ivoirelicence file with Ivoire."))
-		if !failed { label(x+40,y+141,16,ink,i18n.tr("Licenses are sold only on the Ivoire website.")) }
-	} else if !failed {
+		if !failed { label(x+40,y+141,16,ink,i18n.tr("After 30 days, you need a license to play.")) }
+	} else if active && !failed {
 		engrave(x+40,y+147,22,ink,p.in_french ? "Merci de soutenir Ivoire." : "Thank you for supporting Ivoire.")
 	}
 	rect(x+40,y+223,624,1,0,0xbca888)
 	engrave(x+40,y+245,30,quiet,"I V O I R E")
+	button(x+330,y+244,104,p.in_french ? "Français" : "English",.Language)
 	button(x+448,y+244,216,i18n.tr("Visit the Ivoire website"),.Site)
 }
 
@@ -356,6 +369,7 @@ frame :: proc(width, height: int) {
 	toolbar(w)
 	paint_keys(c)
 	status := ""
+	if !headless && !p.licence && access != .Licensed { status = licence_status() }
 	if p.full { status = i18n.tr("Recording stopped. The take is full.") }
 	if p.mode == .Record || p.mode == .Replay {
 		seconds := (at - p.started) / 1000

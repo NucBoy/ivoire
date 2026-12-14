@@ -28,6 +28,8 @@ reset_channels :: proc(mask: u32, keys: bool) {
 }
 
 receive :: proc(offset, channel, note, velocity: int) {
+	// Drain both queues while locked so old attacks cannot play after activation.
+	if play_blocked() { return }
 	if note == -3 {
 		reset_channels(u32(65535) << uint(offset), true)
 		return

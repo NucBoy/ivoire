@@ -13,6 +13,7 @@ time :: #import "std:temporal"
 #import "trame:render"
 #import "trame:i18n"
 #import "trame:ui"
+#import "support"
 
 WINDOW_SIZE :: [2]int{1200, 760}
 MINIMUM_SIZE :: [2]int{960, 660}
@@ -104,6 +105,7 @@ window_loop :: proc(window: ^platform.Window) {
 	next_frame := now_ms()
 	for !platform.is_closed(window) {
 		events := platform.poll_events(window, false)
+		update_access(support.state())
 		pixels := window.size
 		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
 		layout := layout_for(pixels, window.dpi_scale,ui.zoom(&zoom_state))
@@ -287,6 +289,7 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 
 run :: proc(options: Options) -> bool {
 	headless = options.headless
+	if headless { access = .Trial }
 	catalogs := [2]i18n.Catalog{{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)}}
 	language, bad := i18n.load("fr", catalogs[:], with_toolkit = false)
 	if len(bad) > 0 || language == nil {

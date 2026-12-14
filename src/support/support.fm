@@ -1,6 +1,7 @@
 #module support
 
 #import "base:intrinsics"
+fmt :: #import "std:format"
 #import "std:os"
 time :: #import "std:temporal"
 
@@ -12,11 +13,17 @@ time :: #import "std:temporal"
 @(private = "file")
 Lifecycle :: enum { Stopped, Running, Stopping }
 
-@(private = "file")
-Flag :: enum { Registered, Failed }
+State :: enum u8 { Loading, Trial, Expired, Invalid, Licensed }
 
-@(private = "file")
-Status :: bit_set[Flag; u32]
+@(private) PROGRAM :: product.DEVELOPMENT ? "ivoire-dev" : "ivoire"
+
+@(private)
+Status :: struct {
+	state: State,
+	days: u8,
+	failed: bool,
+	reserved: u8,
+}
 
 @(private = "file")
 lifecycle: Lifecycle
@@ -24,11 +31,14 @@ lifecycle: Lifecycle
 pool: tasks.Pool
 @(private = "file")
 status: u32
+@(private = "file")
+trial: Trial_Clock
 
 // Start before the interface loop. The worker reads the process arguments and the licence store.
 start :: proc() {
 	if lifecycle != .Stopped { return }
 	intrinsics.atomic_store(&status, 0)
+	trial = {}
 	pool = {}
 	ctx := context
 	ctx.allocator = os.heap_allocator()
@@ -45,13 +55,15 @@ stop :: proc() {
 	if tasks.stop(&pool, bound = 2 * time.Second) { lifecycle = .Stopped }
 }
 
-registered :: proc() -> bool {
-	return .Registered in transmute(Status)intrinsics.atomic_load(&status)
+@(private = "file")
+snapshot :: proc() -> Status {
+	return transmute(Status)intrinsics.atomic_load(&status)
 }
 
-failed :: proc() -> bool {
-	return .Failed in transmute(Status)intrinsics.atomic_load(&status)
-}
+state :: proc() -> State { return snapshot().state }
+days_left :: proc() -> int { return int(snapshot().days) }
+registered :: proc() -> bool { return state() == .Licensed }
+failed :: proc() -> bool { return snapshot().failed }
 
 // Submit a browser launch only in response to a user action.
 open_site :: proc() {
@@ -65,18 +77,51 @@ open_site :: proc() {
 @(private = "file")
 load :: proc(_: rawptr) {
 	store: licence.Store
-	licence.store_init(&store, {product = product.LICENCE})
+	licence.store_init(&store, {product = product.LICENCE, program = PROGRAM})
 	defer licence.store_destroy(&store)
 
-	result: Status
+	install_failed := false
 	for path, index in os.args {
 		if index == 0 || !licence.is_licence_file(product.LICENCE, path) { continue }
-		if licence.store_install_file(&store, path) != .None { result += {.Failed} }
+		if licence.store_install_file(&store, path) != .None { install_failed = true }
 	}
 	stored := licence.store_read(&store, context.temp_allocator)
-	if stored.registered { result += {.Registered} }
-	if stored.err != .None { result += {.Failed} }
+	result := initial_status(stored)
+	result.failed = install_failed || stored.err != .None
 	intrinsics.atomic_store(&status, transmute(u32)result)
+	if result.state == .Trial && trial.record.first != 0 { schedule_check() }
+}
+
+@(private)
+initial_status :: proc(stored: licence.Status) -> Status {
+	if stored.registered { return {state = .Licensed} }
+	#if product.DEVELOPMENT {
+		if value, ok := os.lookup_env("IVOIRE_TRIAL_DAYS_LEFT", context.temp_allocator); ok {
+			for days in 0..=30 {
+				if value == fmt.temp("{}", days) { return countdown(i64(days) * DAY) }
+			}
+		}
+	}
+	return checkpoint(&trial)
+}
+
+@(private = "file")
+schedule_check :: proc() {
+	// At shutdown the pool drains timed work and refuses the next check.
+	if !tasks.add(&pool, check_trial, nil, {after_ms = 1000}) {
+		_ = checkpoint(&trial)
+	}
+}
+
+@(private = "file")
+check_trial :: proc(_: rawptr) {
+	result := advance(&trial, utc_ms(), time.monotonic_now())
+	if result.state != .Invalid && (result.state == .Expired || trial.record.elapsed - trial.saved >= 60_000) {
+		result = checkpoint(&trial)
+	}
+	result.failed = failed()
+	intrinsics.atomic_store(&status, transmute(u32)result)
+	if result.state == .Trial { schedule_check() }
 }
 
 @(private = "file")
