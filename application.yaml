@@ -1,0 +1,20 @@
+application:
+  name: ivoire-songbook
+  port: 8744
+  healthPath: /health
+
+environments:
+  production:
+    domain: songbook.froment.software
+    modules:
+      task:
+        - deploy/task-production.hcl
+
+volume:
+  mountPath: /var/lib/ivoire
+  uid: 10001
+  gid: 10001
+
+resources:
+  cpu: 500
+  memory: 256

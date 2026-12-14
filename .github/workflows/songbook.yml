@@ -1,0 +1,26 @@
+name: Songbook
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - registry/**
+      - application.yaml
+      - deploy/**
+      - flake.nix
+      - flake.lock
+      - .github/workflows/songbook.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+jobs:
+  production:
+    permissions:
+      attestations: write
+      contents: read
+      id-token: write
+      packages: write
+    uses: sachahjkl/deployment-actions/.github/workflows/application-ci.yml@942e4fcca1f1b13e99c3338903e95fa75ddec9b1 # v6.2.0
+    with:
+      deployment-environment: production
+      image-suffix: -songbook

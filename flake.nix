@@ -100,6 +100,16 @@
   in {
     packages.${system} = {
       inherit registry;
+      dockerImage = pkgs.dockerTools.buildLayeredImage {
+        name = "ivoire-songbook";
+        tag = "local";
+        contents = [pkgs.cacert];
+        config = {
+          User = "10001:10001";
+          Entrypoint = ["${registry}/bin/registry"];
+          Env = ["SSL_CERT_FILE=/etc/ssl/certs/ca-bundle.crt"];
+        };
+      };
       default = ivoire false;
       dev = ivoire true;
     };

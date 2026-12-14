@@ -82,11 +82,20 @@ func (s *registry) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	headers.Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
 
 	path := r.URL.Path
-	if !strings.EqualFold(r.Host, s.host) || r.URL.IsAbs() || r.URL.EscapedPath() != path {
+	if r.URL.IsAbs() || r.URL.EscapedPath() != path {
 		reject(w, 404)
 		return
 	}
 	get := r.Method == http.MethodGet
+	// Nomad probes the allocation address without the public Host.
+	if get && path == "/health" && r.RequestURI == path {
+		s.serveHealth(w, r)
+		return
+	}
+	if !strings.EqualFold(r.Host, s.host) {
+		reject(w, 404)
+		return
+	}
 	if get && (path == "/" || path == "/activate") {
 		headers.Set("Content-Type", "text/html; charset=utf-8")
 		w.Write(accountHTML)
@@ -235,32 +244,70 @@ func (s *registry) clientIP(r *http.Request) string {
 	return peer.String()
 }
 
-func (s *registry) serveAsset(w http.ResponseWriter, path, kind string) {
+func (s *registry) serveHealth(w http.ResponseWriter, r *http.Request) {
+	file, _, err := s.openAsset("index.tsv")
+	if err != nil {
+		reject(w, http.StatusServiceUnavailable)
+		return
+	}
+	var first [1]byte
+	_, err = io.ReadFull(file, first[:])
+	file.Close()
+	if err != nil || len(readEmailToken()) == 0 {
+		reject(w, http.StatusServiceUnavailable)
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	// Read a registry table so the check reaches the database file.
+	var hasAccounts bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM accounts)`).Scan(&hasAccounts); err != nil {
+		reject(w, http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+func (s *registry) openAsset(path string) (*os.File, int64, error) {
 	root, err := os.OpenRoot(s.cfg.data)
 	if err != nil {
-		reject(w, 404)
-		return
+		return nil, 0, err
 	}
 	defer root.Close()
 	info, err := root.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		reject(w, 404)
-		return
+	if err != nil {
+		return nil, 0, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, 0, os.ErrInvalid
 	}
 	file, err := root.Open(path)
+	if err != nil {
+		return nil, 0, err
+	}
+	info, err = file.Stat()
+	if err != nil {
+		file.Close()
+		return nil, 0, err
+	}
+	if !info.Mode().IsRegular() {
+		file.Close()
+		return nil, 0, os.ErrInvalid
+	}
+	return file, info.Size(), nil
+}
+
+func (s *registry) serveAsset(w http.ResponseWriter, path, kind string) {
+	file, size, err := s.openAsset(path)
 	if err != nil {
 		reject(w, 404)
 		return
 	}
 	defer file.Close()
-	info, err = file.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		reject(w, 404)
-		return
-	}
 	w.Header().Set("Content-Type", kind)
-	w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
-	io.CopyN(w, file, info.Size())
+	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	io.CopyN(w, file, size)
 }
 
 func writeReply(w http.ResponseWriter, result reply) {

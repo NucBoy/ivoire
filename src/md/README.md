@@ -129,8 +129,12 @@ Prepare a new library on a worker and publish it between frames. Never change a 
 song's identity when a batch changes the order. Reclaim obsolete snapshots off the UI thread.
 
 The default catalogue is a public HTTPS registry. Anyone can browse the index.
-Run one Go service on the homelab behind an HTTPS reverse proxy. Keep account
-state in a local database, outside the read-only chart directory. Send codes
+Run one Go service under Nomad on the homelab. The shared GitHub workflow signs
+the OCI image and deploys its digest. Traefik owns HTTPS. Trust only its exact
+bridge gateway for the client address. Nomad probes the health path without the
+public Host header. Keep the Host check on every other path.
+Keep the SQLite database and read-only charts on a persistent host volume,
+outside the image. Mount the email token from a job-scoped variable. Send codes
 through Cloudflare's Email Sending API. The browser only handles the account UI.
 Require a verified account to download public charts. Keep publishing outside the
 reader API. Only publish charts that are cleared for redistribution. A private

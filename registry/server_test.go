@@ -234,6 +234,97 @@ func TestRouteGate(t *testing.T) {
 	status(t, w, 404)
 }
 
+func TestHealthRouteGate(t *testing.T) {
+	f := setup(t)
+	tokenPath := filepath.Join(t.TempDir(), "email-token")
+	t.Setenv("IVOIRE_EMAIL_TOKEN_FILE", tokenPath)
+	t.Setenv("CLOUDFLARE_ACCOUNT_ID", "")
+	if err := os.WriteFile(tokenPath, []byte("test-token\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	const internalHost = "172.18.0.4:8744"
+	for _, tc := range []struct {
+		method, target, host string
+		want                 int
+	}{
+		{http.MethodGet, "/health", internalHost, 200},
+		{http.MethodGet, "/health", rpID, 200},
+		{http.MethodGet, "/health?", internalHost, 404},
+		{http.MethodGet, "/health?probe=1", rpID, 404},
+		{http.MethodGet, "/%68ealth", internalHost, 404},
+		{http.MethodGet, "/health/", internalHost, 404},
+		{http.MethodGet, "http://" + internalHost + "/health", internalHost, 404},
+		{http.MethodHead, "/health", internalHost, 404},
+		{http.MethodPost, "/health", rpID, 404},
+		{http.MethodGet, "/", internalHost, 404},
+		{http.MethodGet, "/index.tsv", internalHost, 404},
+		{http.MethodPost, "/device/start", internalHost, 404},
+	} {
+		t.Run(tc.method+" "+tc.host+" "+tc.target, func(t *testing.T) {
+			r := httptest.NewRequest(tc.method, tc.target, nil)
+			r.Host = tc.host
+			w := httptest.NewRecorder()
+			f.service.ServeHTTP(w, r)
+			status(t, w, tc.want)
+			if w.Body.Len() != 0 || w.Header().Get("Cache-Control") != "private, no-store" {
+				t.Fatal("health response has a body or allows caching")
+			}
+		})
+	}
+	if len(f.outbox) != 0 {
+		t.Fatal("health check sent mail")
+	}
+}
+
+func TestHealthDependencies(t *testing.T) {
+	for _, failure := range []string{
+		"missing index", "empty index", "index directory",
+		"unset token", "missing token", "empty token", "blank token", "token directory",
+		"missing database table", "closed database",
+	} {
+		t.Run(failure, func(t *testing.T) {
+			f := setup(t)
+			index := filepath.Join(f.cfg.data, "index.tsv")
+			token := filepath.Join(t.TempDir(), "email-token")
+			t.Setenv("IVOIRE_EMAIL_TOKEN_FILE", token)
+			if err := os.WriteFile(token, []byte("test-token"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			var err error
+			switch failure {
+			case "missing index":
+				err = os.Remove(index)
+			case "empty index":
+				err = os.Truncate(index, 0)
+			case "index directory":
+				err = os.Remove(index)
+				if err == nil {
+					err = os.Mkdir(index, 0700)
+				}
+			case "unset token":
+				t.Setenv("IVOIRE_EMAIL_TOKEN_FILE", "")
+			case "missing token":
+				err = os.Remove(token)
+			case "empty token":
+				err = os.Truncate(token, 0)
+			case "blank token":
+				err = os.WriteFile(token, []byte(" \n\t"), 0600)
+			case "token directory":
+				t.Setenv("IVOIRE_EMAIL_TOKEN_FILE", filepath.Dir(token))
+			case "missing database table":
+				_, err = f.service.db.Exec(`DROP TABLE accounts`)
+			case "closed database":
+				err = f.service.db.Close()
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			status(t, f.native(http.MethodGet, "/health", ""), 503)
+		})
+	}
+}
+
 func TestPairingAndChartAuthorization(t *testing.T) {
 	f := setup(t)
 	device, code := f.start()
@@ -372,7 +463,63 @@ func TestProxyIPAndRateLimit(t *testing.T) {
 	}
 	t.Setenv("IVOIRE_TRUSTED_PROXY", "192.0.2.1")
 	if _, err := loadConfig(); err == nil {
-		t.Fatal("accepted a non-loopback trusted proxy")
+		t.Fatal("accepted an untrusted proxy address")
+	}
+}
+
+func TestTrustedProxyConfig(t *testing.T) {
+	for _, tc := range []struct{ value, want string }{
+		{"", ""},
+		{"127.0.0.1", "127.0.0.1"},
+		{"::1", "::1"},
+		{"172.18.0.1", "172.18.0.1"},
+		{"::ffff:172.18.0.1", "172.18.0.1"},
+		{"172.18.0.2", ""},
+		{"10.0.0.1", ""},
+		{"172.18.0.1/32", ""},
+		{"172.18.0.0/16", ""},
+		{"8.8.8.8", ""},
+		{"0.0.0.0", ""},
+		{"::1%lo", ""},
+		{"172.18.0.1:12345", ""},
+		{"localhost", ""},
+	} {
+		t.Run(tc.value, func(t *testing.T) {
+			t.Setenv("IVOIRE_TRUSTED_PROXY", tc.value)
+			cfg, err := loadConfig()
+			if tc.value != "" && tc.want == "" {
+				if err == nil {
+					t.Fatal("accepted an untrusted proxy address")
+				}
+				return
+			}
+			var want netip.Addr
+			if tc.want != "" {
+				want = netip.MustParseAddr(tc.want)
+			}
+			if err != nil || cfg.trustedProxy != want {
+				t.Fatalf("trusted proxy = %v, want %v; error = %v", cfg.trustedProxy, want, err)
+			}
+		})
+	}
+}
+
+func TestNomadProxyMatchesOnlyGateway(t *testing.T) {
+	t.Setenv("IVOIRE_TRUSTED_PROXY", "172.18.0.1")
+	cfg, err := loadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := registry{cfg: cfg}
+	r := httptest.NewRequest(http.MethodGet, indexPath, nil)
+	r.Header.Set("X-Real-IP", "192.0.2.1")
+	r.RemoteAddr = "172.18.0.1:12345"
+	if got := service.clientIP(r); got != "192.0.2.1" {
+		t.Fatalf("gateway client IP = %s", got)
+	}
+	r.RemoteAddr = "172.18.0.2:12345"
+	if got := service.clientIP(r); got != "172.18.0.2" {
+		t.Fatalf("untrusted peer client IP = %s", got)
 	}
 }
 

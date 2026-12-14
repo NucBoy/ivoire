@@ -29,6 +29,8 @@ type config struct {
 	trustedProxy netip.Addr
 }
 
+var nomadGateway = netip.MustParseAddr("172.18.0.1")
+
 type mailSender func(context.Context, string, string) error
 
 type registry struct {
@@ -56,10 +58,11 @@ func loadConfig() (config, error) {
 	}
 	if value := os.Getenv("IVOIRE_TRUSTED_PROXY"); value != "" {
 		ip, err := netip.ParseAddr(value)
-		if err != nil || ip.Zone() != "" || !ip.Unmap().IsLoopback() {
-			return cfg, errors.New("IVOIRE_TRUSTED_PROXY must be a loopback IP")
+		proxy := ip.Unmap()
+		if err != nil || ip.Zone() != "" || (!proxy.IsLoopback() && proxy != nomadGateway) {
+			return cfg, errors.New("IVOIRE_TRUSTED_PROXY must be a loopback IP or 172.18.0.1")
 		}
-		cfg.trustedProxy = ip.Unmap()
+		cfg.trustedProxy = proxy
 	}
 	return cfg, nil
 }

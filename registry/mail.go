@@ -10,7 +10,6 @@ import (
 	"os"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
 )
 
@@ -23,10 +22,23 @@ var emailClient = &http.Client{
 
 var accountID = regexp.MustCompile("^[0-9a-f]{32}$")
 
+func readEmailToken() []byte {
+	path := os.Getenv("IVOIRE_EMAIL_TOKEN_FILE")
+	info, err := os.Stat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil
+	}
+	key, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	return bytes.TrimSpace(key)
+}
+
 func sendCode(ctx context.Context, address, code string) error {
 	account := os.Getenv("CLOUDFLARE_ACCOUNT_ID")
-	key, err := os.ReadFile(os.Getenv("IVOIRE_EMAIL_TOKEN_FILE"))
-	if err != nil || len(bytes.TrimSpace(key)) == 0 || !accountID.MatchString(account) {
+	key := readEmailToken()
+	if len(key) == 0 || !accountID.MatchString(account) {
 		return errors.New("email sending is not configured")
 	}
 	body, err := json.Marshal(map[string]string{
@@ -43,7 +55,7 @@ func sendCode(ctx context.Context, address, code string) error {
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(key)))
+	req.Header.Set("Authorization", "Bearer "+string(key))
 	req.Header.Set("Content-Type", "application/json")
 	res, err := emailClient.Do(req)
 	if err != nil {

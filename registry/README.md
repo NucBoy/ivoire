@@ -22,7 +22,7 @@ SQLite uses a Go driver and needs no C library.
 | `IVOIRE_DATA` | `data` | Read-only catalogue directory |
 | `IVOIRE_DB` | `songbook.db` | Writable SQLite database outside the catalogue |
 | `IVOIRE_ORIGIN` | `https://songbook.froment.software` | Exact public origin, without a trailing slash |
-| `IVOIRE_TRUSTED_PROXY` | Unset | Exact loopback IP of the reverse proxy |
+| `IVOIRE_TRUSTED_PROXY` | Unset | Exact loopback IP or the Nomad bridge gateway `172.18.0.1` |
 | `CLOUDFLARE_ACCOUNT_ID` | Unset | Cloudflare account with Email Sending enabled |
 | `IVOIRE_EMAIL_TOKEN_FILE` | Unset | Path to a file containing a scoped Cloudflare Email Sending API token |
 
@@ -34,13 +34,31 @@ Enable sending from `license@mail.froment.software` to external recipients in Cl
 Keep the token file outside the catalogue. Give only the service user read access.
 If either mail setting is missing, public browsing still works. Email requests return 503.
 
+## Deploy the registry
+
+The Songbook workflow calls the shared application CI on changes to the registry,
+flake or deployment files on `main`. It also accepts a manual run. It builds
+`nix build .#dockerImage`, publishes and signs `ghcr.io/sachahjkl/ivoire-songbook`,
+then deploys that digest to the `production` namespace on Nomad.
+To redeploy an earlier version, revert the relevant changes on `main`.
+
+Before the first deployment, create the host volume from the application contract.
+Mount it at `/var/lib/ivoire`. Put the catalogue under `data/` and the database
+under `state/`. Only UID 10001 needs write access to `state/`. Keep the volume
+root and catalogue owned by root and readable by the service.
+
+Set `email_token` in the Nomad variable `nomad/jobs/ivoire-songbook` in production.
+Read its value from SOPS over stdin. Nomad renders the token into the allocation's
+secrets directory and restarts the task when it changes.
+`GET /health` checks the index, token file and database. It does not send mail.
+
 ## Connect the proxy
 
 Terminate HTTPS at the reverse proxy. Forward the public `Host` to Ivoire.
-Keep the listener on loopback. Do not serve the catalogue directly from the proxy.
+For a standalone process, keep the listener on loopback. Do not serve the catalogue directly from the proxy.
 Keep caching disabled for the service.
 
-If the proxy supplies the client IP, set `IVOIRE_TRUSTED_PROXY` to its exact loopback IP.
+If the proxy supplies the client IP, set `IVOIRE_TRUSTED_PROXY` to its exact address.
 Replace `X-Real-IP` with one verified client IP. Do not forward the client-supplied value.
 For Caddy, set `header_up X-Real-IP {remote_host}` in the `reverse_proxy` block if Caddy receives connections directly.
 If another proxy precedes Caddy, configure Caddy to validate forwarding from that proxy first.
