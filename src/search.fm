@@ -60,7 +60,7 @@ build_search :: proc(size: [2]int, events: []platform.Event = nil) {
 	ui.build_frame(&search.state, {
 		window_size = {f32(size.x), f32(size.y)}, events = events, dt = len(events) == 0 ? 0.016 : 0,
 		base = {font = surface.face, font_size = 17, text_pad = 4},
-		disable_zoom = true, clipboard_set = search_copy,
+		clipboard_set = search_copy,
 		time_ms = at,
 		inactive = category_menu.open || (search.window != nil && !search.window.focused),
 	}, size, build_search_boxes)

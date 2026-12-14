@@ -15,7 +15,6 @@ Piano :: struct {
 	lesson, step, shift, octave, instrument, volume, tempo: int,
 	piano_choice: int,
 	piano_cursor: Maybe(int),
-	manual_tempo: int,
 	suggested_tempo: bool,
 	free, pedal, matched, licence, menu, full: bool,
 	held, ringing, computer, automatic: [128]bool,
@@ -55,8 +54,7 @@ key_name :: proc(index: int) -> string {
 init_piano :: proc() {
 	p.instrument = pianos[0].instrument
 	p.volume = 72
-	p.tempo = 90
-	p.manual_tempo = p.tempo
+	set_lesson_tempo(p.lesson)
 	p.boot = now_ms()
 	if headless { return }
 	audio.start()
@@ -167,10 +165,16 @@ update_metronome :: proc() {
 	audio.set_metronome(p.tempo, workshop_meter(), unit, p.metronome)
 }
 
-adjust_tempo :: proc(tempo, _: int) {
-	p.tempo = tempo
-	p.manual_tempo = tempo
-	update_metronome()
+set_lesson_tempo :: proc(lesson: int) {
+	p.suggested_tempo = true
+	tempo := jazz.tempo(lesson)
+	if lesson >= jazz.lesson_count() {
+		id := lesson - jazz.lesson_count()
+		tempo = library.tempo(id)
+		p.suggested_tempo = tempo == 0
+		if tempo == 0 { tempo = library.style_tempo(id) }
+	}
+	p.tempo = tempo > 0 ? min(tempo, 999) : 90
 }
 
 song :: proc(id: int) -> string {

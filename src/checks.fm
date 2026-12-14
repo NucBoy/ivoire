@@ -1,9 +1,14 @@
 #module main
 
 #import "jazz"
+#import "library"
 #import "audio/demo"
 #import "audio/synth"
+#import "base:target"
+#import "std:format"
+#import "std:os"
 #import "std:strings"
+#import "std:threads"
 time :: #import "std:temporal"
 #import "trame:platform"
 #import "trame:ui"
@@ -58,8 +63,25 @@ test_piano_selector :: proc() -> bool {
 	return !category_menu.open
 }
 
+test_window_zoom :: proc() -> bool {
+	state: ui.State
+	ui.init(&state,&surface.fonts,&search.theme)
+	defer ui.destroy(&state)
+	if route_zoom(&state,{kind=.Scroll,delta={0,1}},WINDOW_SIZE) { return false }
+	if route_zoom(&state,{kind=.Key_Press,key=.N0},WINDOW_SIZE) { return false }
+	if !route_zoom(&state,{kind=.Key_Press,key=.Equal,mods={.Ctrl}},WINDOW_SIZE) { return false }
+	layout := layout_for(WINDOW_SIZE,1,ui.zoom(&state))
+	if layout.scale <= 1 || layout.size.x >= WINDOW_SIZE.x { return false }
+	if !route_zoom(&state,{kind=.Scroll,mods={.Ctrl},delta={0,2}},WINDOW_SIZE) { return false }
+	if ui.zoom(&state) >= 1 { return false }
+	if !route_zoom(&state,{kind=.Key_Press,key=.N0,mods={.Ctrl}},WINDOW_SIZE) { return false }
+	return ui.zoom(&state) == 1 && layout_for(MINIMUM_SIZE,2,2).size == MINIMUM_SIZE
+}
+
 test_piano :: proc() -> bool {
 	defer p = {}
+	if !test_window_zoom() { return false }
+	if !test_practice_tempo() { return false }
 	if !synth.open_piano() { return false }
 	mixer: synth.Synth
 	synth.start_voice(&mixer,60,90,0)
@@ -365,6 +387,63 @@ test_melody_practice :: proc() -> bool {
 	return p.step == 1 && !p.matched && p.outside == 0
 }
 
+test_practice_tempo :: proc() -> bool {
+	before := p
+	defer p = before
+	p = {}
+	init_piano()
+	if p.tempo != 90 || !p.suggested_tempo { return false }
+	activate(.Tempo, 7)
+	activate(.Lesson, 0)
+	if p.tempo != 97 || p.suggested_tempo { return false }
+	tempos := [jazz.LESSON_COUNT]int{90, 76, 124, 132, 142, 116, 164, 104, 64}
+	for lesson in 1..<len(tempos) {
+		activate(.Lesson, lesson)
+		if p.tempo != tempos[lesson] || !p.suggested_tempo { return false }
+	}
+	activate(.Lesson, 0)
+	if p.tempo != tempos[0] || !p.suggested_tempo { return false }
+
+	dir, dir_err := os.make_directory_temp("", "ivoire-tempo-*", context.temp_allocator)
+	if dir_err != .None { return false }
+	defer _ = os.remove_all(dir)
+	folder := format.temp("{}/Music/Ivoire", dir)
+	if os.make_directory_all(folder) != .None { return false }
+	html := "<a href='irealb://Written=Test==Medium%20Up%20Swing=C==1r34LbKcu7T44C%7CG7==137=2'>Written</a>" +
+		"<a href='irealbook://Style=Test=Bossa%20Nova=C=44=C%7CG7'>Style</a>" +
+		"<a href='irealbook://Fallback=Test=Unknown=C=44=C%7CG7'>Fallback</a>"
+	if os.write_entire_file(format.temp("{}/Songbook.html", folder), transmute([]u8) html) != .None { return false }
+	home :: target.OS == .Windows ? "USERPROFILE" : "HOME"
+	previous, found := os.lookup_env(home, context.temp_allocator)
+	if os.set_env(home, dir) != .None { return false }
+	defer {
+		if found { _ = os.set_env(home, previous) }
+		else { _ = os.unset_env(home) }
+	}
+	library.start()
+	defer library.stop()
+	deadline := os.monotonic_nanoseconds() + i64(5 * time.Second)
+	for !library.ready() && !library.failed() && os.monotonic_nanoseconds() < deadline {
+		threads.yield()
+	}
+	if library.total() != 3 { return false }
+	first := jazz.lesson_count()
+	activate(.Lesson, first)
+	if p.tempo != 137 || p.suggested_tempo { return false }
+	activate(.Tempo, -3)
+	activate(.Lesson, first)
+	if p.tempo != 134 || p.suggested_tempo { return false }
+	activate(.Lesson, first+1)
+	if p.tempo != 132 || !p.suggested_tempo { return false }
+	activate(.Tempo, -4)
+	activate(.Lesson, first+1)
+	if p.tempo != 128 || p.suggested_tempo { return false }
+	activate(.Lesson, first+2)
+	if p.tempo != 90 || !p.suggested_tempo { return false }
+	activate(.Lesson, first)
+	return p.tempo == 137 && !p.suggested_tempo
+}
+
 test_demo_transport :: proc() -> bool {
 	p = {}
 	p.tempo = 120
@@ -376,7 +455,7 @@ test_demo_transport :: proc() -> bool {
 	activate(.Hand, int(Hand.Both))
 	transport(.Sequence)
 	id := p.demo_id
-	adjust_tempo(90, p.started + 250)
+	activate(.Tempo, -30)
 	if p.mode != .Sequence || p.demo_id != id || p.tempo != 90 { return false }
 	key(melody_codes[0], true)
 	return p.mode == .Idle && p.demo_id == 0 && !p.matched

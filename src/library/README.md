@@ -33,8 +33,8 @@ Transposition is in semitones.
 - `next_playable(id, step)` gives the first chord step at or after the given step, wrapping at the end.
   It returns `-1` for an invalid ID or negative step.
 - `tempo(id)` gives the explicit playback tempo in beats per minute. It returns zero if the export omits the tempo.
-- `style_tempo(id)` gives a practice starting tempo for Ballad, Ballad Swing, Slow Swing, Medium Swing, Medium Up Swing and Up Tempo Swing.
-  It returns zero for other styles. Use the explicit tempo first. Both tempo functions return zero for an invalid ID.
+- `style_tempo(id)` suggests a practice tempo from the arrangement or style, including swing, waltz, bossa nova and funk.
+  It returns zero for unknown styles. Use the explicit tempo first. Both tempo functions return zero for an invalid ID.
 - `swing(id)` reports an explicit Swing label in the playback groove or, without a groove, the chart style.
   It returns false for an invalid ID.
 

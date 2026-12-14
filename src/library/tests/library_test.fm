@@ -174,6 +174,18 @@ check_jazz_export :: proc(t: ^testing.T) {
 	library.search("", .Jazz)
 	testing.expect_value(t, library.results(), 1400)
 	testing.expect_value(t, library.result(1399), 1399)
+	tempo_counts: [241]int
+	for chart in 0..<library.total() {
+		suggested := library.style_tempo(chart)
+		testing.expect_value(t, library.tempo(chart), 0)
+		if !testing.expect(t, suggested > 0 && suggested < len(tempo_counts), library.title(chart)) do return
+		tempo_counts[suggested] += 1
+	}
+	expected_counts := [241]int{
+		60 = 274, 72 = 1, 80 = 57, 88 = 2, 100 = 13, 104 = 37, 108 = 92, 112 = 7,
+		120 = 547, 132 = 71, 143 = 1, 144 = 1, 160 = 139, 168 = 5, 240 = 153,
+	}
+	testing.expect_value(t, tempo_counts, expected_counts)
 	library.search("Moanin", .Jazz)
 	if !testing.expect(t, await_result_count(1), "find Moanin’ in Jazz") do return
 	id := library.result(0)

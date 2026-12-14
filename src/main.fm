@@ -12,6 +12,7 @@ time :: #import "std:temporal"
 #import "trame:png"
 #import "trame:render"
 #import "trame:i18n"
+#import "trame:ui"
 
 WINDOW_SIZE :: [2]int{1200, 760}
 MINIMUM_SIZE :: [2]int{960, 660}
@@ -53,10 +54,23 @@ Layout :: struct {
 	scale: f32,
 }
 
-layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1) -> Layout {
-	scale := min(dpi_scale, f32(pixels.x) / f32(MINIMUM_SIZE.x), f32(pixels.y) / f32(MINIMUM_SIZE.y))
-	return {{max(MINIMUM_SIZE.x, int(f32(pixels.x) / scale)),
-			max(MINIMUM_SIZE.y, int(f32(pixels.y) / scale))}, scale}
+layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1, zoom: f32 = 1) -> Layout {
+	scale := min(dpi_scale*zoom, f32(pixels.x) / f32(MINIMUM_SIZE.x), f32(pixels.y) / f32(MINIMUM_SIZE.y))
+	return {{max(MINIMUM_SIZE.x, int(math.ceiling(f32(pixels.x) / scale))),
+			max(MINIMUM_SIZE.y, int(math.ceiling(f32(pixels.y) / scale)))}, scale}
+}
+
+// The piano owns the transform, including the embedded text field.
+route_zoom :: proc(state: ^ui.State, event: platform.Event, pixels: [2]int) -> bool {
+	if event.kind == .Scroll {
+		if .Ctrl not_in event.mods { return false }
+	} else if event.kind != .Key_Press || ui.zoom_key_action(event.key,event.mods) == .None {
+		return false
+	}
+	ui.begin_build(state,{window_size={f32(pixels.x),f32(pixels.y)},events={event},
+		base={font=surface.face,font_size=14},time_ms=f64(now_ms())})
+	ui.end_build()
+	return true
 }
 
 render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
@@ -74,6 +88,9 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 }
 
 window_loop :: proc(window: ^platform.Window) {
+	zoom_state: ui.State
+	ui.init(&zoom_state,&surface.fonts,&search.theme)
+	defer ui.destroy(&zoom_state)
 	search.window = window
 	defer search.window = nil
 	chrome_layout := layout_for(window.size, window.dpi_scale)
@@ -89,12 +106,26 @@ window_loop :: proc(window: ^platform.Window) {
 		events := platform.poll_events(window, false)
 		pixels := window.size
 		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
-		layout := layout_for(pixels, window.dpi_scale)
+		layout := layout_for(pixels, window.dpi_scale,ui.zoom(&zoom_state))
+		// If the compositor refused a larger window, the next step starts at the visible scale.
+		if layout.scale < window.dpi_scale*ui.zoom(&zoom_state) && pixels == last_size {
+			ui.set_zoom(&zoom_state,layout.scale/window.dpi_scale)
+		}
+		zoom_changed := false
 		if layout.size != chrome_layout.size || layout.scale != chrome_layout.scale {
 			set_title_regions(window, layout)
 			chrome_layout = layout
 		}
 		for event in events {
+			if route_zoom(&zoom_state,event,pixels) {
+				zoom_changed = true
+				layout = layout_for(pixels,window.dpi_scale,ui.zoom(&zoom_state))
+				hit_count = 0
+				hover_x, hover_y = -1,-1
+				book.reveal = true
+				next_frame = 0
+				continue
+			}
 			logical := event
 			logical.pos /= layout.scale
 			if route_search(logical, layout.size) {
@@ -172,17 +203,19 @@ window_loop :: proc(window: ^platform.Window) {
 			blur()
 		}
 		focused = window.focused
-		if selector_open != (p.piano_cursor != nil) {
+		if zoom_changed || selector_open != (p.piano_cursor != nil) {
+			chrome_layout = layout
 			selector_open = p.piano_cursor != nil
 			set_title_regions(window, layout)
 		}
 		if platform.is_closed(window) { break }
-		if pixels != last_size && layout.scale < window.dpi_scale &&
+		zoom := ui.zoom(&zoom_state)
+		if (zoom_changed || (pixels != last_size && zoom <= 1)) && layout.scale < window.dpi_scale*zoom &&
 		!platform.is_maximized(window) && !platform.is_fullscreen(window) {
 			// Request the minimum again only after a size change. A compositor can decline it.
 			requested := [2]int{
-				max(MINIMUM_SIZE.x, int(math.ceiling(f32(pixels.x) / window.dpi_scale))),
-				max(MINIMUM_SIZE.y, int(math.ceiling(f32(pixels.y) / window.dpi_scale))),
+				int(math.ceiling(max(f32(MINIMUM_SIZE.x)*zoom, f32(pixels.x)/window.dpi_scale))),
+				int(math.ceiling(max(f32(MINIMUM_SIZE.y)*zoom, f32(pixels.y)/window.dpi_scale))),
 			}
 			platform.set_size(window, requested)
 		}
@@ -195,7 +228,7 @@ window_loop :: proc(window: ^platform.Window) {
 		repaint := platform.take_paint_request(window)
 		if repaint || now >= next_frame {
 			if window.size.x > 0 && window.size.y > 0 && !platform.is_minimized(window) {
-				render_piano(window.size, layout_for(window.size, window.dpi_scale), true,
+				render_piano(window.size, layout_for(window.size, window.dpi_scale,zoom), true,
 					platform.is_maximized(window), title_pressed)
 			}
 			next_frame = now + FRAME_INTERVAL_MS

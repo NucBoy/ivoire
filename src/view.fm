@@ -39,25 +39,52 @@ short_text :: proc(text: string, limit: int) -> string {
 	return fmt.temp("{}…", text[:end])
 }
 
+header_plate :: proc(x,w: int) {
+	shade(x,12,w,40,5,0x100704ff,0xa27b4dff)
+	rect(x+1,13,w-2,38,4,0x120e0b)
+	brushed(x+2,14,w-4,36,0xbfb9b4ff,3)
+	shade(x+4,14,w-8,2,0,0xc3ac8880,0x77624300)
+	shade(x+3,46,w-6,4,0,0x0c070500,0x0c0705ee)
+}
+
+header_switch :: proc(x,w: int, text: string, action: Action, on: bool = false, enabled: bool = true) {
+	hot := enabled && !(p.menu || p.licence || p.ports) && inside(x,HEADER_CONTROL_Y,w,34)
+	down := on || (hot && pointer_down && !dragging && volume_drag == nil)
+	top := down ? 20 : 16
+	rect(x,15,w,34,2,0x100c09)
+	if !down { shade(x+1,42,w-2,6,1,0x574d40ff,0x13100dff) }
+	brushed(x+1,top,w-2,28,hot ? 0xfff8efff : 0xe9e9ebff,1)
+	if down {
+		shade(x+1,top,w-2,9,1,0x070402eb,0x07040200)
+		shade(x+1,top,5,28,1,0x090502a1,0x09050200,true)
+	} else {
+		shade(x+2,top,w-4,1,0,0xd3c5a4a1,0x85745e55,true)
+		shade(x+1,top+1,2,26,0,0xffefd436,0xffefd400,true)
+	}
+	shade(x+2,top+24,w-4,4,0,0x0a080400,0x0a080472)
+	color: u32 = !enabled ? 0x998e7f : on ? 0xffda92 : 0xeee2cb
+	cap_label(x,top,w,28,14,color,text,.Inlay)
+	if enabled { region(x,HEADER_CONTROL_Y,w,34,action,0) }
+}
+
 header :: proc(w: int) {
 	title :: "I V O I R E"
 	title_x := (w - int(font.text_width(&surface.fonts, serif, 34, title))) / 2
 	engrave(title_x, 11, 34, 0x120805, title)
 	engrave(title_x, 10, 34, 0xf3d9aa, title)
-	button(23, HEADER_CONTROL_Y, 98, i18n.tr("Free Play"), .Free, 0, p.free)
-	button(121, HEADER_CONTROL_Y, 132, i18n.tr("Workshop"), .Guide, 0, !p.free)
-	button(265, HEADER_CONTROL_Y, HEADER_PORTS_RIGHT-265, "MIDI / OSC", .Ports)
+	header_plate(19,HEADER_PORTS_RIGHT-19)
+	header_switch(24,103,i18n.tr("Free Play"),.Free,p.free)
+	header_switch(128,123,i18n.tr("Workshop"),.Guide,!p.free)
+	slotted_pin(258,32)
+	header_switch(265,100,"MIDI / OSC",.Ports)
 	recording := p.mode == .Record
 	record_x := w - HEADER_RECORD_INSET
-	button(record_x, HEADER_CONTROL_Y, 84, recording ? i18n.tr("Stop") : i18n.tr("Record"), .Record, 0, recording)
-	lamp(record_x-14, 32, ruby, recording)
-	replay_x := w - 280
-	if p.length > 0 {
-		button(replay_x, HEADER_CONTROL_Y, 84, p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"), .Replay, 0, p.mode == .Replay)
-	} else {
-		register_key(replay_x, HEADER_CONTROL_Y, 84, i18n.tr("Replay"), false, false, false)
-	}
-	button(w-190, HEADER_CONTROL_Y, 76, !headless && support.registered() ? "Supporter" : i18n.tr("License"), .Licence)
+	header_plate(record_x-27,287)
+	lamp(record_x-14,32,ruby,recording)
+	header_switch(record_x,87,recording ? i18n.tr("Stop") : i18n.tr("Record"),.Record,recording)
+	header_switch(record_x+88,82,p.mode == .Replay ? i18n.tr("Stop") : i18n.tr("Replay"),.Replay,p.mode == .Replay,p.length>0)
+	slotted_pin(record_x+177,32)
+	header_switch(record_x+184,71,!headless && support.registered() ? "Supporter" : i18n.tr("License"),.Licence)
 }
 
 staff_step :: proc(note: int) -> int {
@@ -257,26 +284,48 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	rect(w-79,254,3,25,0,quiet)
 }
 
+licence_card :: proc(x,y: int) {
+	active := !headless && support.registered()
+	failed := !headless && support.failed()
+	shadow(x,y+6,704,318,5,16,0x0c0604da)
+	rect(x,y,704,318,4,0x180d08)
+	paper_sheet(x+4,y+4,696,310,2)
+	brushed(x+3,y+3,698,61,0xd5cfcbff)
+	slotted_pin(x+17,y+33)
+	slotted_pin(x+687,y+33)
+	engrave(x+38,y+16,31,0x100a06,i18n.tr("Supporter License"))
+	engrave(x+38,y+15,31,0xf0d4a0,i18n.tr("Supporter License"))
+	button(x+579,y+16,88,i18n.tr("Close"),.Close)
+	shade(x+3,y+62,698,3,0,0xccab6bff,0x392012ff)
+	shade(x+4,y+65,696,9,0,0x39201248,0x39201200)
+	status := active ? i18n.tr("License activated") : i18n.tr("You can play Ivoire without a license.")
+	engrave(x+40,y+91,27,wine,status)
+	if failed {
+		label(x+40,y+141,16,wine,i18n.tr("Could not verify the license."))
+	}
+	if !active {
+		label(x+40,y+175,16,ink,i18n.tr("To activate your license, open the .ivoirelicence file with Ivoire."))
+		if !failed { label(x+40,y+141,16,ink,i18n.tr("Licenses are sold only on the Ivoire website.")) }
+	} else if !failed {
+		engrave(x+40,y+147,22,ink,p.in_french ? "Merci de soutenir Ivoire." : "Thank you for supporting Ivoire.")
+	}
+	rect(x+40,y+223,624,1,0,0xbca888)
+	engrave(x+40,y+245,30,quiet,"I V O I R E")
+	button(x+448,y+244,216,i18n.tr("Visit the Ivoire website"),.Site)
+}
+
 overlay :: proc(w, h: int) {
 	hit_count = 0
 	x := (w - 704) / 2
 	height := p.menu ? book_height(h) : 554
 	y := (h - height) / 2
 	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
+	if p.licence { licence_card(x,(h-318)/2); return }
 	shadow(x - 5, y, 714, height+10, 10, 14, 0x000000cc)
 	shade(x - 4, y - 4, 712, height+8, 10, 0xecd29aff, 0x74512aff)
 	paper_sheet(x,y,704,height,7)
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
-	if p.licence {
-		engrave(x + 26, y + 16, 32, ink, i18n.tr("Supporter License"))
-		label(x + 26, y + 100, 19, ink, !headless && support.registered() ?i18n.tr("License activated"): i18n.tr("You can play Ivoire without a license."))
-		label(x + 26, y + 153, 16, quiet, i18n.tr("Licenses are sold only on the Ivoire website."))
-		label(x + 26, y + 190, 16, quiet, i18n.tr("To activate your license, open the .ivoirelicence file with Ivoire."))
-		if !headless && support.failed() { label(x + 26, y + 238, 16, 0xab4430, i18n.tr("Could not verify the license.")) }
-		button(x + 26, y + 312, 197, i18n.tr("Visit the Ivoire website"), .Site, 0, true)
-		return
-	}
 	engrave(x + 24, y + 16, 32, ink, i18n.tr("Songbook"))
 	paint_book(x, y, height)
 }

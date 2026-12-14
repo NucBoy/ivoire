@@ -117,6 +117,27 @@ key_surface :: proc(k: KeyRect, index: int, black, down: bool) -> int {
 	return front
 }
 
+// One continuous lip covers the pivots, including the shadows cast by black keys.
+key_bed :: proc(top, w, h: int) {
+	bottom := top+h+5
+	span := w-40
+	shade(20,top-16,span,9,0,0x44332aff,0x160d08ff)
+	shade(20,top-14,span,2,0,0xb18a54ff,0x53361aff)
+	draw.image(&surface.drawing,materials,box(20,top-10,span,10),box(9,43,1120,13),draw.hex(0x942131ff))
+	shade(20,top-11,span,9,0,0x190204ed,0x30040800)
+	shade(20,top-3,span,3,0,0xbf4f5000,0x3f0813cc)
+	shade(20,top,span,5,0,0x170708c9,0x19080700)
+	shade(20,top,span,29,0,0x120a077d,0x120a0700)
+	shade(20,top-15,19,h+19,0,0x110804d9,0x11080400,true)
+	shade(w-39,top-15,19,h+19,0,0x11080400,0x110804e6,true)
+	for x in ([2]int{20,w-25}) {
+		shade(x,top-16,5,bottom-top+16,0,0x674529ff,0x190e08ff,true)
+		shade(x,top-16,5,12,0,0x251810ff,0x25181000)
+		shade(x,bottom-12,5,12,0,0x150a0500,0x150a05ff)
+	}
+	shade(20,bottom-6,span,6,0,0x10080400,0x100804ef)
+}
+
 paint_keys :: proc(current: jazz.Chord) {
 	c := current
 	playing := p.mode == .Example || p.mode == .Sequence
@@ -127,9 +148,8 @@ paint_keys :: proc(current: jazz.Chord) {
 		if p.hand != .Left { line = melody(step) }
 	}
 	top := key_top()
-	rect(19, top - 11, screen_w - 38, key_height() + 17, 4, 0x0b0706)
-	shade(21, top - 12, screen_w - 42, 3, 1, 0xe1bb79ff, 0x582e0fff)
-	shade(24, top - 8, screen_w - 48, 8, 0, 0x480209ff, 0xb72129ff)
+	rect(20,top-13,screen_w-40,key_height()+19,0,0x0b0706)
+	hovered := p.menu || p.ports || p.licence || pointer_down ? 0 : hit_key(hover_x,hover_y)
 	for layer in 0..<2 {
 		black := layer == 1
 		for i in 0..<21 {
@@ -156,6 +176,9 @@ paint_keys :: proc(current: jazz.Chord) {
 				if !p.free && p.rejected[n] { light = 0xff8a66 }
 			}
 			front := key_surface(k,i,black,active)
+			if hovered == n && !active {
+				shade(x+3,y,w-6,front-y-3,2,0xfff5dd00,black ? 0xfff5dd24 : 0xfff5dd66)
+			}
 			if black { fg = 0xeee7d8 }
 			if guide || melodic || active {
 				inset := black ? 2 : 1
@@ -174,5 +197,5 @@ paint_keys :: proc(current: jazz.Chord) {
 			}
 		}
 	}
-	shade(23, top, screen_w - 46, 23, 0, 0x08060499, 0x08060400)
+	key_bed(top,screen_w,key_height())
 }

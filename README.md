@@ -16,6 +16,9 @@ nix run . -- "/path/to/playlist.html"
 
 ## Play
 
+Use **Ctrl +** and **Ctrl −** or hold **Ctrl** and turn the mouse wheel to zoom.
+Press **Ctrl 0** to reset the zoom. The entire keyboard stays visible.
+
 Select **Free Play**. Use the mouse or the letters on the keys.
 Open **Steinway B** in the register to choose a piano. You can switch during a loop.
 Use **↑** and **↓** to highlight a piano. Press **Enter** to select it or **Esc** to cancel.
@@ -51,7 +54,10 @@ Use **←** and **→** to edit the search. Press **Ctrl+A** to replace it. Sele
 With an empty search, **Home** and **End** reach the first and last results.
 Search ignores case, common Latin accents and apostrophes.
 Imported sequences follow the written order, chord spacing and meter.
-Ivoire uses the chart tempo when available. **≈** marks a practice tempo when the chart has no tempo.
+Each bundled piece has a starting tempo. For an imported chart, Ivoire uses its tempo when available.
+If the chart has no tempo, Ivoire uses an arrangement or style suggestion, or 90 bpm if neither applies.
+**≈** marks a suggested tempo. Changing the tempo clears the mark.
+Reopening the current piece keeps your tempo. Selecting a different piece uses that piece's starting tempo.
 The demonstration keeps written rests and meter changes. The metronome follows the same audio clock.
 On swing charts, the right hand delays offbeat eighth notes.
 The right hand plays a study based on the chord changes. The export contains no original melody.

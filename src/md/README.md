@@ -15,6 +15,12 @@ Mount the title, tuning and tempo on a separate rail. Keep the notation on warm 
 Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
 engraving must move together. Reserve the richest contrast for the keyboard and current notes.
 Show the active ivory key by its recessed position and shadow. Leave the socket unmarked.
+Seat the header switches in two shared metal plates. Keep the licence on a short paper
+certificate with an engraved maker's plate. Show activation instructions only when needed.
+The red felt runs behind the case cheeks and lies over the key pivots. Draw it last so
+individual key shadows never break its edge. Fade the contact shadow across the entire bed.
+Let Trame own the window zoom. Apply it once, alongside DPI, to the drawing, pointer and
+caption regions. Keep the full keyboard visible when the window manager limits the size.
 Light the controls from above. Dark cuts in ivory catch a bright lower lip. Inlaid lettering
 on the dark caps sits between the upper shadow and the reflected edge. Give the tempo and
 transposition windows a matte back and raised brass numerals. Keep music ink flat on the paper.
@@ -67,6 +73,8 @@ new attacks. Use a single right-hand note for changes of one quarter or less in 
 and playback. Swing the offbeat on whole beats only when the chart names a swing style.
 Start a demonstration at the selected change's position in the bar. Accent the first beat of each bar.
 Mark an inferred practice tempo with ≈ until the player sets a speed. An export can specify a style without a tempo.
+Keep manual tempo changes on the current piece. On a change of piece use its supplied tempo,
+then its arrangement or lesson suggestion, then its style. Use 90 bpm for unknown styles.
 Keep the written grid separate from performance timing. In the 1958 arrangement of Bobby
 Timmons' Moanin', the ensemble answers on beat three and the swung upbeat of four
 ([Kyle Punt, recital notes](https://scholarworks.uni.edu/etd/1213)). The grid puts F on the next

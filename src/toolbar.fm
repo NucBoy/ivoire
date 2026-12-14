@@ -15,7 +15,7 @@ toolbar :: proc(w: int) {
 	shadow(20, y+1, w-40, 47, 3, 5, 0x170903cc)
 	shade(20, y, w-40, 48, 3, 0x9b7750ff, 0x4c3522ff)
 	shade(21, y+1, w-42, 44, 2, 0x35312bff, 0x211c19ff)
-	shade(22, y+44, w-44, 3, 0, 0x451b20ff, 0x643139ff)
+	shade(21,y+43,w-42,4,0,0x2d251eff,0x100a06ff)
 	slotted_pin(31, y+23)
 	slotted_pin(w-31, y+23)
 

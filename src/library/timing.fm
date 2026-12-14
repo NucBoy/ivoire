@@ -22,13 +22,26 @@ read_meter :: proc "contextless" (text: string) -> (Meter, int) {
 
 @(private)
 suggested_tempo :: proc "contextless" (style: string) -> int {
-	// Use a practice starting point only when the label also conveys a pace.
+	// Use fixed practice starting points for the recognised chart styles.
 	style := strings.trim_space(style)
 	if strings.ascii_equal_fold(style, "Ballad") || strings.ascii_equal_fold(style, "Ballad Swing") do return 60
 	if strings.ascii_equal_fold(style, "Slow Swing") do return 80
 	if strings.ascii_equal_fold(style, "Medium Swing") do return 120
 	if strings.ascii_equal_fold(style, "Medium Up Swing") do return 160
 	if strings.ascii_equal_fold(style, "Up Tempo Swing") do return 240
+	if strings.ascii_equal_fold(style, "Waltz") do return 108
+	if strings.ascii_equal_fold(style, "Bossa Nova") do return 132
+	if strings.ascii_equal_fold(style, "Even 8ths") do return 104
+	if strings.ascii_equal_fold(style, "Latin") do return 120
+	if strings.ascii_equal_fold(style, "Funk") do return 100
+	if strings.ascii_equal_fold(style, "Samba") do return 168
+	if strings.ascii_equal_fold(style, "Rock Pop") do return 112
+	if strings.ascii_equal_fold(style, "Medium Slow") do return 88
+	if strings.ascii_equal_fold(style, "Afro") do return 112
+	if strings.ascii_equal_fold(style, "Slow Rock") do return 72
+	if strings.ascii_equal_fold(style, "Even 16ths") do return 100
+	if strings.ascii_equal_fold(style, "Latin-Swing") do return 132
+	if strings.ascii_equal_fold(style, "Calypso") do return 144
 	return 0
 }
 
