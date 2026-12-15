@@ -10,6 +10,16 @@ available :: proc() -> bool {
 	return false
 }
 
+instruments_ready :: proc() -> bool { return true }
+
+instrument_available :: proc(instrument: int) -> bool {
+	return instrument == 1 || instrument == 2
+}
+
+instrument_removable :: proc(_: int) -> bool { return false }
+
+prepare_instruments :: proc() {}
+
 demo_running :: proc(_: u64) -> bool { return false }
 
 configure :: proc(_: int, _: int) {}

@@ -49,7 +49,7 @@ levels across sampled keys without flattening the dynamics of the performance. A
 restrike can meet a string still in motion. Preserve part of that decay rather than restarting
 the same isolated attack. Keep MIDI velocity under the player's control.
 
-Store the two banks as lossless FLAC. Keep random access to each recording and prime the
+Store each piano as lossless FLAC. Keep random access to each recording and prime the
 attack before playback. Decode ahead off the mixer. Do not expand whole banks to disk or
 reserve their full decoded size in physical memory. Preserve every stereo sample and index field.
 
@@ -210,6 +210,17 @@ Use standard MIDI files for portable takes. Preserve the final duration even if 
 English is the default for controls, lesson text and pitch names. A French catalogue supports the same
 lessons. Imported titles and chord symbols are data, never translation keys. Keyboard layout is independent:
 switching language during a take must never change which key releases a note.
+
+Complete pieces have a written melody, contrasting sections and a final cadence.
+The score supplies the same pitches and beat positions to practice and playback.
+Keep studies and excerpts identifiable. An imported chord chart alone cannot
+establish the recorded melody or the exact tempo of a performance.
+
+Ship Steinway B as the default acoustic piano. Offer Yamaha C5, Knight and
+Kawai as separate downloads in the Songbook. Verify each file before publishing
+it in user data. The audio worker opens banks at startup. Both selectors use
+the set it accepted, with stable instrument IDs across installations. Restart
+after a bank change so playing voices never lose their backing file.
 
 ## File Index
 

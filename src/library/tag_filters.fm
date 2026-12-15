@@ -31,7 +31,7 @@ category_size :: proc(category: Category) -> int {
 
 @(private)
 music :: proc(id: int, charts: []Song) -> (int, int, int, bool) {
-	if id < jazz.LESSON_COUNT do return jazz.tempo(id), 4, 4, false
+	if id < jazz.LESSON_COUNT do return jazz.tempo(id), jazz.meter(id), 4, false
 	chart := &charts[id - jazz.LESSON_COUNT]
 	speed := chart.tempo
 	if speed == 0 do speed = chart.style_tempo

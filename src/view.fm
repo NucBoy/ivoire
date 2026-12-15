@@ -92,19 +92,24 @@ header :: proc(w: int) {
 	header_switch(record_x + 184, 71, i18n.tr("Settings"), .Licence)
 }
 
-staff_step :: proc(note: int) -> int {
+staff_pitch :: proc(note, index: int) -> (position, alteration: int) {
+	if position, alteration, ok := jazz.spell_tone(p.lesson, index, p.shift, note); ok {
+		return position, alteration
+	}
 	positions := [12]int {0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6}
-	step      := (note / 12 - 5) * 7 + positions[note % 12]
-	if staff_accidental(note) && jazz.uses_sharps(p.lesson, p.shift) { step -= 1 }
-	return step
+	pitch     := note % 12
+	position   = (note / 12 - 5) * 7 + positions[pitch]
+	if pitch == 1 || pitch == 3 || pitch == 6 || pitch == 8 || pitch == 10 {
+		alteration = -1
+		if jazz.uses_sharps(p.lesson, p.shift) {
+			alteration = 1
+			position  -= 1
+		}
+	}
+	return
 }
 
-staff_accidental :: proc(note: int) -> bool {
-	pitch := note % 12
-	return pitch == 1 || pitch == 3 || pitch == 6 || pitch == 8 || pitch == 10
-}
-
-staff_note :: proc(x, step, accidental_x: int, color: u32, sign: string) {
+staff_note :: proc(x, step, alteration, accidental_x: int, color: u32, sign: string) {
 	y := 284 - 3 * step
 
 	for ledger := 0; ledger >= step; ledger -= 2 {
@@ -115,7 +120,10 @@ staff_note :: proc(x, step, accidental_x: int, color: u32, sign: string) {
 		rect(x - 3, 284 - 3 * ledger, 18, 1, 0, color)
 	}
 
-	if accidental_x != 0 { music_sign(accidental_x, y, color, jazz.uses_sharps(p.lesson, p.shift) ?"": "") }
+	if alteration != 0 {
+		signs :: [5]string {"", "", "", "", ""}
+		music_sign(accidental_x, y, color, signs[alteration + 2])
+	}
 	music_sign(x, y, color, sign)
 }
 
@@ -125,42 +133,45 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 	for line in 0..<5 { rect(x, 254 + line * 6, w, 1, 0, 0xbfae98) }
 
 	rect(x, 254, 1, 25, 0, 0x957e68)
-	if p.hand != .Right { staff_harmony(x + (p.hand == .Both ?w / 3: w / 2), chord, color) }
+	if p.hand != .Right { staff_harmony(x + (p.hand == .Both ?w / 3: w / 2), index, chord, color) }
 	if p.hand == .Left { return }
-	line    := melody(index)
+	score   := phrase(index)
+	line    := score.notes
 	left    := p.hand == .Both ?w / 2: w / 5
+	written := jazz.is_piece(p.lesson)
 	playing := p.mode == .Example || p.mode == .Sequence
 	step    := playing ?p.cursor - 1: p.melody_step
 
 	for note, i in line {
 		if note == 0 { continue }
-		head       := x + left + i * (w - left) / len(line)
-		accidental := staff_accidental(note) ?head - 9: 0
-		tint: u32   = 0x31634e
+		head := x + left + i * (w - left) / len(line)
+		if written { head = x + left + score.onset[i] * (w - left - 12) / jazz.PHRASE_LENGTH }
+		position, alteration := staff_pitch(note, index)
+		tint: u32 = 0x31634e
 		if current && i == step && (!playing || p.automatic[note]) {
-			rect(head - 4, 278 - 3 * staff_step(note), 20, 13, 3, 0xd4e8ce)
+			rect(head - 4, 278 - 3 * position, 20, 13, 3, 0xd4e8ce)
 			tint = 0x185239
 		}
-		staff_note(head, staff_step(note), accidental, tint, "")
+		staff_note(head, position, alteration, head - 9, tint, "")
 	}
 }
 
-staff_harmony :: proc(center: int, chord: jazz.Chord, color: u32) {
+staff_harmony :: proc(center, index: int, chord: jazz.Chord, color: u32) {
 	last        := -10
 	displaced   := false
 	accidentals := 0
 
 	for n in chord.notes {
 		if n == 0 { continue }
-		step       := staff_step(n)
-		displaced   = step - last <= 1 && !displaced
+		step, alteration := staff_pitch(n, index)
+		displaced         = step - last <= 1 && !displaced
 		head       := center - 6 + (displaced ?11: 0)
 		accidental := 0
-		if staff_accidental(n) {
+		if alteration != 0 {
 			accidental   = center - 15 - accidentals * 7
 			accidentals += 1
 		}
-		staff_note(head, step, accidental, color, "")
+		staff_note(head, step, alteration, accidental, color, "")
 		last = step
 	}
 }
@@ -263,14 +274,15 @@ workshop :: proc(w: int, c: jazz.Chord) {
 	if p.matched { notes = i18n.tr("Correct! Release to continue.") }
 	else if p.hand == .Left {
 		for n in c.notes {
-			if n != 0 { notes = fmt.temp("{}{}    ", notes, pitch_name(n)) }
+			if n != 0 { notes = fmt.temp("{}{}    ", notes, score_pitch_name(n, p.step)) }
 		}
 	} else {
 		line := melody(p.step)
-		if line[0] != 0 && line[1] == 0 {
-			notes = pitch_name(line[0])
-		} else if line[0] != 0 {
-			notes = fmt.temp("{}  ·  {}  ·  {}", pitch_name(line[0]), pitch_name(line[1]), pitch_name(line[2]))
+
+		for note in line {
+			if note == 0 { break }
+			name := score_pitch_name(note, p.step)
+			notes = notes == "" ?name: fmt.temp("{}  ·  {}", notes, name)
 		}
 	}
 	engrave(w - 395, 132, 22, p.hand == .Left || p.matched ?quiet: 0x31634e, notes)

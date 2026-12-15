@@ -6,6 +6,7 @@ fmt :: #import "std:format"
 #import "std:os"
 #import "std:strings"
 time :: #import "std:temporal"
+#import "audio"
 #import "trame:draw"
 #import "trame:font"
 #import "trame:platform"
@@ -133,7 +134,6 @@ window_loop :: proc(window: ^platform.Window) {
 		}
 		settings_open   = p.licence
 		settings.events = nil
-		instrument     := p.instrument
 
 		for event, index in events {
 			if p.licence {
@@ -236,9 +236,6 @@ window_loop :: proc(window: ^platform.Window) {
 			}
 		}
 
-		if instrument != p.instrument {
-			config.set_string(&settings.prefs, INSTRUMENT_PREF, INSTRUMENTS[p.instrument])
-		}
 		if p.licence {
 			left_down     = false
 			title_pressed = nil
@@ -294,19 +291,19 @@ window_loop :: proc(window: ^platform.Window) {
 	}
 }
 
-render_offscreen :: proc(path: string) -> bool {
-	layout := layout_for(WINDOW_SIZE)
+render_offscreen :: proc(path: string, size: [2]int = WINDOW_SIZE, scale: f32 = 1) -> bool {
+	layout := layout_for(size, scale)
 
-	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+	for _ in 0..<SMOKE_FRAMES { render_piano(size, layout, false) }
 
 	pixels := render.read_pixels(&surface.renderer)
 	defer memory.free(pixels, context.allocator)
-	if len(pixels) != WINDOW_SIZE.x * WINDOW_SIZE.y * 4 {
+	if len(pixels) != size.x * size.y * 4 {
 		_ = os.write_standard_error("Ivoire: cannot read the rendered image.\n")
 		return false
 	}
 	if path == "" { return true }
-	image := png.encode(pixels, WINDOW_SIZE.x, WINDOW_SIZE.y, .Fast)
+	image := png.encode(pixels, size.x, size.y, .Fast)
 	defer memory.free(image, context.allocator)
 	if err := os.write_entire_file(path, image); err != .None {
 		_ = os.write_standard_error(fmt.temp("Ivoire: cannot write {} ({}).\n", path, err))
@@ -381,9 +378,13 @@ run :: proc(options: Options) -> bool {
 	defer render.destroy_texture(&surface.renderer, rotor)
 	defer render.destroy_texture(&surface.renderer, lamps)
 	defer render.destroy_texture(&surface.renderer, key_surfaces)
+	if headless { audio.prepare_instruments() }
 	settings_init(window)
 	defer settings_destroy()
-	if options.test && !test_piano() { return false }
+	if options.test && !test_piano() {
+		_ = os.write_standard_error("Ivoire: piano check failed.\n")
+		return false
+	}
 	init_piano()
 	if headless { settings_apply(nil, "", &settings.prefs) }
 	defer close_piano()
@@ -402,11 +403,15 @@ run :: proc(options: Options) -> bool {
 			activate(.Hand, int(Hand.Left))
 			activate(.Menu, 0)
 			render_piano(MINIMUM_SIZE, layout, false)
+			if !test_piano_downloads() { return false }
 			activate(.Close, 0)
 			activate(.Ports, 0)
 			render_piano(MINIMUM_SIZE, layout, false)
 			activate(.Close, 0)
-			if !test_dials() { return false }
+			if !test_dials() {
+				_ = os.write_standard_error("Ivoire: dial check failed.\n")
+				return false
+			}
 			if !test_piano_selector() {
 				_ = os.write_standard_error("Ivoire: piano selector check failed.\n")
 				return false

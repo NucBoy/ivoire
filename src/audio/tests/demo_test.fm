@@ -1,0 +1,103 @@
+#module audio_tests
+
+#import "../demo"
+#import "std:testing"
+
+@(private)
+shared_voice_step :: proc(_: ^demo.Request, _: int) -> demo.Step {
+	return {
+		harmony = {60, 64},
+		phrase  = {{60, 64}, {0, 120}, {60, 210}, {85, 82}},
+		quarters = 2, beats = 4, beat_unit = 4, harmony_gate = 180,
+	}
+}
+
+@(test)
+test_demo_shared_pitches_follow_both_parts :: proc(t: ^testing.T) {
+	state: demo.State
+	demo.start(&state, {count = 1, imported = true, hand = .Both, lookup = shared_voice_step})
+	expected := [4]struct { frame: int, note: demo.Note } {
+		{0, {60, 75}}, {0, {64, 65}}, {36000, {60, 0}}, {42000, {64, 0}},
+	}
+	emitted := 0
+
+	for frame := 0; frame < 48001; {
+		events, span := demo.advance(&state, 120, min(197, 48001 - frame))
+
+		for note in events.notes[:events.count] {
+			if !testing.expect(t, emitted < len(expected), "no duplicate attack or premature release") do return
+			testing.expect_value(t, frame, expected[emitted].frame)
+			testing.expect_value(t, note, expected[emitted].note)
+			emitted += 1
+		}
+
+		frame += span
+	}
+
+	testing.expect_value(t, emitted, len(expected))
+	testing.expect_value(t, state.active, false)
+	testing.expect_value(t, state.notes, [128]bool {})
+}
+
+@(private)
+fractional_bar_step :: proc(_: ^demo.Request, step: int) -> demo.Step {
+	return {quarters = 4.0 / 11, bar_offset = 4.0 * f64(step) / 11, beats = 4, beat_unit = 4}
+}
+
+@(test)
+test_demo_fractional_bar_loops_keep_every_click_on_the_grid :: proc(t: ^testing.T) {
+	state: demo.State
+	demo.start(&state, {count = 11, loop = true, lookup = fractional_bar_step})
+	bpm :: 120
+	quarter_frames :: 24_000
+	bars :: 1500
+	end :: bars * 4 * quarter_frames + 1
+	clicks := 0
+
+	for frame := 0; frame < end; {
+		events, span := demo.advance(&state, bpm, min(100_003, end - frame))
+		if events.click > 0 {
+			if !testing.expect_value(t, frame, clicks * quarter_frames) do return
+			if !testing.expect_value(t, events.click, clicks % 4 + 1) do return
+			clicks += 1
+		}
+		frame += span
+	}
+
+	testing.expect_value(t, clicks, bars * 4 + 1)
+}
+
+@(test)
+test_demo_tempo_change_preserves_note_and_click_phase :: proc(t: ^testing.T) {
+	state: demo.State
+	demo.start(&state, {count = 1, imported = true, hand = .Left, lookup = shared_voice_step})
+	// Spend half a quarter at 120 BPM. The remaining half takes 8,000 frames at 180 BPM.
+	expected_clicks := [2]int {0, 20_000}
+	clicks    := 0
+	note_offs := 0
+
+	for frame := 0; frame < 36_001; {
+		bpm := frame < 12_000 ?120: 180
+		end := frame < 12_000 ?12_000: 36_001
+		events, span := demo.advance(&state, bpm, min(211, end - frame))
+		if events.click > 0 {
+			if !testing.expect(t, clicks < len(expected_clicks), "the example emits exactly two clicks") do return
+			testing.expect_value(t, frame, expected_clicks[clicks])
+			testing.expect_value(t, events.click, clicks + 1)
+			clicks += 1
+		}
+
+		for note in events.notes[:events.count] {
+			if note.velocity != 0 do continue
+			testing.expect_value(t, frame, 28_000)
+			note_offs += 1
+		}
+
+		frame += span
+	}
+
+	testing.expect_value(t, clicks, len(expected_clicks))
+	testing.expect_value(t, note_offs, 2)
+	testing.expect_value(t, state.active, false)
+	testing.expect_value(t, demo.end_click_phase(&state), 60 * 48_000)
+}

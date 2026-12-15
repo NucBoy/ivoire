@@ -10,13 +10,22 @@ fmt :: #import "std:format"
 @(test)
 test_streaming_polyphony :: proc(t: ^testing.T) {
 	if os.get_env("IVOIRE_TEST_REALTIME", context.temp_allocator) != "1" do return
-	if !testing.expect(t, synth.open_piano(), "Prime both instrument banks.") do return
+	synth.open_piano()
 
-	instruments := [4]int {synth.YAMAHA, synth.STEINWAY, synth.KNIGHT, synth.KAWAI}
+	instruments: [4]int
+	count := 0
+
+	for instrument in ([4]int { synth.YAMAHA, synth.STEINWAY, synth.KNIGHT, synth.KAWAI }) {
+		if !synth.instrument_available(instrument) do continue
+		instruments[count] = instrument
+		count += 1
+	}
+
+	if !testing.expect(t, count != 0, "Streaming requires a sampled instrument.") do return
 	live: synth.Synth
 
 	for index in 0..<64 {
-		synth.start_voice(&live, 24 + index, 80 + index % 48, instruments[index % 4])
+		synth.start_voice(&live, 24 + index, 80 + index % 48, instruments[index % count])
 	}
 
 	reference := live
@@ -40,8 +49,8 @@ test_streaming_polyphony :: proc(t: ^testing.T) {
 		}
 		if block == 300 {
 			for note in ([4]int { 0, 60, 106, 127 }) {
-				synth.start_voice(&live, note, 122, synth.YAMAHA)
-				synth.start_voice(&reference, note, 122, synth.YAMAHA)
+				synth.start_voice(&live, note, 122, instruments[0])
+				synth.start_voice(&reference, note, 122, instruments[0])
 			}
 		}
 		begin := temporal.monotonic_now()

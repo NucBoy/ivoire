@@ -40,7 +40,7 @@ test_tag_filters :: proc() {
 	press(.D, {.Ctrl})
 	wait_for_edit(window)
 	assert(library.personal(1).favorite)
-	select_side(5)
+	select_side(library.CATEGORY_BUILTINS)
 	select_side(TAG_HEADER + 1)
 	assert(facets.favorite && facets.tag == 1 && found() == 1)
 	press(.T, {.Ctrl})

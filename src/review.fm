@@ -10,9 +10,9 @@ fmt :: #import "std:format"
 #import "trame:platform"
 #import "trame:ui"
 
-Review_Action :: enum { Pick, Online, Private, Manage, All, None, Continue, Confirm, Back, Sign_Out, Reset, Save_Tags }
+Review_Action :: enum { Pick, Online, Private, Manage, All, None, Continue, Confirm, Back, Sign_Out, Reset, Save_Tags, Pianos, Yamaha, Knight, Kawai, Cancel_Transfer }
 Review_Panel :: struct {
-	picking, confirming, editing: bool,
+	picking, confirming, editing, pianos: bool,
 	error: string,
 }
 panel: Review_Panel
@@ -27,6 +27,7 @@ can_import :: proc() -> bool {
 }
 
 poll_songbook :: proc(window: ^platform.Window) {
+	poll_pianos()
 	active_tag := library.tag_group(facets.tag).name
 	if changed, ok := library.poll_tags(); changed {
 		tag_error = !ok
@@ -109,6 +110,13 @@ review_action :: proc(action: Review_Action) {
 	review   := library.review()
 	hit_count = 0
 	switch action {
+	case .Pianos:
+		if !can_import() { return }
+		cancel_search_input()
+		book.submit, book.drag = false, false
+		panel.pianos = true
+	case .Yamaha, .Knight, .Kawai: change_piano(int(action) - int(Review_Action.Yamaha))
+	case .Cancel_Transfer: library.cancel_timbre()
 	case .Pick:
 		if !can_import() || search.window == nil { return }
 		cancel_search_input()
@@ -144,6 +152,7 @@ review_action :: proc(action: Review_Action) {
 		panel.confirming = false
 		library.confirm_review()
 	case .Back:
+		if panel.pianos { panel = {}; return }
 		if panel.editing { finish_tags(false); return }
 		if panel.confirming { panel.confirming = false; return }
 		discard_review()
@@ -167,6 +176,7 @@ route_review :: proc(event: platform.Event) -> bool {
 		case .O: if !event.repeat { review_action(.Pick) }
 		case .L: if !event.repeat { review_action(.Online) }
 		case .M: if !event.repeat { review_action(.Manage) }
+		case .P: if !event.repeat { review_action(.Pianos) }
 		case .T: if !event.repeat && found() > 0 { edit_tags(result_id(book.cursor)) }
 		case .D: if !event.repeat && found() > 0 { toggle_favorite(result_id(book.cursor)) }
 		case: return false
@@ -176,6 +186,10 @@ route_review :: proc(event: platform.Event) -> bool {
 	#partial switch event.kind {
 	case .Key_Press:
 		if panel.picking { return true }
+		if panel.pianos && event.key != .Escape {
+			if !event.repeat { piano_download_key(event.key) }
+			return true
+		}
 		if event.key == .Escape {
 			if !event.repeat { review_action(.Back) }
 			return true
@@ -238,6 +252,7 @@ paint_review :: proc(right, y, height: int) -> bool {
 	review := library.review()
 	if panel == {} && review.stage == .Closed { return false }
 	x := book_list_visible() ?right: right - SIDEBAR / 2
+	if panel.pianos { paint_pianos(x, y, height); return true }
 	if panel.editing { paint_tag_editor(x, y, height); return true }
 	mid   := y + height / 2
 	title := review_title(review.source)

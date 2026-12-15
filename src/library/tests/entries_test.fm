@@ -32,6 +32,23 @@ test_decoded_entries :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_genre_playlist_aliases :: proc(t: ^testing.T) {
+	allocator := context.temp_allocator
+	html :: "<a href='irealbook://Dusk=A=Swing=C=n=C===BOSSA%20NOVA'></a>" +
+	"<a href='irealbook://Morning=A=Swing=C=n=D===waltz'></a>" +
+	"<a href='irealbook://Day=A=Waltz=C=n=E===My%20Set'></a>"
+	entries, ok := library.entries_from_html(html, allocator, allocator)
+	if !testing.expect(t, ok && len(entries) == 3, "read the playlists") do return
+	testing.expect_value(t, entries[0].playlist, "BOSSA NOVA")
+	testing.expect_value(t, entries[1].playlist, "waltz")
+	songs, groups, built := library.songs_from_entries(entries, allocator, allocator)
+	if !testing.expect(t, built && len(songs) == 3, "build the categories") do return
+	testing.expect_value(t, songs[0].category, library.Category.Bossa_Nova)
+	testing.expect_value(t, songs[1].category, library.Category.Waltz)
+	testing.expect_value(t, groups[songs[2].category].name, "My Set")
+}
+
+@(test)
 test_cancel_conversion :: proc(t: ^testing.T) {
 	allocator := context.temp_allocator
 	cancel: Atomic(bool)

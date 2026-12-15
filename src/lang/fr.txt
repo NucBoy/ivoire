@@ -3,6 +3,42 @@ language fr
 en Free Play
 fr Jeu libre
 
+en Piano sounds
+fr Timbres
+
+en Ctrl+P  Download piano sounds.
+fr Ctrl+P  Télécharger des timbres de piano.
+
+en Catalog
+fr Catalogue
+
+en Server
+fr Serveur
+
+en Manage
+fr Gérer
+
+en Steinway B is included. Download other pianos for offline use.
+fr Le Steinway B est inclus. Télécharge d’autres pianos pour jouer hors ligne.
+
+en Installed
+fr Installé
+
+en {} MB
+fr {} Mo
+
+en Download
+fr Télécharger
+
+en Restart Ivoire to update the piano list.
+fr Redémarre Ivoire pour mettre à jour la liste des pianos.
+
+en Cannot change the piano files. Check permissions and disk space.
+fr Vérifie les droits d’accès et l’espace disponible sur le disque.
+
+en The download failed verification. Try again.
+fr Le fichier téléchargé est incorrect. Réessaie.
+
 en Workshop
 fr Atelier
 
@@ -119,6 +155,15 @@ fr Pop
 
 en Classical
 fr Classique
+
+en Bossa nova
+fr Bossa nova
+
+en Waltz
+fr Valse
+
+en {} · excerpt
+fr {} · extrait
 
 en Uncategorized
 fr Sans catégorie

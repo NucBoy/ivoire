@@ -1,0 +1,212 @@
+#module jazz
+
+PIECE_BARS :: 32
+PIECE_HARMONY_LIMIT :: 71
+
+@(private)
+Measure :: struct {
+	root:    Pitch_Class,
+	quality: Quality,
+	rhythm:  Rhythm,
+	notes:   Melody,
+}
+
+@(private)
+Section :: struct {
+	name, tip: string,
+}
+
+@(private)
+Piece :: struct {
+	title:        string,
+	category:     Category,
+	tempo, meter: int,
+	sections:     [4]Section,
+	bars:         [PIECE_BARS]Measure,
+}
+
+@(private)
+Rhythm :: enum {
+	Bossa_Pickup, Bossa_Answer, Bossa_Bridge,
+	Pop_Verse, Pop_Lift, Pop_Chorus, Pop_Answer,
+	Waltz_Turn, Waltz_Answer, Waltz_Bridge,
+	Cadence, Final,
+}
+
+@(private)
+Timing :: struct {
+	onset, release, velocity: [3]int,
+}
+
+// Positions run from zero to 240 in a measure, including rests and short gates.
+@(private)
+RHYTHMS :: [Rhythm]Timing {
+	.Bossa_Pickup = {{30, 90, 150}, {58, 143, 225}, {77, 89, 84}},
+	.Bossa_Answer = {{0, 90, 180}, {82, 145, 221}, {84, 87, 76}},
+	.Bossa_Bridge = {{0, 120, 210}, {101, 193, 231}, {82, 88, 72}},
+	.Pop_Verse = {{0, 60, 150}, {49, 111, 208}, {80, 76, 84}},
+	.Pop_Lift = {{30, 120, 180}, {88, 172, 227}, {81, 85, 91}},
+	.Pop_Chorus = {{0, 90, 120}, {81, 116, 225}, {94, 82, 93}},
+	.Pop_Answer = {{0, 120, 180}, {103, 169, 225}, {91, 87, 84}},
+	.Waltz_Turn = {{0, 80, 160}, {73, 147, 212}, {88, 73, 71}},
+	.Waltz_Answer = {{0, 160, 200}, {147, 196, 232}, {87, 73, 68}},
+	.Waltz_Bridge = {{0, 40, 80}, {36, 76, 223}, {83, 74, 87}},
+	.Cadence = {{0, 120, 180}, {109, 171, 230}, {84, 80, 73}},
+	.Final = {{0, 0, 0}, {240, 0, 0}, {87, 0, 0}},
+}
+
+@(private)
+PIECES :: Piece.[
+	{
+		"Lanterns on the Quay", .Bossa_Nova, 112, 4,
+		{
+			{"A · Opening", "Enter on the upbeat and let the next two notes fall across the beat."},
+			{"A′ · Variation", "Keep the pickup. Follow the line as it turns toward the minor key."},
+			{"B · Bridge", "Lengthen the first note. Let the short pickup lead into the next bar."},
+			{"A″ · Return", "Bring back the syncopation. Hold the last note to the end of the bar."},
+		},
+		{
+			{.F, .Major7, .Bossa_Pickup, {81, 84, 86}},
+			{.D, .Minor7, .Bossa_Answer, {84, 81, 77}},
+			{.G, .Minor7, .Bossa_Pickup, {79, 82, 86}},
+			{.C, .Dominant7, .Bossa_Answer, {88, 86, 82}},
+			{.F, .Major7, .Bossa_Pickup, {81, 84, 86}},
+			{.F, .Dominant7, .Bossa_Answer, {84, 81, 82}},
+			{.Bb, .Major7, .Bossa_Pickup, {86, 84, 81}},
+			{.C, .Dominant7, .Bossa_Answer, {79, 82, 79}},
+
+			{.F, .Major7, .Bossa_Pickup, {81, 84, 86}},
+			{.D, .Minor7, .Bossa_Answer, {84, 81, 84}},
+			{.G, .Minor7, .Bossa_Pickup, {82, 86, 84}},
+			{.C, .Dominant7, .Bossa_Answer, {82, 79, 88}},
+			{.A, .Minor7, .Bossa_Pickup, {84, 88, 86}},
+			{.D, .Minor7, .Bossa_Answer, {81, 84, 86}},
+			{.E, .Half_Diminished, .Bossa_Pickup, {86, 82, 79}},
+			{.A, .Dominant7, .Bossa_Answer, {81, 88, 85}},
+
+			{.D, .Minor7, .Bossa_Bridge, {86, 84, 81}},
+			{.D, .Minor7, .Bossa_Bridge, {77, 81, 86}},
+			{.G, .Minor7, .Bossa_Bridge, {82, 79, 81}},
+			{.A, .Dominant7, .Bossa_Bridge, {81, 88, 85}},
+			{.D, .Minor7, .Bossa_Bridge, {86, 81, 77}},
+			{.G, .Dominant7, .Bossa_Bridge, {79, 83, 86}},
+			{.G, .Minor7, .Bossa_Bridge, {86, 82, 79}},
+			{.C, .Dominant7, .Bossa_Bridge, {88, 86, 82}},
+
+			{.F, .Major7, .Bossa_Pickup, {81, 84, 86}},
+			{.D, .Minor7, .Bossa_Answer, {84, 81, 77}},
+			{.G, .Minor7, .Bossa_Pickup, {79, 82, 86}},
+			{.C, .Dominant7, .Bossa_Answer, {88, 86, 82}},
+			{.F, .Major7, .Bossa_Pickup, {81, 84, 88}},
+			{.G, .Minor7, .Bossa_Answer, {86, 82, 79}},
+			{.C, .Dominant7, .Cadence, {88, 82, 79}},
+			{.F, .Sixth, .Final, {77}},
+		},
+	},
+	{
+		"Streetlights in the Rear Window", .Pop, 102, 4,
+		{
+			{"Verse", "Keep the line light. Leave space before the last attack."},
+			{"Pre-chorus", "Enter off the beat and build toward the chorus."},
+			{"Chorus", "Bring out the repeated rhythm and the higher notes."},
+			{"Outro", "Let the melody descend. Hold the last note."},
+		},
+		{
+			{.C, .Major, .Pop_Verse, {79, 79, 77}},
+			{.G, .Major, .Pop_Verse, {79, 83, 81}},
+			{.A, .Minor, .Pop_Verse, {81, 84, 83}},
+			{.F, .Major, .Pop_Verse, {81, 79, 77}},
+			{.C, .Major, .Pop_Verse, {79, 79, 81}},
+			{.G, .Major, .Pop_Verse, {83, 86, 83}},
+			{.A, .Minor, .Pop_Verse, {84, 83, 81}},
+			{.F, .Major, .Pop_Verse, {77, 79, 81}},
+
+			{.D, .Minor, .Pop_Lift, {77, 81, 84}},
+			{.F, .Major, .Pop_Lift, {81, 84, 86}},
+			{.A, .Minor, .Pop_Lift, {84, 88, 86}},
+			{.G, .Major, .Pop_Lift, {83, 81, 79}},
+			{.D, .Minor, .Pop_Lift, {77, 81, 86}},
+			{.F, .Major, .Pop_Lift, {84, 86, 88}},
+			{.F, .Major, .Pop_Lift, {81, 84, 81}},
+			{.G, .Major, .Pop_Lift, {79, 81, 83}},
+
+			{.C, .Major, .Pop_Chorus, {84, 86, 88}},
+			{.G, .Major, .Pop_Answer, {86, 83, 79}},
+			{.A, .Minor, .Pop_Chorus, {81, 84, 88}},
+			{.F, .Major, .Pop_Answer, {84, 81, 79}},
+			{.C, .Major, .Pop_Chorus, {84, 86, 88}},
+			{.G, .Major, .Pop_Answer, {86, 83, 79}},
+			{.F, .Major, .Pop_Chorus, {81, 83, 84}},
+			{.G, .Major, .Pop_Answer, {86, 83, 79}},
+
+			{.A, .Minor, .Pop_Answer, {84, 83, 81}},
+			{.F, .Major, .Pop_Answer, {81, 79, 77}},
+			{.C, .Major, .Pop_Verse, {79, 79, 81}},
+			{.G, .Major, .Pop_Verse, {83, 86, 83}},
+			{.F, .Major, .Pop_Answer, {84, 81, 77}},
+			{.D, .Minor, .Pop_Answer, {81, 77, 81}},
+			{.G, .Major, .Cadence, {86, 79, 83}},
+			{.C, .Major, .Final, {84}},
+		},
+	},
+	{
+		"Waltz at First Light", .Waltz, 138, 3,
+		{
+			{"A · Opening", "Lean on beat one. Play the other two beats lightly."},
+			{"A′ · Variation", "Let the phrase rise. Keep the two eighth notes light."},
+			{"B · Bridge", "Follow the melody into the minor key and hold the third note."},
+			{"A″ · Return", "Return to the first theme. Let the leading tone rise to the tonic."},
+		},
+		{
+			{.D, .Major, .Waltz_Turn, {78, 81, 86}},
+			{.A, .Dominant7, .Waltz_Answer, {85, 83, 81}},
+			{.B, .Minor, .Waltz_Turn, {83, 86, 81}},
+			{.Fs, .Minor, .Waltz_Answer, {78, 81, 85}},
+			{.G, .Major, .Waltz_Turn, {86, 83, 79}},
+			{.D, .Major, .Waltz_Answer, {78, 81, 86}},
+			{.E, .Minor, .Waltz_Turn, {88, 83, 79}},
+			{.A, .Dominant7, .Waltz_Answer, {81, 83, 85}},
+
+			{.D, .Major, .Waltz_Turn, {86, 81, 78}},
+			{.A, .Dominant7, .Waltz_Answer, {81, 83, 85}},
+			{.B, .Minor, .Waltz_Turn, {86, 88, 86}},
+			{.Fs, .Minor, .Waltz_Answer, {85, 81, 78}},
+			{.G, .Major, .Waltz_Turn, {79, 83, 86}},
+			{.D, .Major, .Waltz_Answer, {86, 81, 78}},
+			{.E, .Minor, .Waltz_Turn, {79, 83, 88}},
+			{.Fs, .Dominant7, .Waltz_Answer, {85, 83, 82}},
+
+			{.B, .Minor, .Waltz_Bridge, {83, 85, 86}},
+			{.Fs, .Dominant7, .Waltz_Bridge, {85, 83, 82}},
+			{.B, .Minor, .Waltz_Bridge, {83, 85, 86}},
+			{.E, .Minor, .Waltz_Bridge, {88, 86, 83}},
+			{.G, .Major, .Waltz_Turn, {79, 83, 86}},
+			{.E, .Minor, .Waltz_Bridge, {88, 86, 83}},
+			{.A, .Dominant7, .Waltz_Turn, {81, 79, 88}},
+			{.A, .Dominant7, .Waltz_Answer, {85, 83, 85}},
+
+			{.D, .Major, .Waltz_Turn, {78, 81, 86}},
+			{.A, .Dominant7, .Waltz_Answer, {85, 83, 81}},
+			{.B, .Minor, .Waltz_Turn, {83, 86, 81}},
+			{.Fs, .Minor, .Waltz_Answer, {78, 81, 85}},
+			{.G, .Major, .Waltz_Turn, {86, 83, 79}},
+			{.E, .Minor, .Waltz_Turn, {83, 79, 88}},
+			{.A, .Dominant7, .Waltz_Answer, {81, 79, 85}},
+			{.D, .Major, .Final, {86}},
+		},
+	},
+]
+
+@(private)
+written_phrase :: proc(lesson, step, shift: int) -> Phrase {
+	bar    := PIECES[lesson - len(LESSONS)].bars[step]
+	timing := RHYTHMS[bar.rhythm]
+	line   := bar.notes
+	signed_shift := (shift % OCTAVE + OCTAVE + 6) % OCTAVE - 6
+
+	for &note in line {
+		if note != 0 { note += signed_shift }
+	}
+
+	return {line, timing.onset, timing.release, timing.velocity}
+}

@@ -30,48 +30,111 @@ Recording :: struct {
 }
 
 @(private)
-recordings: [4][88][20]Recording
+Bank :: struct {
+	file: os.File,
+	ready, user_installed: bool,
+	recordings: [88][20]Recording,
+}
 
 @(private)
-ready: bool
+banks: [4]Bank
 
 @(default_calling_convention = "c", private)
 #foreign _ {
 	ivoire_bank_register :: proc(file: uintptr, file_size, offset: u64, frames: u32) -> u32 ---
-	ivoire_bank_discard :: proc() ---
+	ivoire_bank_mark :: proc() -> u32 ---
+	ivoire_bank_discard :: proc(mark: u32) ---
 	ivoire_bank_start :: proc() -> i32 ---
 	ivoire_bank_acquire :: proc(id, frame: u32, wait: i32, loan: ^u32) -> [^]i16 ---
 	ivoire_bank_release :: proc(loan: u32) ---
 }
 
 // Prime the attacks on the audio startup worker before publishing the instrument.
-open :: proc() -> bool {
+open :: proc(data: string) {
 	if sync.once_begin(&initialization) {
-		ready = open_banks()
+		open_banks(data)
 		sync.once_complete(&initialization)
 	}
-	return ready
+}
+
+ready :: proc() -> bool {
+	return sync.once_is_done(&initialization)
+}
+
+available :: proc(index: int) -> bool {
+	return sync.once_is_done(&initialization) && banks[index].ready
+}
+
+removable :: proc(index: int) -> bool {
+	return available(index) && banks[index].user_installed
 }
 
 @(private)
-open_banks :: proc() -> bool {
-	yamaha, have_yamaha := open_bank("IVOIRE_BANK", "ivoire.ivp")
-	if !have_yamaha do return false
-	vcsl, have_vcsl := open_bank("IVOIRE_VCSL", "ivoire-vcsl.ivp")
-	if have_vcsl && register_bank(yamaha, false) && register_bank(vcsl, true) && ivoire_bank_start() != 0 {
-		return true
+open_banks :: proc(data: string) {
+	executable, err := os.executable_path()
+	defer memory.free(executable)
+	supplied := ""
+	if err == .None {
+		separator := strings.last_index_any(executable, EXECUTABLE_SEPARATORS)
+		if separator >= 0 do supplied = executable[:separator + 1]
 	}
-	ivoire_bank_discard()
-	_ = os.close(yamaha)
-	if have_vcsl do _ = os.close(vcsl)
-	return false
+	load_bank(1, "IVOIRE_STEINWAY", "ivoire-steinway.ivp", "", supplied)
+	load_bank(0, "IVOIRE_BANK", "ivoire.ivp", data, supplied)
+	load_bank(2, "IVOIRE_KNIGHT", "ivoire-knight.ivp", data, supplied)
+	load_bank(3, "IVOIRE_KAWAI", "ivoire-kawai.ivp", data, supplied)
+	if ivoire_bank_mark() == 0 || ivoire_bank_start() != 0 do return
+
+	ivoire_bank_discard(0)
+
+	for &bank in banks {
+		if !bank.ready do continue
+		_ = os.close(bank.file)
+		bank.ready = false
+	}
 }
 
 @(private)
-register_bank :: proc(file: os.File, vcsl: bool) -> bool {
-	count := vcsl ?3: 1
-	storage: [INDEX_START + 3 * INDEX_SIZE]u8
-	header := storage[:INDEX_START + count * INDEX_SIZE]
+load_bank :: proc(index: int, variable, name, data, supplied: string) {
+	override := os.get_env(variable)
+	defer memory.free(override)
+	if override != "" {
+		_ = try_bank(index, override)
+		return
+	}
+	if data != "" {
+		candidate, err := strings.join([]string {data, name}, "/")
+		defer memory.free(candidate)
+		if err == .None && try_bank(index, candidate) {
+			banks[index].user_installed = true
+			return
+		}
+	}
+	if supplied != "" {
+		candidate, err := strings.join([]string {supplied, name}, "")
+		defer memory.free(candidate)
+		if err == .None do _ = try_bank(index, candidate)
+	}
+}
+
+@(private)
+try_bank :: proc(index: int, path: string) -> bool {
+	file, opened := open_file(path)
+	if !opened do return false
+	bank := &banks[index]
+	mark := ivoire_bank_mark()
+	if !register_bank(bank, file, index != 0) {
+		ivoire_bank_discard(mark)
+		_ = os.close(file)
+		return false
+	}
+	bank.file  = file
+	bank.ready = true
+	return true
+}
+
+@(private)
+register_bank :: proc(bank: ^Bank, file: os.File, vcsl: bool) -> bool {
+	header: [INDEX_START + INDEX_SIZE]u8
 
 	for at := 0; at < len(header); {
 		n, read_error := os.read(file, header[at:])
@@ -79,26 +142,24 @@ register_bank :: proc(file: os.File, vcsl: bool) -> bool {
 		at += n
 	}
 
-	if string(header[:4]) != (vcsl ?"IVP4": "IVP3") do return false
+	if string(header[:4]) != "IVP3" do return false
 	size, size_error := os.file_size(file)
 	if size_error != .None || size < i64(len(header)) do return false
 
-	for instrument in 0..<count {
-		for key in 0..<88 {
-			for layer in 0..<20 {
-				if key + 21 > 88 && layer >= 16 && layer < 19 do continue
-				if vcsl && layer == 19 do continue
-				at    := INDEX_START + instrument * INDEX_SIZE + key * KEY_SIZE + layer * ENTRY_SIZE
-				entry := transmute(^[6]i32) & header[at]
-				start, frames := int(entry[0]), int(entry[1])
-				rate, cents   := int(entry[2]), int(entry[3])
-				level, decay  := int(entry[4]), int(entry[5])
-				if start < len(header) || start % 4 != 0 || frames < 4 ||
-				rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(level) > 6000 || decay <= 0 do return false
-				id := ivoire_bank_register(os.fd(file), u64(size), u64(start), u32(frames))
-				if id == 0 do return false
-				recordings[instrument + (vcsl ?1:0)][key][layer] = {id, frames, rate, cents, level, decay}
-			}
+	for key in 0..<88 {
+		for layer in 0..<20 {
+			if key + 21 > 88 && layer >= 16 && layer < 19 do continue
+			if vcsl && layer == 19 do continue
+			at    := INDEX_START + key * KEY_SIZE + layer * ENTRY_SIZE
+			entry := transmute(^[6]i32) & header[at]
+			start, frames := int(entry[0]), int(entry[1])
+			rate, cents   := int(entry[2]), int(entry[3])
+			level, decay  := int(entry[4]), int(entry[5])
+			if start < len(header) || start % 4 != 0 || frames < 4 ||
+			rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(level) > 6000 || decay <= 0 do return false
+			id := ivoire_bank_register(os.fd(file), u64(size), u64(start), u32(frames))
+			if id == 0 do return false
+			bank.recordings[key][layer] = {id, frames, rate, cents, level, decay}
 		}
 	}
 
@@ -106,8 +167,7 @@ register_bank :: proc(file: os.File, vcsl: bool) -> bool {
 }
 
 recording :: proc "contextless" (instrument, key, layer: int) -> Recording {
-	if !sync.once_is_done(&initialization) || !ready do return {}
-	return recordings[instrument][key - 21][layer]
+	return banks[instrument].recordings[key - 21][layer]
 }
 
 acquire :: proc(id: u32, frame: int, wait: bool, loan: ^u32) -> [^]i16 {
@@ -116,23 +176,4 @@ acquire :: proc(id: u32, frame: int, wait: bool, loan: ^u32) -> [^]i16 {
 
 release :: proc(loan: u32) {
 	if loan != 0 do ivoire_bank_release(loan)
-}
-
-@(private)
-open_bank :: proc(variable, name: string) -> (os.File, bool) {
-	override := os.get_env(variable)
-	if len(override) != 0 {
-		defer memory.free(override)
-		return open_file(override)
-	}
-
-	executable, executable_error := os.executable_path()
-	if executable_error != .None do return {}, false
-	defer memory.free(executable)
-	separator := strings.last_index_any(executable, EXECUTABLE_SEPARATORS)
-	if separator < 0 do return {}, false
-	bank_path, path_error := strings.join([]string {executable[:separator + 1], name}, "")
-	if path_error != .None do return {}, false
-	defer memory.free(bank_path)
-	return open_file(bank_path)
 }

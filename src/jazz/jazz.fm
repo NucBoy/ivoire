@@ -45,17 +45,19 @@ lesson_count :: proc() -> int {
 
 title :: proc(lesson: int) -> string {
 	if lesson < 0 || lesson >= lesson_count() do return ""
+	if is_piece(lesson) do return PIECES[lesson - len(LESSONS)].title
 	return LESSONS[lesson].title
 }
 
 count :: proc(lesson: int) -> int {
 	if lesson < 0 || lesson >= lesson_count() do return 0
+	if is_piece(lesson) do return PIECE_BARS
 	return LESSONS[lesson].count
 }
 
 uses_sharps :: proc(lesson, transpose: int) -> bool {
 	if lesson < 0 || lesson >= LESSON_COUNT do return false
-	first := LESSONS[lesson].steps[0]
+	first := score_step(lesson, 0)
 	if first.quality != .Major do return false
 	key := (int(first.root) + transpose % OCTAVE + OCTAVE) % OCTAVE
 	return key == 7 || key == 2 || key == 9 || key == 4 || key == 11 || key == 6
@@ -64,15 +66,45 @@ uses_sharps :: proc(lesson, transpose: int) -> bool {
 chord :: proc(lesson: int, step: int, transpose: int) -> Chord {
 	if step < 0 || step >= count(lesson) do return {}
 	shift  := (transpose % OCTAVE + OCTAVE) % OCTAVE
-	entry  := LESSONS[lesson].steps[step]
+	entry  := score_step(lesson, step)
 	root   := (int(entry.root) + shift) % OCTAVE
 	symbol := SYMBOLS[entry.quality][root]
-	if uses_sharps(lesson, transpose) {
+	if uses_sharps(lesson, transpose) && (entry.quality == .Major || entry.quality == .Minor) {
 		major :: [12]string {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
 		minor :: [12]string {"Cm", "C#m", "Dm", "D#m", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "A#m", "Bm"}
 		symbol = entry.quality == .Major ?major[root]: minor[root]
 	}
 	return {symbol, entry.function, entry.tip, VOICINGS[lesson][shift][step]}
+}
+
+// Derive the staff letter from the chord degree, even for an altered tone.
+spell_tone :: proc(lesson, step, transpose, note: int) -> (position, alteration: int, ok: bool) {
+	symbol := chord(lesson, step, transpose).symbol
+	if symbol == "" { return }
+	entry := score_step(lesson, step)
+	root  := (int(entry.root) + transpose % OCTAVE + OCTAVE) % OCTAVE
+	letters :: "CDEFGAB"
+	natural :: [7]int {0, 2, 4, 5, 7, 9, 11}
+	root_letter := 0
+
+	for letter, index in letters {
+		if u8(letter) == symbol[0] { root_letter = index; break }
+	}
+
+	semitones := (note % OCTAVE - root + OCTAVE) % OCTAVE
+	degrees   := [4]int {0, 2, 4, 6}
+	if entry.quality == .Dominant_Sharp11 { degrees[2] = 3 }
+	if entry.quality == .Sixth { degrees[3] = 5 }
+
+	for interval, voice in INTERVALS[entry.quality] {
+		if interval != semitones { continue }
+		letter    := (root_letter + degrees[voice]) % len(letters)
+		alteration = (note % OCTAVE - natural[letter] + OCTAVE + 6) % OCTAVE - 6
+		position   = ((note - alteration) / OCTAVE - 5) * len(letters) + letter
+		return position, alteration, true
+	}
+
+	return
 }
 
 contains :: proc(c: Chord, note: int) -> bool {
@@ -108,21 +140,24 @@ matches :: proc(c: Chord, held: [128]bool) -> bool {
 }
 
 @(private)
-Voicing_Table :: [len(LESSONS)][OCTAVE][LESSON_STEPS][4]int
+Voicing_Table :: [LESSON_COUNT][OCTAVE][PIECE_BARS][4]int
 
 @(private)
 build_voicings :: proc() -> Voicing_Table {
 	table: Voicing_Table
 
-	for lesson, lesson_index in LESSONS {
-		for shift in 0..<OCTAVE {
-			previous := [4]int {63, 66, 69, 72}
+	for lesson in 0..<LESSON_COUNT {
+		low, high := KEY_LOW, KEY_HIGH
+		if is_piece(lesson) { low, high = 54, PIECE_HARMONY_LIMIT - 1 }
 
-			for step in 0..<lesson.count {
-				entry   := lesson.steps[step]
+		for shift in 0..<OCTAVE {
+			previous := [4]int {low + 3, low + 6, low + 9, low + 12}
+
+			for step in 0..<count(lesson) {
+				entry   := score_step(lesson, step)
 				root    := (int(entry.root) + shift) % OCTAVE
-				previous = closest_voicing(root, INTERVALS[entry.quality], previous)
-				table[lesson_index][shift][step] = previous
+				previous = closest_voicing(root, INTERVALS[entry.quality], previous, low, high)
+				table[lesson][shift][step] = previous
 			}
 		}
 	}
@@ -131,14 +166,14 @@ build_voicings :: proc() -> Voicing_Table {
 }
 
 @(private)
-closest_voicing :: proc(root: int, intervals: [4]int, previous: [4]int) -> [4]int {
+closest_voicing :: proc(root: int, intervals: [4]int, previous: [4]int, low, high: int) -> [4]int {
 	best: [4]int
-	best_distance := len(previous) * (KEY_HIGH - KEY_LOW) + 1
+	best_distance := len(previous) * (high - low) + 1
 	voices        := intervals[3] < 0 ?3: 4
 
 	for inversion in 0..<voices {
 		bass_interval := intervals[inversion]
-		bass := KEY_LOW + (root + bass_interval - KEY_LOW % OCTAVE + OCTAVE) % OCTAVE
+		bass := low + (root + bass_interval - low % OCTAVE + OCTAVE) % OCTAVE
 		candidate: [4]int
 		distance := 0
 
@@ -152,7 +187,7 @@ closest_voicing :: proc(root: int, intervals: [4]int, previous: [4]int) -> [4]in
 			distance += delta
 		}
 
-		if candidate[voices - 1] <= KEY_HIGH && distance < best_distance {
+		if candidate[voices - 1] <= high && distance < best_distance {
 			best = candidate
 			best_distance = distance
 		}

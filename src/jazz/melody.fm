@@ -11,7 +11,10 @@ Phrase :: struct {
 @(private)
 MELODY_CENTER :: MELODY_LOW + 5
 
-lesson_phrase :: proc(chord: Chord, shift: int) -> Phrase {
+lesson_phrase :: proc(lesson, step, shift: int) -> Phrase {
+	if step < 0 || step >= count(lesson) { return {} }
+	if is_piece(lesson) { return written_phrase(lesson, step, shift) }
+	chord := chord(lesson, step, 0)
 	return {study_melody(chord, shift), {0, 80, 160}, {80, 160, 240}, {94, 94, 94}}
 }
 

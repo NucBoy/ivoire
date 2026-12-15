@@ -92,7 +92,7 @@ note_frequency :: proc(note: int) -> f64 {
 
 start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	if note < 0 || note >= MIDI_NOTES || velocity < 1 || velocity > 127 do return
-	if instrument < 0 || instrument > KAWAI do return
+	if !instrument_available(instrument) do return
 	voice: ^Voice
 	quietest := f32(1e8)
 
@@ -147,7 +147,7 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 		return
 	}
 
-	timbre    := &TIMBRES[instrument - 1]
+	timbre    := &TIMBRES[instrument - RHODES]
 	frequency := note_frequency(note)
 	voice.attack_step   = 1.0 / (timbre.attack_seconds * SAMPLE_RATE)
 	voice.release_decay = math.exp_f64(-5.0 / (timbre.release_seconds * SAMPLE_RATE))

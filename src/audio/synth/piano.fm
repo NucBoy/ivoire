@@ -4,6 +4,8 @@
 #import "std:math"
 
 YAMAHA :: 0
+RHODES :: 1
+ORGAN :: 2
 STEINWAY :: 3
 KNIGHT :: 4
 KAWAI :: 5
@@ -25,8 +27,37 @@ Piano_Reader :: struct {
 @(private)
 STRIKES :: [16]int {26, 32, 37, 42, 47, 52, 58, 64, 71, 79, 87, 95, 103, 111, 119, 127}
 
-open_piano :: proc() -> bool {
-	return bank.open()
+open_piano :: proc(data: string = "") {
+	bank.open(data)
+}
+
+pianos_ready :: proc() -> bool {
+	return bank.ready()
+}
+
+instrument_available :: proc(instrument: int) -> bool {
+	switch instrument {
+	case RHODES, ORGAN:
+		return true
+	case YAMAHA, STEINWAY, KNIGHT, KAWAI:
+		return bank.available(bank_index(instrument))
+	case:
+		return false
+	}
+}
+
+instrument_removable :: proc(instrument: int) -> bool {
+	switch instrument {
+	case YAMAHA, KNIGHT, KAWAI:
+		return bank.removable(bank_index(instrument))
+	case:
+		return false
+	}
+}
+
+@(private)
+bank_index :: proc(instrument: int) -> int {
+	return instrument == YAMAHA ?0: instrument - STEINWAY + 1
 }
 
 // The velocity map can share a recording between several bands.
@@ -34,8 +65,7 @@ open_piano :: proc() -> bool {
 @(private)
 take :: proc(instrument, note, layer: int) -> Piano_Playback {
 	key       := clamp(note, 21, 108)
-	index     := instrument == YAMAHA ?0: instrument - STEINWAY + 1
-	recording := bank.recording(index, key, layer)
+	recording := bank.recording(bank_index(instrument), key, layer)
 	if recording.id == 0 do return {}
 	pitch := f64(note - key) / 12 + f64(recording.cents) / 1200
 	return {

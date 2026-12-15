@@ -3,7 +3,9 @@
 #module audio
 
 #import "../midi"
+#import "std:memory"
 #import "std:sync"
+#import "trame:platform"
 #import "metronome"
 #import "synth"
 
@@ -38,7 +40,10 @@ command_storage: [COMMAND_COUNT]Command
 commands: sync.Spsc_Ring(Command)
 
 @(private)
-current_instrument: Atomic(i32)
+current_instrument: Atomic(i32) = synth.RHODES
+
+@(private)
+worker_failed: Atomic(bool)
 
 @(private)
 current_volume: Atomic(i32) = 80
@@ -60,6 +65,7 @@ start :: proc() {
 			commands, _ = sync.spsc_make(command_storage[:])
 			lifecycle.store(.Starting, .Release)
 			if !start_worker() {
+				worker_failed.store(true, .Release)
 				lifecycle.store(.Idle, .Release)
 			}
 			return
@@ -88,13 +94,35 @@ available :: proc() -> bool {
 	return lifecycle.load(.Acquire) == .Running
 }
 
+// The bank list is independent of the audio device.
+instruments_ready :: proc() -> bool {
+	return synth.pianos_ready() || worker_failed.load(.Acquire)
+}
+
+instrument_available :: proc(instrument: int) -> bool {
+	return synth.instrument_available(instrument)
+}
+
+instrument_removable :: proc(instrument: int) -> bool {
+	return synth.instrument_removable(instrument)
+}
+
+// Use the worker in the live app even when there is no sound device.
+prepare_instruments :: proc() {
+	if synth.pianos_ready() do return
+	data := platform.user_dir(.Data, "ivoire", context.allocator)
+	defer memory.free(data)
+	synth.open_piano(data)
+}
+
 demo_running :: proc(id: u64) -> bool {
 	state := lifecycle.load(.Acquire)
 	return id == demo_generation.load(.Acquire) && (state == .Starting || state == .Running || state == .Restarting)
 }
 
 configure :: proc(instrument: int, volume: int) {
-	current_instrument.store(i32(clamp(instrument, synth.YAMAHA, synth.KAWAI)), .Release)
+	selected := instrument_available(instrument) ?instrument: synth.RHODES
+	current_instrument.store(i32(selected), .Release)
 	current_volume.store(i32(clamp(volume, 0, 100)), .Relaxed)
 }
 
@@ -159,8 +187,9 @@ apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_genera
 run_worker :: proc() {
 	for {
 		if lifecycle.load(.Acquire) == .Starting {
+			prepare_instruments()
 			stream: Audio_Stream
-			if synth.open_piano() && open_stream(&stream) {
+			if lifecycle.load(.Acquire) == .Starting && open_stream(&stream) {
 				play_stream(&stream)
 				close_stream(&stream)
 			}

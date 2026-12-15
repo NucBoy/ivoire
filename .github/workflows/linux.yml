@@ -17,27 +17,22 @@ jobs:
       - uses: actions/checkout@v4
       - uses: sachahjkl/deployment-actions/.github/actions/setup-nix@v6.2.0
       - uses: actions/cache@v6
-        id: banks
+        id: steinway
         with:
-          path: ${{ runner.temp }}/ivoire-banks
-          key: ivoire-banks-linux-${{ hashFiles('flake.nix') }}
-      - name: Restore audio banks to the Nix store
-        if: steps.banks.outputs.cache-hit == 'true'
-        run: |
-          for bank in ivoire.ivp ivoire-vcsl.ivp; do
-            nix-store --add-fixed sha256 "$RUNNER_TEMP/ivoire-banks/$bank"
-          done
+          path: ${{ runner.temp }}/ivoire-steinway.ivp
+          key: ivoire-steinway-linux-${{ hashFiles('flake.nix') }}
+      - name: Restore the Steinway bank to the Nix store
+        if: steps.steinway.outputs.cache-hit == 'true'
+        run: nix-store --add-fixed sha256 "$RUNNER_TEMP/ivoire-steinway.ivp"
       - name: Test with software Vulkan and package the piano
         run: |
           nix flake check --no-write-lock-file
           nix develop --no-write-lock-file -c ./build.sh package
-      - name: Save audio banks for the CI cache
-        if: steps.banks.outputs.cache-hit != 'true'
+      - name: Save the Steinway bank for the CI cache
+        if: steps.steinway.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "$RUNNER_TEMP/ivoire-banks"
           nix develop --no-write-lock-file -c sh -e <<'SH'
-          cp --reflink=auto "$IVOIRE_BANK" "$RUNNER_TEMP/ivoire-banks/ivoire.ivp"
-          cp --reflink=auto "$IVOIRE_VCSL" "$RUNNER_TEMP/ivoire-banks/ivoire-vcsl.ivp"
+          cp --reflink=auto "$IVOIRE_STEINWAY" "$RUNNER_TEMP/ivoire-steinway.ivp"
           SH
       - uses: actions/upload-artifact@v4
         with:

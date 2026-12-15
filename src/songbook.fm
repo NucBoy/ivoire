@@ -172,7 +172,7 @@ paint_book :: proc(x, y, height: int) {
 		search_label(v.x + 40, row + 9, author == "" ?422: 250, 16, selected ?wine: ink, song(id), selected, hover)
 		if author != "" { search_label(v.x + 300, row + 10, 162, 14, quiet, author) }
 		speed, beats, unit, _ := library.song_details(id)
-		suggested := library.tempo(id - jazz.lesson_count()) == 0
+		suggested := !jazz.is_piece(id) && library.tempo(id - jazz.lesson_count()) == 0
 		center_label(v.x + 469, row, 82, ROW_HEIGHT, 14, quiet, fmt.temp("{}{} bpm", suggested ?"≈": "", speed))
 		center_label(v.x + 554, row, 50, ROW_HEIGHT, 14, quiet, fmt.temp("{}/{}", beats, unit))
 	}
@@ -199,19 +199,21 @@ paint_book :: proc(x, y, height: int) {
 	info := i18n.tr("↑ ↓  Select     Enter  Open")
 	if library.total() == 0 { info = i18n.tr("Drop an iReal Pro HTML file anywhere in the window.") }
 	private_server := library.private_available()
-	width  := private_server ?156: 212
+	width  := private_server ?122: 156
 	stride := width + 12
 	if hover_help != "" { info = hover_help }
 	if inside(v.x, footer + 41, width, 34) { info = i18n.tr("Ctrl+O  Choose a file or drop it into the window.") }
 	if inside(v.x + stride, footer + 41, width, 34) { info = i18n.tr("Ctrl+L  Choose songs to download.") }
+	if inside(v.x + 2 * stride, footer + 41, width, 34) { info = i18n.tr("Ctrl+P  Download piano sounds.") }
 	if inside(v.x + 660 - width, footer + 41, width, 34) { info = i18n.tr("Ctrl+M  Choose imported songs to remove.") }
 	if tag_error { info = i18n.tr("Could not save favorites and tags.") }
 	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
 	center_label(v.x + 125, footer + 5, 535, 30, 15, quiet, fit_label(info, 531, 15))
-	review_button(v.x, footer + 41, width, private_server ?i18n.tr("Import iReal…"): i18n.tr("Import iReal HTML…"), .Pick)
-	review_button(v.x + stride, footer + 41, width, i18n.tr("Online catalog"), .Online)
-	if private_server { review_button(v.x + 2 * stride, footer + 41, width, i18n.tr("Personal server"), .Private) }
-	review_button(v.x + 660 - width, footer + 41, width, i18n.tr("Manage imports"), .Manage)
+	review_button(v.x, footer + 41, width, i18n.tr("Import iReal…"), .Pick)
+	review_button(v.x + stride, footer + 41, width, private_server ?i18n.tr("Catalog"): i18n.tr("Online catalog"), .Online)
+	review_button(v.x + 2 * stride, footer + 41, width, i18n.tr("Piano sounds"), .Pianos)
+	if private_server { review_button(v.x + 3 * stride, footer + 41, width, i18n.tr("Server"), .Private) }
+	review_button(v.x + 660 - width, footer + 41, width, private_server ?i18n.tr("Manage"): i18n.tr("Manage imports"), .Manage)
 	if facets != {} || category_choice != .All {
 		review_button(x + 242, y + 17, 160, i18n.tr("Clear filters"), .Reset)
 	}

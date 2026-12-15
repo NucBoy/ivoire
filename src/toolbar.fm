@@ -87,14 +87,18 @@ rail_mark :: proc(x, y: int, text: string) {
 voice_register :: proc(y: int) {
 	x :: REGISTER_X
 	width :: REGISTER_WIDTH
-	other_width :: (width - PIANO_KEY_WIDTH) / 2
 	rect(x - 2, y + 13, width + 4, 36, 4, 0x130c07)
-	piano := pianos[p.piano_choice]
-	paint_voice_stop(x, y, PIANO_KEY_WIDTH, i18n.tr(piano.name),
-		p.instrument == piano.instrument, selector = true)
+	piano_width := 0
+	if len(piano_choices) != 0 {
+		piano_width = PIANO_KEY_WIDTH
+		piano      := pianos[p.piano_choice]
+		paint_voice_stop(x, y, piano_width, i18n.tr(piano.name),
+			p.instrument == piano.instrument, selector = true)
+	}
+	other_width := (width - piano_width) / len(other_voices)
 
 	for voice, index in other_voices {
-		left := x + PIANO_KEY_WIDTH + index * other_width
+		left := x + piano_width + index * other_width
 		paint_voice_stop(left, y, other_width, i18n.tr(voice.name), p.instrument == voice.instrument)
 		region(left, y + 14, other_width, 34, .Voice, voice.instrument)
 	}

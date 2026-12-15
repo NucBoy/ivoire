@@ -15,12 +15,17 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, scratch: Allocator)
 		if figure[0].voicings != nil || figure[3].voicings != nil { break }
 		if figure[1].voicings == nil || figure[2].voicings == nil { break }
 		if figure[1].voicings[0].symbol != "Bb" || figure[2].voicings[0].symbol != "F" { break }
-		if figure[0].bar_offset != 0 { break }
+		matching := true
 
 		for cell, j in figure {
-			if cell.meter != (Meter { 4, 4 }) || cell.beats != ([4]f64 { 2, 2, 1, 3 })[j] { return steps }
+			if cell.meter != (Meter { 4, 4 }) || cell.beats != ([4]f64 { 2, 2, 1, 3 })[j] ||
+			cell.bar_offset != ([4]f64 {0, 2, 0, 1})[j] {
+				matching = false
+				break
+			}
 		}
 
+		if !matching { break }
 		count += 1
 	}
 
@@ -53,7 +58,14 @@ response_shift :: proc(shift: int) -> int {
 response_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
 	ending := songs[id].steps[step].anticipation > 0
 	note   := (ending ?69: 67) + response_shift(shift)
-	return {{note, 0, 0}, {0, 240, 240}, {ending ?127: 208, 240, 240}, {ending ?89: 83, 0, 0}}
+	return {{note, 0, 0}, {0, 240, 240}, {response_gate(id, step), 240, 240}, {ending ?89: 83, 0, 0}}
+}
+
+response_gate :: proc(id, step: int) -> int {
+	if step < 0 || step >= count(id) { return 0 }
+	cell := songs[id].steps[step]
+	if !cell.response { return 0 }
+	return cell.anticipation > 0 ?127: 208
 }
 
 has_call :: proc(id, step: int) -> bool {

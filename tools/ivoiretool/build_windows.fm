@@ -12,12 +12,12 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 		_ = os.write_standard_error("La commande site exige Linux.\n")
 		return false
 	}
-	banks, ok := audio_banks()
+	bank, ok := audio_bank()
 	if !ok { return false }
 	if !prepare_windows(trame) { return false }
-	if args[0] == "package" { return package_windows(trame, banks[:]) }
+	if args[0] == "package" { return package_windows(trame, bank) }
 	if !build_windows(trame, PROGRAM, release = args[0] == "test-distribution") { return false }
-	if !stage_windows_banks(banks[:], "build") { return false }
+	if !stage_windows_bank(bank, "build") { return false }
 	switch args[0] {
 	case "test", "test-distribution":
 		return test(trame)
@@ -97,34 +97,28 @@ test_audio_windows :: proc(trame: string) -> bool {
 	return execute(plan.compile_cmd) && execute(plan.link_cmd) && execute({program})
 }
 
-stage_windows_banks :: proc(banks: []Audio_Bank, directory: string) -> bool {
+stage_windows_bank :: proc(bank, directory: string) -> bool {
 	stage := os.make_directory_temp("build", ".ivoire-bank-*", context.temp_allocator) or err {
 		_ = os.write_standard_error(fmt.temp("Dossier temporaire de la banque audio : {}.\n", err))
 		return false
 	}
 	defer os.remove_all(stage)
 
-	for bank in banks {
-		temporary_bank := fmt.temp("{}/{}", stage, bank.name)
-		if err := os.copy_file(bank.source, temporary_bank); err != .None {
-			_ = os.write_standard_error(fmt.temp("{} : copie impossible ({}).\n", bank.source, err))
-			return false
-		}
+	temporary_bank := fmt.temp("{}/{}", stage, STEINWAY_FILE)
+	if err := os.copy_file(bank, temporary_bank); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : copie impossible ({}).\n", bank, err))
+		return false
 	}
-
-	for bank in banks {
-		temporary_bank := fmt.temp("{}/{}", stage, bank.name)
-		destination    := fmt.temp("{}/{}", directory, bank.name)
-		if err := os.rename(temporary_bank, destination); err != .None {
-			_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", destination, err))
-			return false
-		}
+	destination := fmt.temp("{}/{}", directory, STEINWAY_FILE)
+	if err := os.rename(temporary_bank, destination); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", destination, err))
+		return false
 	}
 
 	return true
 }
 
-package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
+package_windows :: proc(trame, bank: string) -> bool {
 	name :: "ivoire-windows-x86_64"
 	archive :: "build/" + name + ".zip"
 	formula_root := os.get_env("FORMULA_ROOT", context.temp_allocator)
@@ -143,7 +137,7 @@ package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
 		return false
 	}
 	if !build_windows(trame, fmt.temp("{}/ivoire.exe", directory), release = true) { return false }
-	if !stage_windows_banks(banks, directory) { return false }
+	if !stage_windows_bank(bank, directory) { return false }
 	files := [][2]string {
 		{"tools/ivoiretool/README-windows.md", "README.md"},
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},

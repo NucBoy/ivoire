@@ -1,10 +1,19 @@
 #module jazz
 
-Category :: enum int { All, Studies, Jazz, Pop, Classical, Uncategorized }
-LESSON_COUNT :: len(LESSONS)
+Category :: enum int { All, Studies, Jazz, Pop, Classical, Bossa_Nova, Waltz, Uncategorized }
+LESSON_COUNT :: len(LESSONS) + len(PIECES)
+
+is_piece :: proc(lesson: int) -> bool {
+	return lesson >= len(LESSONS) && lesson < LESSON_COUNT
+}
+
+is_excerpt :: proc(lesson: int) -> bool {
+	return !is_piece(lesson) && (category(lesson) == .Jazz || category(lesson) == .Classical)
+}
 
 category :: proc(lesson: int) -> Category {
 	if lesson < 0 || lesson >= lesson_count() { return .Uncategorized }
+	if is_piece(lesson) { return PIECES[lesson - len(LESSONS)].category }
 	return LESSONS[lesson].category
 }
 
@@ -69,7 +78,7 @@ LESSONS :: Lesson.[
 		}, {8, 8, 4, 4, 8}},
 	{.Jazz, "All of Me — opening, bars 1–8", 142, 4, {
 			{.C, .Major7, "Imaj7 · tonic", "The first two bars establish the major key."},
-			{.E, .Dominant7, "V7/vi · secondary dominant", "This dominant leads to another dominant on the sixth scale degree."},
+			{.E, .Dominant7, "V7/V7/ii · dominant chain", "The first dominant leads to a second one. The second resolves to ii."},
 			{.A, .Dominant7, "V7/ii · secondary dominant", "The third rises to the root of the ii chord."},
 			{.D, .Minor7, "ii7 · predominant", "The progression resolves to the minor ii chord, which sets up the next phrase."},
 		}, {8, 8, 8, 8}},
@@ -94,7 +103,7 @@ LESSONS :: Lesson.[
 			{.C, .Major, "I · home", "Play the three notes together. Count to four."},
 			{.G, .Major, "V · dominant", "Keep the common note and move the other two."},
 			{.A, .Minor, "vi · relative minor", "Move each voice up one scale step."},
-			{.F, .Major, "IV · return", "Keep two notes in place as the loop turns."},
+			{.F, .Major, "IV · return", "Keep the common note when you return to the tonic."},
 		}, {4, 4, 4, 4}},
 	{.Classical, "Pachelbel — Canon in D", 64, 8, {
 			{.D, .Major, "I · tonic", "Follow the bass pattern through eight chords."},
@@ -110,10 +119,35 @@ LESSONS :: Lesson.[
 
 tempo :: proc(lesson: int) -> int {
 	if lesson < 0 || lesson >= lesson_count() { return 0 }
+	if is_piece(lesson) { return PIECES[lesson - len(LESSONS)].tempo }
 	return LESSONS[lesson].tempo
+}
+
+meter :: proc(lesson: int) -> int {
+	if is_piece(lesson) { return PIECES[lesson - len(LESSONS)].meter }
+	return 4
 }
 
 beats :: proc(lesson, step: int) -> int {
 	if step < 0 || step >= count(lesson) { return 4 }
+	if is_piece(lesson) { return meter(lesson) }
 	return LESSONS[lesson].beats[step]
+}
+
+bar_offset :: proc(lesson, step: int) -> int {
+	if is_piece(lesson) { return 0 }
+	offset := 0
+
+	for previous in 0..<step { offset += beats(lesson, previous) }
+
+	return offset % meter(lesson)
+}
+
+@(private)
+score_step :: proc(lesson, step: int) -> Step {
+	if !is_piece(lesson) { return LESSONS[lesson].steps[step] }
+	piece   := lesson - len(LESSONS)
+	measure := PIECES[piece].bars[step]
+	section := PIECES[piece].sections[step / (PIECE_BARS / len(PIECES[0].sections))]
+	return {measure.root, measure.quality, section.name, section.tip}
 }

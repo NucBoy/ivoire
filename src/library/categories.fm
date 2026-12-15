@@ -35,6 +35,8 @@ category_name :: proc(category: Category) -> string {
 	case .Jazz: return "Jazz"
 	case .Pop: return "Pop"
 	case .Classical: return "Classical"
+	case .Bossa_Nova: return "Bossa nova"
+	case .Waltz: return "Waltz"
 	case .Uncategorized: return "Uncategorized"
 	}
 	if !ready() || int(category) < 0 || int(category) >= len(categories) do return ""
@@ -56,6 +58,8 @@ import_category :: proc(name: string, names: ^collections.Map(string, Category),
 	if strings.ascii_equal_fold(name, "Jazz 1400") || strings.ascii_equal_fold(name, "Jazz") do return .Jazz, true
 	if strings.ascii_equal_fold(name, "Pop") do return .Pop, true
 	if strings.ascii_equal_fold(name, "Classical") do return .Classical, true
+	if strings.ascii_equal_fold(name, "Bossa nova") do return .Bossa_Nova, true
+	if strings.ascii_equal_fold(name, "Waltz") do return .Waltz, true
 	if category, ok := collections.get(names, name); ok do return category, true
 	saved, err := strings.clone(name, allocator)
 	if err != .None do return .Uncategorized, false

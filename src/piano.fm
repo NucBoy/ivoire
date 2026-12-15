@@ -9,6 +9,7 @@
 #import "osc"
 #import "takefile"
 #import "trame:i18n"
+fmt :: #import "std:format"
 
 Mode :: enum { Idle, Record, Replay, Example, Sequence }
 Hand :: audio.Demo_Hand
@@ -54,8 +55,9 @@ key_name :: proc(index: int) -> string {
 }
 
 init_piano :: proc() {
-	p.instrument = pianos[0].instrument
-	p.volume     = 72
+	p.instrument = other_voices[0].instrument
+	if len(piano_choices) != 0 { p.piano_choice = piano_choices[0] }
+	p.volume = 72
 	set_lesson_tempo(p.lesson)
 	p.boot = now_ms()
 	if headless { return }
@@ -105,8 +107,7 @@ melody :: proc(step: int) -> jazz.Melody {
 
 phrase :: proc(step: int) -> jazz.Phrase {
 	if p.lesson < jazz.lesson_count() {
-		// Choose notes before voicing changes can reorder the chord on transposition.
-		return jazz.lesson_phrase(chart_at(step, 0), p.shift)
+		return jazz.lesson_phrase(p.lesson, step, p.shift)
 	}
 	n := steps()
 	if step < 0 || step >= n { return {} }
@@ -131,23 +132,21 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 	chord := lesson_chord(request.lesson, step, request.shift)
 	cell  := audio.Demo_Step {harmony = chord.notes, beats = 4, beat_unit = 4, quarters = 4}
 	if !request.imported {
-		if request.loop {
-			cell.quarters = f64(jazz.beats(request.lesson, step))
-			offset       := 0
-
-			for previous in 0..<step { offset += jazz.beats(request.lesson, previous) }
-
-			cell.bar_offset = f64(offset % 4)
+		cell.beats = jazz.meter(request.lesson)
+		if request.loop || jazz.is_piece(request.lesson) {
+			cell.quarters   = f64(jazz.beats(request.lesson, step))
+			cell.bar_offset = f64(jazz.bar_offset(request.lesson, step))
 		}
 		if request.hand != .Left {
-			cell.phrase = jazz.lesson_phrase(jazz.chord(request.lesson, step, 0), request.shift)
+			cell.phrase = jazz.lesson_phrase(request.lesson, step, request.shift)
 		}
 		return cell
 	}
 	id := request.lesson - jazz.lesson_count()
 	cell.quarters, cell.bar_offset, _ = library.performance(id, step)
-	cell.beats     = max(1, library.meter_at(id, step))
-	cell.beat_unit = max(1, library.meter_denominator_at(id, step))
+	cell.harmony_gate = library.response_gate(id, step)
+	cell.beats        = max(1, library.meter_at(id, step))
+	cell.beat_unit    = max(1, library.meter_denominator_at(id, step))
 	if request.hand != .Left && (!library.is_rest(id, step) || library.has_call(id, step)) {
 		cell.phrase = imported_phrase(id, step, request.count, request.shift)
 	}
@@ -155,7 +154,8 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 }
 
 workshop_meter :: proc() -> int {
-	if p.free || p.lesson < jazz.lesson_count() { return 4 }
+	if p.free { return 4 }
+	if p.lesson < jazz.lesson_count() { return jazz.meter(p.lesson) }
 	meter := library.meter_at(p.lesson - jazz.lesson_count(), p.step)
 	return meter > 0 ?meter: 4
 }
@@ -170,7 +170,7 @@ update_metronome :: proc() {
 }
 
 set_lesson_tempo :: proc(lesson: int) {
-	p.suggested_tempo = true
+	p.suggested_tempo = !jazz.is_piece(lesson)
 	tempo := jazz.tempo(lesson)
 	if lesson >= jazz.lesson_count() {
 		id   := lesson - jazz.lesson_count()
@@ -182,7 +182,11 @@ set_lesson_tempo :: proc(lesson: int) {
 }
 
 song :: proc(id: int) -> string {
-	if id < jazz.lesson_count() { return i18n.tr(jazz.title(id)) }
+	if id < jazz.lesson_count() {
+		title := i18n.tr(jazz.title(id))
+		if jazz.is_excerpt(id) { return fmt.temp(i18n.tr("{} · excerpt"), title) }
+		return title
+	}
 	return library.title(id - jazz.lesson_count())
 }
 

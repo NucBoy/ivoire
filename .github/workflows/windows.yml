@@ -17,11 +17,9 @@ jobs:
     timeout-minutes: 40
     env:
       TRAME: build/trame-src
-      BANK_URL: https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire.ivp
-      VCSL_URL: https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire-vcsl.ivp
-      # Use the same hashes as the Nix flake.
-      BANK_SHA256: '61d66077dbe90da7ca329a340bcc676864244f63442bc7dd71c41aa1f3872d9e'
-      VCSL_SHA256: '43640df28ed3a1badbefcb9cfd5747469b00207962ed0ab8dc14f27d068b8dfd'
+      STEINWAY_URL: https://github.com/sachahjkl/ivoire/releases/download/flac-2/ivoire-steinway.ivp
+      # Use the same hash as the Nix flake.
+      STEINWAY_SHA256: '622fee71c9d171b70031debca0198721dde772720c380aa242a92e5bd71e236d'
     steps:
       - uses: actions/checkout@v4
 
@@ -53,33 +51,25 @@ jobs:
 
       - uses: actions/cache@v6
         with:
-          path: |
-            ${{ runner.temp }}/ivoire.ivp
-            ${{ runner.temp }}/ivoire-vcsl.ivp
-          key: ivoire-banks-windows-${{ env.BANK_SHA256 }}-${{ env.VCSL_SHA256 }}
+          path: ${{ runner.temp }}/ivoire-steinway.ivp
+          key: ivoire-steinway-windows-${{ env.STEINWAY_SHA256 }}
 
-      - name: Fetch and verify the audio banks
+      - name: Fetch and verify the Steinway bank
         shell: pwsh
         run: |
-          $banks = @(
-            @{ Name = 'ivoire.ivp'; Variable = 'IVOIRE_BANK'; Url = $env:BANK_URL; Hash = $env:BANK_SHA256 }
-            @{ Name = 'ivoire-vcsl.ivp'; Variable = 'IVOIRE_VCSL'; Url = $env:VCSL_URL; Hash = $env:VCSL_SHA256 }
-          )
-          foreach ($bank in $banks) {
-            $path = Join-Path $env:RUNNER_TEMP $bank.Name
-            $valid = (Test-Path -LiteralPath $path -PathType Leaf) -and
-              ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $bank.Hash)
-            if (-not $valid) {
-              $download = "$path.download"
-              curl.exe -fL --retry 3 --output $download $bank.Url
-              if ($LASTEXITCODE) { exit $LASTEXITCODE }
-              if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $bank.Hash) {
-                throw "The downloaded $($bank.Name) does not match the pinned SHA256."
-              }
-              Move-Item -LiteralPath $download -Destination $path -Force
+          $path = Join-Path $env:RUNNER_TEMP 'ivoire-steinway.ivp'
+          $valid = (Test-Path -LiteralPath $path -PathType Leaf) -and
+            ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -eq $env:STEINWAY_SHA256)
+          if (-not $valid) {
+            $download = "$path.download"
+            curl.exe -fL --retry 3 --output $download $env:STEINWAY_URL
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            if ((Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash -ne $env:STEINWAY_SHA256) {
+              throw 'ivoire-steinway.ivp does not match the pinned SHA256.'
             }
-            "$($bank.Variable)=$path" | Add-Content $env:GITHUB_ENV
+            Move-Item -LiteralPath $download -Destination $path -Force
           }
+          "IVOIRE_STEINWAY=$path" | Add-Content $env:GITHUB_ENV
 
       - name: Test and package
         shell: pwsh

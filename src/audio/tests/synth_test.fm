@@ -6,7 +6,7 @@
 
 @(test)
 test_acoustic_registers :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open both piano banks.") do return
+	synth.open_piano()
 	voices := [4]int {synth.STEINWAY, synth.YAMAHA, synth.KNIGHT, synth.KAWAI}
 	attacks: [4][9600]synth.Stereo_Frame
 
@@ -15,11 +15,16 @@ test_acoustic_registers :: proc(t: ^testing.T) {
 		synth.start_voice(&mixer, 69, 94, instrument)
 		wave := attacks[i][:]
 		synth.render_offline(&mixer, wave, 80)
+		if !synth.instrument_available(instrument) {
+			testing.expect_value(t, energy(wave), 0.0)
+			continue
+		}
 		pitch    := spectral_amplitude(wave, 440)
 		adjacent := max(spectral_amplitude(wave, 415.3), spectral_amplitude(wave, 466.16))
 		testing.expect(t, pitch > 3 * adjacent, "A4 stays in tune when the sample naming convention changes.")
 
 		for earlier in 0..<i {
+			if !synth.instrument_available(voices[earlier]) do continue
 			difference := f64(0)
 
 			for frame, j in wave {
@@ -36,9 +41,15 @@ test_acoustic_registers :: proc(t: ^testing.T) {
 	}
 }
 
+@(private)
+have_yamaha :: proc() -> bool {
+	synth.open_piano()
+	return synth.instrument_available(synth.YAMAHA)
+}
+
 @(test)
 test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	soft, hard: synth.Synth
 	synth.start_voice(&soft, 72, 28, 0)
 	synth.start_voice(&hard, 72, 116, 0)
@@ -66,7 +77,7 @@ test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_strike_layers :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	previous := f64(0)
 
 	for velocity in ([16]int { 24, 30, 36, 41, 46, 50, 56, 62, 68, 76, 84, 92, 100, 108, 116, 124 }) {
@@ -82,7 +93,7 @@ test_piano_strike_layers :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_pitch_and_extremes :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	wave: [14400]synth.Stereo_Frame
 	notes := [6]int {0, 21, 68, 70, 108, 127}
 
@@ -131,10 +142,10 @@ test_polyphony_and_release :: proc(t: ^testing.T) {
 
 @(test)
 test_timbres_and_volume :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	wave: [3][4800]synth.Stereo_Frame
 
-	for instrument in 0..<len(wave) {
+	for instrument in ([2]int { synth.RHODES, synth.ORGAN }) {
+		testing.expect(t, synth.instrument_available(instrument), "Synthesized instruments need no bank.")
 		mixer: synth.Synth
 		synth.start_voice(&mixer, 69, 106, instrument)
 		synth.render_offline(&mixer, wave[instrument][:], 100)
@@ -144,7 +155,7 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 	rhodes_bell        := spectral_amplitude(wave[1][:], 4.021 * 440)
 	testing.expect(t, rhodes_bell > 0.1 * rhodes_fundamental, "The Rhodes has an inharmonic bell mode.")
 	organ_subharmonic := spectral_amplitude(wave[2][:], 220)
-	testing.expect(t, organ_subharmonic > 10 * spectral_amplitude(wave[0][:], 220), "The organ has a suboctave drawbar.")
+	testing.expect(t, organ_subharmonic > 10 * spectral_amplitude(wave[1][:], 220), "The organ has a suboctave drawbar.")
 
 	mixer: synth.Synth
 	synth.start_voice(&mixer, 69, 106, 2)
@@ -157,7 +168,7 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	piano, organ: synth.Synth
 	synth.start_voice(&piano, 72, 112, 0)
 	synth.start_voice(&organ, 72, 112, 2)
@@ -179,7 +190,7 @@ test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_damper_release :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	held, damped: synth.Synth
 	held_wave, damped_wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&held, 48, 96, 0)
@@ -203,7 +214,7 @@ test_piano_damper_release :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_stops_at_end_of_take :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	mixer: synth.Synth
 	wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&mixer, 21, 92, 0)
@@ -219,7 +230,7 @@ test_piano_stops_at_end_of_take :: proc(t: ^testing.T) {
 
 @(test)
 test_dense_chord_stays_in_range :: proc(t: ^testing.T) {
-	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
+	if !have_yamaha() do return
 	mixer: synth.Synth
 
 	for note in 21..<85 do synth.start_voice(&mixer, note, 127, 0)

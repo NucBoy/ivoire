@@ -57,7 +57,7 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		p.hand = Hand(v)
 	case .Voice:
-		select_instrument(v)
+		choose_instrument(v)
 	case .Volume:
 		volume := clamp(v, 0, 100)
 		if volume != p.volume {
@@ -90,7 +90,7 @@ activate :: proc(a: Action, v: int) {
 		p.menu        = false
 		if p.lesson != v { set_lesson_tempo(v) }
 		p.lesson = v
-		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both: .Left }
+		if !p.hand_selected { p.hand = v >= jazz.lesson_count() || jazz.is_piece(v) ? .Both: .Left }
 		p.step  = 0
 		p.shift = 0
 		update_metronome()

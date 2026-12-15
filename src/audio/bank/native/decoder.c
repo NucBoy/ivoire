@@ -191,13 +191,20 @@ uint32_t ivoire_bank_register(uintptr_t file, uint64_t file_size, uint64_t offse
     return id;
 }
 
-void ivoire_bank_discard(void)
+uint32_t ivoire_bank_mark(void)
 {
-    for (uint32_t id = 1; id <= recording_count; ++id)
-        free(recordings[id].attack);
-    recording_count = 0;
-    page_count = 0;
-    attack_bytes = 0;
+    return recording_count;
+}
+
+void ivoire_bank_discard(uint32_t mark)
+{
+    /* Registration can fail after priming part of a bank. Earlier banks stay open. */
+    while (recording_count > mark) {
+        Recording *recording = &recordings[recording_count--];
+        attack_bytes -= 2 * sizeof(int16_t) * window_size(recording, 0);
+        page_count = recording->first_page;
+        free(recording->attack);
+    }
 }
 
 static void request_page(uint32_t page, uint64_t stamp)

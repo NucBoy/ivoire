@@ -14,33 +14,21 @@ time :: #import "std:temporal"
 OBJECT :: "build/ivoire.o"
 SCREENSHOT :: "build/ivoire.png"
 DECODER_SOURCE :: "src/audio/bank/native/decoder.c"
-Audio_Bank :: struct {
-	name, source: string,
-}
+STEINWAY_FILE :: "ivoire-steinway.ivp"
 
-audio_banks :: proc() -> (banks: [2]Audio_Bank, ok: bool) {
-	files := [2][2]string {
-		{"ivoire.ivp", "IVOIRE_BANK"},
-		{"ivoire-vcsl.ivp", "IVOIRE_VCSL"},
+audio_bank :: proc() -> (source: string, ok: bool) {
+	source    = os.get_env("IVOIRE_STEINWAY", context.temp_allocator)
+	absolute := target.OS == .Windows ?path.is_absolute(source): len(source) > 0 && source[0] == '/'
+	if !absolute {
+		_ = os.write_standard_error(fmt.temp("IVOIRE_STEINWAY doit contenir le chemin absolu de {}.\n", STEINWAY_FILE))
+		return "", false
 	}
-
-	for file, index in files {
-		name, variable := file[0], file[1]
-		source         := os.get_env(variable, context.temp_allocator)
-		absolute       := target.OS == .Windows ?path.is_absolute(source): len(source) > 0 && source[0] == '/'
-		if !absolute {
-			_ = os.write_standard_error(fmt.temp("{} doit contenir le chemin absolu de {}.\n", variable, name))
-			return banks, false
-		}
-		size, err := os.file_size_path(source)
-		if err != .None || size == 0 {
-			_ = os.write_standard_error(fmt.temp("{} : banque audio illisible ou vide.\n", source))
-			return banks, false
-		}
-		banks[index] = {name, source}
+	info, err := os.stat(source, context.temp_allocator)
+	if err != .None || info.type != .Regular || info.size == 0 {
+		_ = os.write_standard_error(fmt.temp("{} : banque audio illisible ou vide.\n", source))
+		return "", false
 	}
-
-	return banks, true
+	return source, true
 }
 
 finish_package :: proc(temporary_archive, archive: string) -> bool {
@@ -132,7 +120,7 @@ test_audio_linux :: proc() -> bool {
 	return execute({program})
 }
 
-package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
+package_linux :: proc(trame, bank: string) -> bool {
 	#if target.OS != .Linux || target.ARCH != .amd64 {
 		_ = os.write_standard_error("Le paquet exige Linux x86-64.\n")
 		return false
@@ -151,9 +139,7 @@ package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	temporary_archive := fmt.temp("{}/{}.tar.gz", stage, name)
 	if !execute({ "mkdir", "-p", fmt.temp("{}/licenses", directory) }) { return false }
 
-	for bank in banks {
-		if !execute({ "ln", "-s", bank.source, fmt.temp("{}/{}", directory, bank.name) }) { return false }
-	}
+	if !execute({ "ln", "-s", bank, fmt.temp("{}/{}", directory, STEINWAY_FILE) }) { return false }
 
 	if !build(trame, false, program, object) { return false }
 	// An empty runpath clears the old string before patchelf removes its tag.
@@ -227,6 +213,14 @@ run_tool_linux :: proc(trame, source: string, args: []string) -> bool {
 main :: proc() {
 	args := os.args[1:]
 	if len(args) == 0 { args = { "build" } }
+	if args[0] == "split-banks" {
+		if len(args) != 3 {
+			_ = os.write_standard_error("Usage : ivoiretool split-banks SOURCE DEST\n")
+			os.exit(2)
+		}
+		if !split_banks(args[1], args[2]) { os.exit(1) }
+		return
+	}
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
 	#if target.OS == .Linux {
@@ -241,7 +235,7 @@ main :: proc() {
 	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
 	(args[0] != "build" && args[0] != "test" && args[0] != "test-distribution" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | catalogue OUT FILE.html... | update ...\n")
+		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | split-banks SOURCE DEST | catalogue OUT FILE.html... | update ...\n")
 		os.exit(2)
 	}
 	if args[0] == "banks" {
@@ -259,17 +253,15 @@ run_linux :: proc(trame: string, args: []string) -> bool {
 	if args[0] == "site" {
 		return site(trame)
 	}
-	banks, ok := audio_banks()
+	bank, ok := audio_bank()
 	if !ok { return false }
 	if args[0] == "package" {
-		return package_linux(trame, banks[:])
+		return package_linux(trame, bank)
 	}
 
-	for bank in banks {
-		destination := fmt.temp("build/{}", bank.name)
-		if !execute({ "test", bank.source, "-ef", destination }) {
-			if !execute({ "ln", "-sfnT", bank.source, destination }) { return false }
-		}
+	destination := fmt.temp("build/{}", STEINWAY_FILE)
+	if !execute({ "test", bank, "-ef", destination }) {
+		if !execute({ "ln", "-sfnT", bank, destination }) { return false }
 	}
 
 	development := args[0] != "test-distribution"

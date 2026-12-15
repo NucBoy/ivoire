@@ -47,15 +47,10 @@
       vendorHash = "sha256-GXwfVopAnA2xLk1Gv0IoDVtXN0k4QiPqOoWA0YpRD90=";
       env.CGO_ENABLED = "0";
     };
-    bank = pkgs.fetchurl {
-      url = "https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire.ivp";
+    steinway = pkgs.fetchurl {
+      url = "https://github.com/sachahjkl/ivoire/releases/download/flac-2/ivoire-steinway.ivp";
       # Use the same hash as the Windows workflow.
-      sha256 = "61d66077dbe90da7ca329a340bcc676864244f63442bc7dd71c41aa1f3872d9e";
-    };
-    vcsl = pkgs.fetchurl {
-      url = "https://github.com/sachahjkl/ivoire/releases/download/flac-1/ivoire-vcsl.ivp";
-      # Use the same hash as the Windows workflow.
-      sha256 = "43640df28ed3a1badbefcb9cfd5747469b00207962ed0ab8dc14f27d068b8dfd";
+      sha256 = "622fee71c9d171b70031debca0198721dde772720c380aa242a92e5bd71e236d";
     };
     ivoire = development:
       pkgs.stdenv.mkDerivation {
@@ -72,8 +67,7 @@
         buildInputs = [pkgs.fontconfig];
         TRAME = "${trame}";
         TRAME_NATIVE_PREBUILT = "${native}";
-        IVOIRE_BANK = "${bank}";
-        IVOIRE_VCSL = "${vcsl}";
+        IVOIRE_STEINWAY = "${steinway}";
         buildPhase = ''
           export HOME="$TMPDIR"
           export LD_LIBRARY_PATH=${pkgs.lib.makeLibraryPath runtime}
@@ -87,8 +81,7 @@
         '';
         installPhase = ''
           install -Dm755 build/ivoire "$out/bin/ivoire"
-          ln -s "$IVOIRE_BANK" "$out/bin/ivoire.ivp"
-          ln -s "$IVOIRE_VCSL" "$out/bin/ivoire-vcsl.ivp"
+          ln -s "$IVOIRE_STEINWAY" "$out/bin/ivoire-steinway.ivp"
           install -Dm644 web/ivoire.desktop "$out/share/applications/ivoire.desktop"
           install -Dm644 web/ivoire.svg "$out/share/icons/hicolor/scalable/apps/ivoire.svg"
           wrapProgram "$out/bin/ivoire" --prefix LD_LIBRARY_PATH : "${pkgs.lib.makeLibraryPath runtime}"
@@ -124,8 +117,7 @@
       buildInputs = [pkgs.fontconfig];
       TRAME = "${trame}";
       TRAME_NATIVE_PREBUILT = "${native}";
-      IVOIRE_BANK = "${bank}";
-      IVOIRE_VCSL = "${vcsl}";
+      IVOIRE_STEINWAY = "${steinway}";
       shellHook =
         hooks.shellHook
         + ''

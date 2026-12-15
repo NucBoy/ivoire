@@ -30,7 +30,13 @@ suggested_tempo :: proc "contextless" (style: string) -> int {
 	if strings.ascii_equal_fold(style, "Medium Up Swing") do return 160
 	if strings.ascii_equal_fold(style, "Up Tempo Swing") do return 240
 	if strings.ascii_equal_fold(style, "Waltz") do return 108
-	if strings.ascii_equal_fold(style, "Bossa Nova") do return 132
+	if strings.ascii_equal_fold(style, "Bossa Nova") || strings.ascii_equal_fold(style, "Bossa") do return 132
+	if strings.ascii_equal_fold(style, "Slow Bossa") do return 96
+	if strings.ascii_equal_fold(style, "Pop") do return 104
+	if strings.ascii_equal_fold(style, "Pop Ballad") do return 72
+	if strings.ascii_equal_fold(style, "Rock") do return 120
+	if strings.ascii_equal_fold(style, "Reggae") do return 80
+	if strings.ascii_equal_fold(style, "Soul") do return 92
 	if strings.ascii_equal_fold(style, "Even 8ths") do return 104
 	if strings.ascii_equal_fold(style, "Latin") do return 120
 	if strings.ascii_equal_fold(style, "Funk") do return 100

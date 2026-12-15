@@ -7,8 +7,12 @@
 #import "std:strings"
 
 entry_id :: proc(raw: string, allocator: Allocator) -> string {
+	return digest_text(sha256.hash(raw), allocator)
+}
+
+@(private)
+digest_text :: proc(digest: sha256.Digest, allocator: Allocator) -> string {
 	digits :: "0123456789abcdef"
-	digest    := sha256.hash(raw)
 	text, err := memory.allocate_bytes_non_zeroed(2 * len(digest), 1, allocator)
 	if err != .None do return ""
 

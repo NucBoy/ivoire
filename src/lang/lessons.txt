@@ -24,8 +24,8 @@ fr Monte chaque voix d’un degré.
 en IV · return
 fr IV · retour
 
-en Keep two notes in place as the loop turns.
-fr Garde deux notes en place quand la boucle reprend.
+en Keep the common note when you return to the tonic.
+fr Garde la note commune au retour à la tonique.
 
 en Pachelbel — Canon in D
 fr Pachelbel — Canon en ré
@@ -171,11 +171,11 @@ fr All of Me — début du thème, mes. 1–8
 en The first two bars establish the major key.
 fr Les deux premières mesures installent la tonalité majeure.
 
-en V7/vi · secondary dominant
-fr V7/vi · dominante secondaire
+en V7/V7/ii · dominant chain
+fr V7/V7/ii · chaîne de dominantes
 
-en This dominant leads to another dominant on the sixth scale degree.
-fr La dominante appelle le sixième degré, qui arrive sous forme d’une autre dominante.
+en The first dominant leads to a second one. The second resolves to ii.
+fr La première dominante mène à la seconde. La seconde se résout sur le deuxième degré.
 
 en V7/ii · secondary dominant
 fr V7/ii · dominante secondaire
@@ -248,6 +248,75 @@ fr Le ii–V mène cette fois à la tonique.
 
 en Listen for the sound of the added sixth again.
 fr Retrouvez la couleur de la sixte du début.
+
+en Lanterns on the Quay
+fr Lanternes sur le quai
+
+en Streetlights in the Rear Window
+fr Des réverbères dans la lunette arrière
+
+en Waltz at First Light
+fr Valse au point du jour
+
+en A · Opening
+fr A · Ouverture
+
+en A′ · Variation
+fr A′ · Variation
+
+en B · Bridge
+fr B · Pont
+
+en A″ · Return
+fr A″ · Reprise
+
+en Enter on the upbeat and let the next two notes fall across the beat.
+fr Entre sur le contretemps, puis joue les deux notes suivantes entre les temps.
+
+en Keep the pickup. Follow the line as it turns toward the minor key.
+fr Garde le contretemps initial. Écoute le passage vers le mineur.
+
+en Lengthen the first note. Let the short pickup lead into the next bar.
+fr Allonge la première note. Joue la note courte en levée de la mesure suivante.
+
+en Bring back the syncopation. Hold the last note to the end of the bar.
+fr Reprends la syncope. Tiens la dernière note jusqu’à la fin de la mesure.
+
+en Verse
+fr Couplet
+
+en Pre-chorus
+fr Pré-refrain
+
+en Chorus
+fr Refrain
+
+en Outro
+fr Coda
+
+en Keep the line light. Leave space before the last attack.
+fr Joue la mélodie avec légèreté. Laisse un silence avant la dernière attaque.
+
+en Enter off the beat and build toward the chorus.
+fr Entre sur le contretemps et augmente l’intensité jusqu’au refrain.
+
+en Bring out the repeated rhythm and the higher notes.
+fr Fais ressortir le rythme répété et les notes aiguës.
+
+en Let the melody descend. Hold the last note.
+fr Laisse descendre la mélodie. Tiens la dernière note.
+
+en Lean on beat one. Play the other two beats lightly.
+fr Appuie le premier temps. Joue les deux autres temps avec légèreté.
+
+en Let the phrase rise. Keep the two eighth notes light.
+fr Laisse monter la phrase. Joue les deux croches avec légèreté.
+
+en Follow the melody into the minor key and hold the third note.
+fr Écoute le passage vers le mineur et tiens la troisième note.
+
+en Return to the first theme. Let the leading tone rise to the tonic.
+fr Reprends le premier thème. Fais monter la sensible vers la tonique.
 
 en Practice voicing · up to four notes
 fr Voicing d’étude · quatre notes au plus

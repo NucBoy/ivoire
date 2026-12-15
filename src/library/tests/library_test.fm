@@ -1,6 +1,7 @@
 #module library_test
 
 #import ".."
+#import "../../audio/demo"
 #import "../../jazz"
 #import "std:format"
 #import "std:os"
@@ -86,7 +87,7 @@ test_playlists :: proc(t: ^testing.T) {
 	_        = strings.builder_write_string(&builder, "Scale%201=Test%20Author=Swing=F=68=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
 	_        = strings.builder_write_string(&builder, "Scale%202=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
 	_ = strings.builder_write_string(&builder,
-		"Scale%203=Test%20Author=Straight=F=n=T54C%20%20D%20%20E7%20%20%20%7CT44F%20%20%20G7%20%20%20T24%7Cx%7Cr%7CT38%7C%20%20%20%7CC%7Cn%7CppZ===")
+		"Scale%203=Test%20Author=Straight=F=n=T54C%20%20D%20%20E7%20%20%20%7CT44F%20%20%20G7%20%20%20T24%7Cx%7Cr%7C%20T38%7C%20%20%20%7CC%7Cn%7CppZ===")
 	_ = strings.builder_write_string(&builder, "Moanin%27=Timmons%20Bobby=Medium%20Swing=F=44=n%20Bb%20%7CF,n%20%20%7Cr%7C%20%20%20%20%7CG7Z===")
 
 	for id in 5..<1460 {
@@ -248,15 +249,24 @@ check_categories :: proc(t: ^testing.T) {
 	library.start()
 	defer library.stop()
 	if !testing.expect(t, await_load(), "load multiple playlists") do return
-	labels := string.["All", "Studies", "Jazz", "Pop", "Classical", "Indie & Folk", "Bossa Nova", "Film", "Choir", "Uncategorized"]
+	labels := string.["All", "Studies", "Jazz", "Pop", "Classical", "Bossa nova", "Waltz",
+		"Indie & Folk", "Film", "Choir", "Uncategorized"]
 	testing.expect_value(t, library.category_count(), len(labels))
 
 	for label, row in labels {
 		testing.expect_value(t, library.category_name(library.category_at(row)), label)
 	}
 
-	folk := library.category_at(5)
+	folk := library.category_at(library.CATEGORY_BUILTINS)
+	testing.expect_value(t, library.category_size(.Bossa_Nova), 2)
+	testing.expect_value(t, library.category_size(.Waltz), 1)
+	testing.expect(t, library.matches_facets(9, {tempo = .Moderate, meter = .Common}), "bossa is in 4/4")
+	testing.expect(t, library.matches_facets(11, {tempo = .Moderate, meter = .Triple}), "waltz is in 3/4")
+	testing.expect(t, !library.matches_facets(11, {meter = .Common}), "waltz is not in 4/4")
 	testing.expect_value(t, library.results(), 9)
+	library.search("", .Bossa_Nova)
+	testing.expect_value(t, library.results(), 1)
+	testing.expect_value(t, library.result(0), 6)
 	library.search("", folk)
 	testing.expect_value(t, library.results(), 2)
 	testing.expect_value(t, library.result(0), 0)
@@ -295,13 +305,20 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.results(), 1400)
 	testing.expect_value(t, library.result(1399), 1399)
 	tempo_counts: [241]int
+	total_changes, total_clicks, total_note_events: int
 
 	for chart in 0..<library.total() {
 		suggested := library.style_tempo(chart)
 		testing.expect_value(t, library.tempo(chart), 0)
 		if !testing.expect(t, suggested > 0 && suggested < len(tempo_counts), library.title(chart)) do return
 		tempo_counts[suggested] += 1
+		changes, clicks, notes  := check_catalogue_events(t, chart, suggested)
+		total_changes     += changes
+		total_clicks      += clicks
+		total_note_events += notes
 	}
+
+	format.println("Jazz 1400: {} steps, {} clicks, {} note events", total_changes, total_clicks, total_note_events)
 
 	expected_counts := [241]int {
 		60 = 274, 72 = 1, 80 = 57, 88 = 2, 100 = 13, 104 = 37, 108 = 92, 112 = 7,
@@ -322,6 +339,7 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.chord(id, step + 1, 0).symbol, "F")
 	_, offset, response := library.performance(id, step + 1)
 	testing.expect(t, response && abs(offset - 11.0 / 3) < 0.00001, "F anticipates the downbeat")
+	check_moanin_events(t, id)
 }
 
 @(private)
@@ -406,7 +424,7 @@ check_rhythm :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.beats(4, 2), 1.5)
 
 	// Written ratios can give dotted beats in 5/4. Similes keep the written
-	// cell ratios and use the meter in force at each destination bar.
+	// cell ratios and use the meter in force at each destination bar, even with leading blanks.
 	mixed := [14]f64 {1.5, 1.5, 2, 2, 2, 1, 1, 1, 1, 0.75, 0.75, 1.5, 1.5, 1.5}
 	testing.expect_value(t, library.count(5), len(mixed))
 
@@ -439,6 +457,7 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.style_tempo(6), 143)
 	testing.expect_value(t, library.next_playable(6, 0), 3)
 	testing.expect_value(t, library.call_phrase(6, 0, 2).notes[0], 67)
+	check_moanin_events(t, 6)
 
 	for start in ([2]int { 0, 5 }) {
 		elapsed := 0.0
@@ -487,6 +506,8 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.next_playable(-1, 0), -1)
 	testing.expect_value(t, library.swing(-1), false)
 	check_rhythm(t)
+	_, _, _ = check_catalogue_events(t, 0, library.tempo(0))
+	_, _, _ = check_catalogue_events(t, 2, library.style_tempo(2))
 
 	modern := [7]string {"Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"}
 	legacy := [11]string {"C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "N.C.", "F(add9)"}
@@ -570,4 +591,158 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.result(0), -1)
 	testing.expect(t, await_result_count(0), "complete a search with no matches")
 	testing.expect_value(t, library.result(0), -1)
+}
+
+@(private)
+imported_step :: proc(request: ^demo.Request, step: int) -> demo.Step {
+	id    := request.lesson
+	chord := library.chord(id, step, request.shift)
+	quarters, offset, response := library.performance(id, step)
+	cell := demo.Step {
+		harmony = chord.notes, quarters = quarters, bar_offset = offset,
+		beats = library.meter_at(id, step), beat_unit = library.meter_denominator_at(id, step),
+		harmony_gate = library.response_gate(id, step),
+	}
+	if library.has_call(id, step) {
+		cell.phrase = library.call_phrase(id, step, request.shift)
+	} else if response {
+		cell.phrase = library.response_phrase(id, step, request.shift)
+	} else if !library.is_rest(id, step) {
+		cell.phrase = jazz.chart_phrase(library.chord(id, step - 1, request.shift), chord,
+			library.chord(id, (step + 1) % request.count, request.shift), quarters, library.swing(id))
+	}
+	return cell
+}
+
+@(private)
+check_catalogue_events :: proc(t: ^testing.T, id, bpm: int) -> (changes, clicks, notes: int) {
+	request := demo.Request {
+		count = library.count(id), lesson = id, imported = true, loop = true,
+		hand = .Both, lookup = imported_step,
+	}
+	state: demo.State
+	demo.start(&state, request)
+	frame   := 0
+	quarter := 0.0
+	beat_offset, beat_width, scheduled_click: f64
+	sounding: [128]bool
+	bar_beats := 0
+
+	for _ in 0..<request.count * 44 + 1 {
+		previous     := state.step
+		events, span := demo.advance(&state, bpm, 1000000000)
+		if state.step != previous {
+			// Compare absolute event positions against the score, independently of the clock.
+			if frame != event_frame(quarter, bpm) {
+				testing.expect_value(t, frame, event_frame(quarter, bpm))
+				testing.expect(t, false, library.title(id))
+				return
+			}
+			if state.step == 0 && previous != -1 { return }
+			cell       := imported_step(&request, state.step)
+			beat_width  = 4.0 / f64(cell.beat_unit)
+			bar_beats   = cell.beats
+			beat_offset = cell.bar_offset / beat_width
+			scheduled_click = quarter
+			if f64(int(beat_offset)) + 1e-8 < beat_offset {
+				beat_offset      = f64(int(beat_offset) + 1)
+				scheduled_click += beat_offset * beat_width - cell.bar_offset
+			}
+			quarter += cell.quarters
+			changes += 1
+		}
+		if events.click > 0 {
+			if events.click != int(beat_offset) % bar_beats + 1 || frame != event_frame(scheduled_click, bpm) {
+				testing.expect(t, false, format.temp("{} step {}: click {} at frame {}, expected beat {} at frame {}",
+						library.title(id), state.step, events.click, frame, int(beat_offset) % bar_beats + 1, event_frame(scheduled_click, bpm)))
+				return
+			}
+			scheduled_click += beat_width
+			beat_offset     += 1
+			clicks += 1
+		}
+		if event_frame(scheduled_click, bpm) < min(frame + span, event_frame(quarter, bpm)) {
+			testing.expect(t, false, format.temp("{} step {}: missing a click", library.title(id), state.step))
+			return
+		}
+
+		for note in events.notes[:events.count] {
+			on := note.velocity > 0
+			if note.pitch <= 0 || note.pitch >= len(sounding) || note.velocity < 0 || note.velocity > 127 ||
+			sounding[note.pitch] == on {
+				testing.expect(t, false, format.temp("{} step {}: pitch {} at velocity {}",
+						library.title(id), state.step, note.pitch, note.velocity))
+				return
+			}
+			sounding[note.pitch] = on
+			notes += 1
+		}
+
+		frame += span
+	}
+
+	testing.expect(t, false, format.temp("{}: no loop boundary", library.title(id)))
+	return
+}
+
+@(private)
+event_frame :: proc(quarter: f64, bpm: int) -> int {
+	precise := quarter * (60 * 48000) / f64(bpm)
+	frame   := int(precise)
+	if f64(frame) + 1e-8 < precise { frame += 1 }
+	return frame
+}
+
+@(private)
+check_moanin_events :: proc(t: ^testing.T, id: int) {
+	// Quarter positions start on beat two of the pickup. The downbeats stay on the grid.
+	click_quarters := [8]int {0, 1, 2, 3, 4, 5, 6, 7}
+	click_beats    := [8]int {2, 3, 4, 1, 2, 3, 4, 1}
+	score := [34]struct { quarter: f64, pitch: int } {
+		{0, 65}, {7.0 / 12, -65}, {1, 65}, {193.0 / 120, -65}, {17.0 / 10, 68}, {59.0 / 30, -68},
+		{2, 68}, {2 + 64.0 / 240, -68}, {2 + 74.0 / 240, 70}, {2 + 193.0 / 240, -70},
+		{2 + 221.0 / 240, 70}, {2 + 238.0 / 240, -70},
+		{3 + 5.0 / 120, 71}, {3 + 34.0 / 120, -71}, {3 + 40.0 / 120, 68}, {3 + 75.0 / 120, -68},
+		{3 + 78.0 / 120, 65}, {3 + 209.0 / 120, -65},
+		{5, 58}, {5, 62}, {5, 65}, {5, 67},
+		{58.0 / 9, -67}, {58.0 / 9, -58}, {58.0 / 9, -62}, {58.0 / 9, -65},
+		{20.0 / 3, 57}, {20.0 / 3, 60}, {20.0 / 3, 65}, {20.0 / 3, 69},
+		{1327.0 / 180, -69}, {1327.0 / 180, -57}, {1327.0 / 180, -60}, {1327.0 / 180, -65},
+	}
+
+	bpm := library.tempo(id)
+	if bpm == 0 { bpm = library.style_tempo(id) }
+	if !testing.expect_value(t, bpm, 143) do return
+	quarter_frames :: 60 * 48000
+	end := 8 * quarter_frames / bpm
+
+	for block in ([2]int { 197, end }) {
+		state: demo.State
+		demo.start(&state, {count = library.count(id), lesson = id, imported = true, loop = true,
+				hand = .Both, lookup = imported_step})
+		note_count, click_count: int
+
+		for frame := 0; frame < end; {
+			events, span := demo.advance(&state, bpm, min(block, end - frame))
+			if events.click > 0 {
+				if !testing.expect(t, click_count < len(click_quarters), "no click at the anticipated F chord") do return
+				testing.expect_value(t, frame, (click_quarters[click_count] * quarter_frames + bpm - 1) / bpm)
+				testing.expect_value(t, events.click, click_beats[click_count])
+				click_count += 1
+			}
+
+			for note in events.notes[:events.count] {
+				if !testing.expect(t, note_count < len(score), "no added attacks between responses") do return
+				expected := score[note_count]
+				testing.expect_value(t, frame, event_frame(expected.quarter, bpm))
+				testing.expect_value(t, note.velocity > 0 ?note.pitch: -note.pitch, expected.pitch)
+				note_count += 1
+			}
+
+			frame += span
+		}
+
+		testing.expect_value(t, note_count, len(score))
+		testing.expect_value(t, click_count, len(click_quarters))
+	}
 }

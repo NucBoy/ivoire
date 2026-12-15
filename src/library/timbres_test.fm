@@ -1,0 +1,46 @@
+#module library
+
+#import "std:crypto/sha256"
+#import "std:os"
+#import "std:testing"
+#import "trame:fsx"
+
+@(test)
+test_timbre_publication :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "ivoire-piano-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create a piano folder") do return
+	defer _ = os.remove_all(dir)
+	path := fsx.path_join(dir, "test.ivp")
+	if !testing.expect(t, os.write_entire_file(path, transmute([]u8) string("old")) == .None, "keep a previous bank") do return
+	item    := Timbre {size = 3, digest = digest_text(sha256.hash("abc"), context.temp_allocator)}
+	transfer = {}
+	defer transfer = {}
+
+	for body, i in string.["ab", "bad", "abc", "abc"] {
+		stream := Stream {hash = sha256.init()}
+		if !testing.expect(t, fsx.writer_open(&stream.writer, path), "start a replacement") do return
+		transfer.stop.asked.store(i == 2, .Release)
+		_       = append_timbre(&stream, {bytes = transmute([]u8) body, received = i64(len(body))})
+		status := finish_timbre(&stream, item)
+		fsx.writer_abort(&stream.writer)
+		expected := Timbre_Status.[.Invalid, .Invalid, .Cancelled, .Installed]
+		testing.expect(t, status == expected[i], "require the length, digest and a live request")
+		bytes, ok := fsx.read_all(path, context.temp_allocator, 3)
+		testing.expect(t, ok && string(bytes) == (i == 3 ?"abc": "old"), "only publish verified data")
+	}
+}
+
+@(test)
+test_published_timbres :: proc(t: ^testing.T) {
+	if os.get_env("IVOIRE_TEST_DOWNLOADS", context.temp_allocator) != "1" do return
+	dir, err := os.make_directory_temp("", "ivoire-download-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create an isolated download folder") do return
+	defer _ = os.remove_all(dir)
+	transfer = {}
+	defer transfer = {}
+
+	for item in TIMBRES {
+		if !testing.expect(t, store_timbre(dir, item, false) == .Installed, item.url) do continue
+		testing.expect(t, store_timbre(dir, item, true) == .Removed, "remove the local piano")
+	}
+}

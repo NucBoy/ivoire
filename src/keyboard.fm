@@ -59,6 +59,16 @@ pitch_name :: proc(note: int) -> string {
 	}
 	return p.in_french ?solfege[note % 12]: names[note % 12]
 }
+
+score_pitch_name :: proc(note, step: int) -> string {
+	position, alteration, ok := jazz.spell_tone(p.lesson, step, p.shift, note)
+	if !ok { return pitch_name(note) }
+	letters :: [7]string {"C", "D", "E", "F", "G", "A", "B"}
+	french :: [7]string {"Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"}
+	signs :: [5]string {"𝄫", "♭", "", "♯", "𝄪"}
+	letter := (position % 7 + 7) % 7
+	return fmt.temp("{}{}", p.in_french ?french[letter]: letters[letter], signs[alteration + 2])
+}
 white_notes :: [7]int {5, 7, 9, 11, 12, 14, 16}
 KeyRect :: struct { x, y, w, h, pitch: int }
 
@@ -66,13 +76,18 @@ key_top :: proc() -> int { return p.free ?195: 395 }
 
 key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
+white_key_count :: proc() -> int {
+	return !p.free && jazz.is_piece(p.lesson) ?24: 21
+}
+
 key_box :: proc(i: int, black: bool) -> KeyRect {
-	x := 24 + i * (screen_w - 48) / 21
-	w := 24 + (i + 1) * (screen_w - 48) / 21 - x
-	n := 48 + p.octave * 12 + i / 7 * 12 + white_notes[i % 7]
-	h := key_height()
+	keys := white_key_count()
+	x    := 24 + i * (screen_w - 48) / keys
+	w    := 24 + (i + 1) * (screen_w - 48) / keys - x
+	n    := 48 + p.octave * 12 + i / 7 * 12 + white_notes[i % 7]
+	h    := key_height()
 	if black {
-		if i % 7 == 3 || i % 7 == 6 { return {} }
+		if i == keys - 1 || i % 7 == 3 || i % 7 == 6 { return {} }
 		return {x + w - w * 3 / 10, key_top(), w * 6 / 10, h * 60 / 100, n + 1}
 	}
 	return {x, key_top(), w - 2, h, n}
@@ -80,7 +95,7 @@ key_box :: proc(i: int, black: bool) -> KeyRect {
 
 hit_key :: proc(x, y: int) -> int {
 	for layer in 0..<2 {
-		for i in 0..<21 {
+		for i in 0..<white_key_count() {
 			k := key_box(i, layer == 0)
 			if x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h { return k.pitch }
 		}
@@ -161,7 +176,7 @@ paint_keys :: proc(current: jazz.Chord) {
 	for layer in 0..<2 {
 		black := layer == 1
 
-		for i in 0..<21 {
+		for i in 0..<white_key_count() {
 			k := key_box(i, black)
 			n := k.pitch
 			if n == 0 { continue }
@@ -174,7 +189,7 @@ paint_keys :: proc(current: jazz.Chord) {
 			melodic := !p.free && !playing && p.hand != .Left && p.melody_step < len(line) &&
 			line[p.melody_step] == n
 			active      := p.held[n] || p.automatic[n]
-			melody_demo := playing && p.automatic[n] && (n >= jazz.MELODY_LOW || c.notes[0] == 0 || n == line[0])
+			melody_demo := playing && p.automatic[n] && (n >= melody_floor() || c.notes[0] == 0 || n == line[0])
 			fg: u32      = 0x635b50
 			light: u32   = 0xe9b657
 			if melodic || melody_demo {

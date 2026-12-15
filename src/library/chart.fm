@@ -247,7 +247,8 @@ parse_chart :: proc(
 		case 'T':
 			next, digits := read_meter(music[1:])
 			if digits > 0 {
-				if chart.pending_repeat < 0 || chart.cell_count > 0 do end_measure(&chart)
+				// Indentation does not finish the pending second bar of a simile.
+				if chart.first != chart.steps.count || chart.repeat_count > 0 do end_measure(&chart)
 				chart.meter = next
 				width      += digits
 			}

@@ -21,6 +21,9 @@ Press **Ctrl 0** to reset the zoom. The entire keyboard stays visible.
 
 Select **Free Play**. Use the mouse or the letters on the keys.
 Open **Steinway B** in the register to choose a piano. You can switch during a loop.
+Only installed pianos appear in the register and settings.
+Open **Songbook → Piano sounds** (**Ctrl+P**) to download or remove a Yamaha C5, Knight upright or Kawai grand.
+Restart Ivoire after a change. Downloads work offline once installed.
 Use **↑** and **↓** to highlight a piano. Press **Enter** to select it or **Esc** to cancel.
 Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
 On QWERTY, play the white keys with **A S D F G H J K L M**.
@@ -37,7 +40,8 @@ Select **Play chord** to hear one chord or **Loop** to hear the sequence.
 Select **Right hand** to play a study. Follow the green notes with **8**, **9** and **0**.
 For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
-Release all keys to advance. The study follows transposition. It does not reproduce the original melody.
+Release all keys to advance. The melody follows transposition.
+For imported chord charts, Ivoire generates a study. The chart does not contain the original melody.
 
 Drag **Volume** or **Tempo** up or right to increase its value. Drag down or left to decrease it.
 Turn the mouse wheel over either dial to adjust it.
@@ -50,9 +54,17 @@ Press **Tab** to focus the sidebar. Combine a playlist with tempo, meter, swing 
 Press **Ctrl+D** to toggle a favorite. Press **Ctrl+T** to edit comma-separated personal tags.
 Favorites and tags stay on this computer.
 **Studies** has two cadences. **Jazz** includes passages from five standards.
+Choose **Both hands** and **Loop** to hear a complete 32-bar piece:
+
+| Category | Piece | Meter | Tempo |
+| --- | --- | --- | --- |
+| Bossa nova | Lanterns on the Quay | 4/4 | 112 bpm |
+| Pop | Streetlights in the Rear Window | 4/4 | 102 bpm |
+| Waltz | Waltz at First Light | 3/4 | 138 bpm |
+
 Try the four-chord loop in **Pop** or the chord sequence from Pachelbel’s Canon in **Classical**.
 Named playlists add categories. Individual charts without a playlist appear in **Uncategorized**.
-Drop one iReal Pro HTML export onto Ivoire. You can also select **Import iReal HTML…** in **Songbook**.
+Drop one iReal Pro HTML export onto Ivoire. You can also select **Import iReal…** in **Songbook**.
 Review the selection before saving. Local files start with all new charts selected. Online charts start unchecked.
 Search by title, composer or playlist. **All** and **None** affect only matching rows.
 Press **Enter** to toggle a row. Press **Ctrl+Enter** to review the total. Confirm with **Import**.
@@ -151,7 +163,8 @@ The Steinway B, Knight upright and Kawai grand use recordings from the [Versilia
 The Yamaha C5 uses [Accurate Salamander 6.3](https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/), based on Alexander Holm’s recordings.
 See the [CC BY 3.0 license and edits](src/assets/Salamander-LICENSE.txt).
 Play lower on a key or increase MIDI velocity for a harder attack.
-Keep both included banks, `ivoire.ivp` and `ivoire-vcsl.ivp`, beside the executable.
-The banks contain 505 MB of lossless FLAC recordings. Ivoire keeps the attacks in memory and decodes the rest during playback.
+Keep `ivoire-steinway.ivp` beside the executable.
+Ivoire keeps the FLAC attacks in memory and decodes the rest during playback.
 To rebuild the banks, set `IVOIRE_BANK` and `IVOIRE_VCSL` to the original IVP1 and IVP2 files.
 Run `./build.sh banks` in the Nix development shell with FLAC 1.5.0.
+Run `./build/ivoiretool split-banks build/ivoire-vcsl.ivp build/split` to separate the three VCSL pianos.

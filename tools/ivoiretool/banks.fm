@@ -1,14 +1,166 @@
 #module ivoiretool
 
+#import "base:target"
 fmt :: #import "std:format"
 #import "std:os"
+#import "std:path"
 
 BANK_INDEX_START :: 4096
 BANK_ENTRY_SIZE :: 24
 BANK_INSTRUMENT_SIZE :: 88 * 20 * BANK_ENTRY_SIZE
+BANK_SINGLE_HEADER_SIZE :: BANK_INDEX_START + BANK_INSTRUMENT_SIZE
+BANK_VCSL_HEADER_SIZE :: BANK_INDEX_START + 3 * BANK_INSTRUMENT_SIZE
 
 Bank_Recording :: struct {
 	source, frames, destination: i32,
+}
+
+Audio_Bank :: struct {
+	name, source: string,
+}
+
+audio_banks :: proc() -> (banks: [2]Audio_Bank, ok: bool) {
+	files := [2][2]string {
+		{"ivoire.ivp", "IVOIRE_BANK"},
+		{"ivoire-vcsl.ivp", "IVOIRE_VCSL"},
+	}
+
+	for file, index in files {
+		name, variable := file[0], file[1]
+		source         := os.get_env(variable, context.temp_allocator)
+		absolute       := target.OS == .Windows ?path.is_absolute(source): len(source) > 0 && source[0] == '/'
+		if !absolute {
+			_ = os.write_standard_error(fmt.temp("{} doit contenir le chemin absolu de {}.\n", variable, name))
+			return banks, false
+		}
+		size, err := os.file_size_path(source)
+		if err != .None || size == 0 {
+			_ = os.write_standard_error(fmt.temp("{} : banque audio illisible ou vide.\n", source))
+			return banks, false
+		}
+		banks[index] = {name, source}
+	}
+
+	return banks, true
+}
+
+split_banks :: proc(source_path, destination: string) -> bool {
+	names := [3]string {"ivoire-steinway.ivp", "ivoire-knight.ivp", "ivoire-kawai.ivp"}
+	source, open_error := os.open(source_path)
+	if open_error != .None {
+		_ = os.write_standard_error(fmt.temp("{} : ouverture impossible ({}).\n", source_path, open_error))
+		return false
+	}
+	defer _ = os.close(source)
+
+	header: [BANK_VCSL_HEADER_SIZE]u8
+	source_size, size_error := os.file_size(source)
+	if size_error != .None || source_size < i64(len(header)) ||
+	!read_bank_bytes(source, header[:], 0) || string(header[:4]) != "IVP4" {
+		_ = os.write_standard_error(fmt.temp("{} : en-tête IVP4 invalide.\n", source_path))
+		return false
+	}
+	header[3] = '3'
+
+	if err := os.make_directory_all(destination); err != .None {
+		_ = os.write_standard_error(fmt.temp("{} : création du dossier impossible ({}).\n", destination, err))
+		return false
+	}
+	stage, stage_error := os.make_directory_temp(destination, ".ivoire-split-*", context.temp_allocator)
+	if stage_error != .None {
+		_ = os.write_standard_error(fmt.temp("{} : création du dossier temporaire impossible ({}).\n", destination, stage_error))
+		return false
+	}
+	defer os.remove_all(stage)
+
+	for name, instrument in names {
+		bank_header: [BANK_SINGLE_HEADER_SIZE]u8
+		index := BANK_INDEX_START + instrument * BANK_INSTRUMENT_SIZE
+		copy(bank_header[:BANK_INDEX_START], header[:BANK_INDEX_START])
+		copy(bank_header[BANK_INDEX_START:], header[index:index + BANK_INSTRUMENT_SIZE])
+		temporary   := fmt.temp("{}/{}", stage, name)
+		output, err := os.open(temporary, {.Write, .Create, .Excl})
+		if err != .None {
+			_ = os.write_standard_error(fmt.temp("{} : création impossible ({}).\n", temporary, err))
+			return false
+		}
+		written     := write_split_bank(output, source, source_size, bank_header[:])
+		close_error := os.close(output)
+		if !written || close_error != .None {
+			_ = os.write_standard_error(fmt.temp("{} : index FLAC invalide ou erreur de copie.\n", name))
+			return false
+		}
+	}
+
+	for name in names {
+		path := fmt.temp("{}/{}", destination, name)
+		if err := os.rename(fmt.temp("{}/{}", stage, name), path); err != .None {
+			_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", path, err))
+			return false
+		}
+		_ = os.write_standard_output(fmt.temp("{}\n", path))
+	}
+
+	return true
+}
+
+write_split_bank :: proc(output, source: os.File, source_size: i64, header: []u8) -> bool {
+	if !write_bank_bytes(output, header) do return false
+	offset := i64(len(header))
+	recordings: [88 * 20]Bank_Recording
+	count := 0
+	buffer: [65536]u8
+
+	for at := BANK_INDEX_START; at < len(header); at += BANK_ENTRY_SIZE {
+		entry         := transmute(^[6]i32) & header[at]
+		start, frames := entry[0], entry[1]
+		if start == 0 && frames == 0 do continue
+		if start < BANK_VCSL_HEADER_SIZE || start % 4 != 0 || frames < 4 ||
+		i64(start) + 8 > source_size do return false
+
+		// Several keys and layers can refer to the same recording.
+		found := false
+
+		for recording in recordings[:count] {
+			if recording.source == start && recording.frames == frames {
+				entry[0] = recording.destination
+				found    = true
+				break
+			}
+		}
+
+		if found do continue
+
+		if offset > 2147483647 do return false
+		if !read_bank_bytes(source, buffer[:8], i64(start)) || string(buffer[4:8]) != "fLaC" do return false
+		length     := i64((transmute(^u32) & buffer[0])^)
+		block_size := 4 + (length + 3) / 4 * 4
+		if length < 42 || i64(start) + block_size > source_size do return false
+
+		for copied := i64(0); copied < block_size; {
+			chunk := buffer[:int(min(block_size - copied, i64(len(buffer))))]
+			if !read_bank_bytes(source, chunk, i64(start) + copied) || !write_bank_bytes(output, chunk) do return false
+			copied += i64(len(chunk))
+		}
+
+		entry[0] = i32(offset)
+		recordings[count] = {start, frames, entry[0]}
+		count  += 1
+		offset += block_size
+	}
+
+	_, seek_error := os.seek(output, 0, .Start)
+	return seek_error == .None && count > 0 && write_bank_bytes(output, header)
+}
+
+read_bank_bytes :: proc(file: os.File, data: []u8, offset: i64) -> bool {
+	for at := 0; at < len(data); {
+		count, err := os.read_at(file, data[at:], offset + i64(at))
+		if err != .None || count == 0 do return false
+		at += count
+	}
+
+	return true
 }
 
 generate_banks :: proc() -> bool {

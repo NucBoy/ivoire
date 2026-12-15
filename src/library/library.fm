@@ -99,6 +99,9 @@ start :: proc() {
 }
 
 stop :: proc() {
+	cancel_timbre()
+	threads.destroy(transfer_worker)
+	transfer_worker = nil
 	stopping.store(true, .Release)
 	cancelled.store(true, .Release)
 	threads.destroy(worker)

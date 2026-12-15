@@ -11,7 +11,8 @@ Use Ivoire only if you accept the Microsoft Software License Terms in `licenses/
 2. Open the `ivoire-windows-x86_64` folder.
 3. Open `ivoire.exe`.
 
-Keep `ivoire.ivp` and `ivoire-vcsl.ivp` next to the executable.
+Keep `ivoire-steinway.ivp` next to the executable.
+Open **Songbook → Piano sounds** to download more pianos. Restart Ivoire to use them.
 
 The executable contains the Direct3D 12 Agility SDK runtime. Ivoire extracts it to a local cache the first time Direct3D 12 starts.
 
