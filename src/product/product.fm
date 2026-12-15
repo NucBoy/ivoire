@@ -8,22 +8,22 @@ VERSION :: "0.1.0"
 UPDATE_CHANNEL :: "stable"
 UPDATE_FOLDER :: "https://github.com/sachahjkl/ivoire/releases/latest/download/"
 
-UPDATE :: update.Product{
-	name = "ivoire",
+UPDATE :: update.Product {
+	name         = "ivoire",
 	sign_context = "ivoire-update-v1\n",
-	public_key = "5LudVenGeqZo4ZhyVCunj3TCVdc8tOXmD1sprTp0NZc",
+	public_key   = "5LudVenGeqZo4ZhyVCunj3TCVdc8tOXmD1sprTp0NZc",
 }
 
 SITE_URL :: "https://ivoire.froment.software/"
 PRICING_URL :: SITE_URL + "pricing/"
 SUPPORTER :: "supporter"
 
-LICENCE :: licence.Product{
-	name = "ivoire",
-	title = "Ivoire",
-	version_tag = "IVR1",
+LICENCE :: licence.Product {
+	name         = "ivoire",
+	title        = "Ivoire",
+	version_tag  = "IVR1",
 	sign_context = "ivoire-licence-v1\n",
 	file_extension = ".ivoirelicence",
-	public_key = "IG2UhL6hYHcqXOLFMZORGkaLX7gG0IOYH--Xo_SHQ78",
-	editions = {0 = {id = SUPPORTER, title = "Supporter"}},
+	public_key     = "IG2UhL6hYHcqXOLFMZORGkaLX7gG0IOYH--Xo_SHQ78",
+	editions       = {0 = {id = SUPPORTER, title = "Supporter"}},
 }

@@ -1,9 +1,9 @@
 #module jazz
 
 Chord :: struct {
-	symbol: string,
+	symbol:   string,
 	function: string,
-	tip: string,
+	tip:      string,
 	// Triads leave the last slot at zero.
 	notes: [4]int,
 }
@@ -16,7 +16,7 @@ KEY_HIGH :: 76
 OCTAVE :: 12
 
 @(private)
-INTERVALS :: [Quality][4]int{
+INTERVALS :: [Quality][4]int {
 	.Major = {0, 4, 7, -1},
 	.Minor = {0, 3, 7, -1},
 	.Major7 = {0, 4, 7, 11},
@@ -28,9 +28,9 @@ INTERVALS :: [Quality][4]int{
 }
 
 @(private)
-SYMBOLS :: [Quality][OCTAVE]string{
-	.Major = {"C","Db","D","Eb","E","F","F#","G","Ab","A","Bb","B"},
-	.Minor = {"Cm","Dbm","Dm","Ebm","Em","Fm","F#m","Gm","Abm","Am","Bbm","Bm"},
+SYMBOLS :: [Quality][OCTAVE]string {
+	.Major = {"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"},
+	.Minor = {"Cm", "Dbm", "Dm", "Ebm", "Em", "Fm", "F#m", "Gm", "Abm", "Am", "Bbm", "Bm"},
 	.Major7 = {"Cmaj7", "Dbmaj7", "Dmaj7", "Ebmaj7", "Emaj7", "Fmaj7", "F#maj7", "Gmaj7", "Abmaj7", "Amaj7", "Bbmaj7", "Bmaj7"},
 	.Minor7 = {"Cm7", "Dbm7", "Dm7", "Ebm7", "Em7", "Fm7", "F#m7", "Gm7", "Abm7", "Am7", "Bbm7", "Bm7"},
 	.Dominant7 = {"C7", "Db7", "D7", "Eb7", "E7", "F7", "F#7", "G7", "Ab7", "A7", "Bb7", "B7"},
@@ -57,20 +57,20 @@ uses_sharps :: proc(lesson, transpose: int) -> bool {
 	if lesson < 0 || lesson >= LESSON_COUNT do return false
 	first := LESSONS[lesson].steps[0]
 	if first.quality != .Major do return false
-	key := (int(first.root) + transpose%OCTAVE + OCTAVE)%OCTAVE
+	key := (int(first.root) + transpose % OCTAVE + OCTAVE) % OCTAVE
 	return key == 7 || key == 2 || key == 9 || key == 4 || key == 11 || key == 6
 }
 
 chord :: proc(lesson: int, step: int, transpose: int) -> Chord {
 	if step < 0 || step >= count(lesson) do return {}
-	shift := (transpose % OCTAVE + OCTAVE) % OCTAVE
-	entry := LESSONS[lesson].steps[step]
-	root := (int(entry.root) + shift) % OCTAVE
+	shift  := (transpose % OCTAVE + OCTAVE) % OCTAVE
+	entry  := LESSONS[lesson].steps[step]
+	root   := (int(entry.root) + shift) % OCTAVE
 	symbol := SYMBOLS[entry.quality][root]
-	if uses_sharps(lesson,transpose) {
-		major :: [12]string{"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"}
-		minor :: [12]string{"Cm","C#m","Dm","D#m","Em","Fm","F#m","Gm","G#m","Am","A#m","Bm"}
-		symbol = entry.quality == .Major ? major[root] : minor[root]
+	if uses_sharps(lesson, transpose) {
+		major :: [12]string {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}
+		minor :: [12]string {"Cm", "C#m", "Dm", "D#m", "Em", "Fm", "F#m", "Gm", "G#m", "Am", "A#m", "Bm"}
+		symbol = entry.quality == .Major ?major[root]: minor[root]
 	}
 	return {symbol, entry.function, entry.tip, VOICINGS[lesson][shift][step]}
 }
@@ -78,26 +78,32 @@ chord :: proc(lesson: int, step: int, transpose: int) -> Chord {
 contains :: proc(c: Chord, note: int) -> bool {
 	if note < 0 || note >= 128 do return false
 	pitch := note % OCTAVE
+
 	for chord_note in c.notes {
 		if chord_note != 0 && chord_note % OCTAVE == pitch do return true
 	}
+
 	return false
 }
 
 matches :: proc(c: Chord, held: [128]bool) -> bool {
 	held_pitches: [OCTAVE]bool
 	held_count := 0
+
 	for down, note in held {
 		if !down do continue
 		pitch := note % OCTAVE
 		if held_pitches[pitch] || !contains(c, note) do return false
 		held_pitches[pitch] = true
-		held_count += 1
+		held_count         += 1
 	}
+
 	note_count := 0
+
 	for note in c.notes {
 		if note != 0 do note_count += 1
 	}
+
 	return note_count > 0 && held_count == note_count
 }
 
@@ -107,17 +113,20 @@ Voicing_Table :: [len(LESSONS)][OCTAVE][LESSON_STEPS][4]int
 @(private)
 build_voicings :: proc() -> Voicing_Table {
 	table: Voicing_Table
+
 	for lesson, lesson_index in LESSONS {
 		for shift in 0..<OCTAVE {
-			previous := [4]int{63, 66, 69, 72}
+			previous := [4]int {63, 66, 69, 72}
+
 			for step in 0..<lesson.count {
-				entry := lesson.steps[step]
-				root := (int(entry.root) + shift) % OCTAVE
+				entry   := lesson.steps[step]
+				root    := (int(entry.root) + shift) % OCTAVE
 				previous = closest_voicing(root, INTERVALS[entry.quality], previous)
 				table[lesson_index][shift][step] = previous
 			}
 		}
 	}
+
 	return table
 }
 
@@ -125,26 +134,30 @@ build_voicings :: proc() -> Voicing_Table {
 closest_voicing :: proc(root: int, intervals: [4]int, previous: [4]int) -> [4]int {
 	best: [4]int
 	best_distance := len(previous) * (KEY_HIGH - KEY_LOW) + 1
-	voices := intervals[3] < 0 ? 3 : 4
+	voices        := intervals[3] < 0 ?3: 4
+
 	for inversion in 0..<voices {
 		bass_interval := intervals[inversion]
 		bass := KEY_LOW + (root + bass_interval - KEY_LOW % OCTAVE + OCTAVE) % OCTAVE
 		candidate: [4]int
 		distance := 0
+
 		for voice in 0..<voices {
 			interval := intervals[(inversion + voice) % voices]
-			note := bass + (interval - bass_interval + OCTAVE) % OCTAVE
+			note     := bass + (interval - bass_interval + OCTAVE) % OCTAVE
 			candidate[voice] = note
 			if previous[voice] == 0 do continue
 			delta := note - previous[voice]
 			if delta < 0 do delta = -delta
 			distance += delta
 		}
-		if candidate[voices-1] <= KEY_HIGH && distance < best_distance {
+
+		if candidate[voices - 1] <= KEY_HIGH && distance < best_distance {
 			best = candidate
 			best_distance = distance
 		}
 	}
+
 	return best
 }
 

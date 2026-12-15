@@ -18,13 +18,17 @@ lesson_phrase :: proc(chord: Chord, shift: int) -> Phrase {
 study_melody :: proc(chord: Chord, shift: int) -> Melody {
 	if chord.notes[0] == 0 { return {} }
 	top := chord.notes[0]
+
 	for note in chord.notes { top = max(top, note) }
+
 	middle := chord.notes[0]
 	if chord.notes[1] != 0 && chord.notes[1] != top { middle = chord.notes[1] }
-	melody := Melody{chord.notes[0], top, middle}
+	melody := Melody {chord.notes[0], top, middle}
+
 	for &note in melody {
 		note = MELODY_LOW + ((note + shift - MELODY_LOW) % OCTAVE + OCTAVE) % OCTAVE
 	}
+
 	return melody
 }
 
@@ -33,6 +37,7 @@ upper_tones :: proc(chord: Chord) -> (tones: [4]int) {
 	for note, i in chord.notes {
 		if note != 0 { tones[i] = MELODY_LOW + ((note - MELODY_LOW) % OCTAVE + OCTAVE) % OCTAVE }
 	}
+
 	return
 }
 
@@ -42,9 +47,11 @@ upper_tones :: proc(chord: Chord) -> (tones: [4]int) {
 connection :: proc(from, to: [4]int) -> (departure, arrival: int) {
 	departure, arrival = MELODY_CENTER, MELODY_CENTER
 	repeated := from == to
-	best := 1000
+	best     := 1000
+
 	for a in from {
 		if a == 0 { continue }
+
 		for b in to {
 			if b == 0 { continue }
 			move := abs(a - b)
@@ -60,6 +67,7 @@ connection :: proc(from, to: [4]int) -> (departure, arrival: int) {
 			}
 		}
 	}
+
 	return
 }
 
@@ -73,15 +81,18 @@ melodic_distance :: proc(from, to: int) -> int {
 chart_phrase :: proc(previous, chord, next: Chord, beats: f64, swing: bool = false) -> Phrase {
 	tones := upper_tones(chord)
 	if tones[0] == 0 { return {} }
-	_, entry := connection(upper_tones(previous), tones)
-	exit, _ := connection(tones, upper_tones(next))
-	entry_weight := previous.notes[0] == 0 ? 2 : 7
+	_, entry     := connection(upper_tones(previous), tones)
+	exit, _      := connection(tones, upper_tones(next))
+	entry_weight := previous.notes[0] == 0 ?2: 7
 	line: Melody
 	best := 1000
+
 	for first in tones {
 		if first == 0 { continue }
+
 		for middle in tones {
 			if middle == 0 { continue }
+
 			for last in tones {
 				if last == 0 { continue }
 				if tones[2] != 0 && (first == middle || first == last || middle == last) { continue }
@@ -98,35 +109,37 @@ chart_phrase :: proc(previous, chord, next: Chord, beats: f64, swing: bool = fal
 		}
 	}
 
-	if beats <= 1 { return {{line[0],0,0}, {0,240,240}, {210,240,240}, {84,0,0}} }
+	if beats <= 1 { return { { line[0], 0, 0 }, { 0, 240, 240 }, { 210, 240, 240 }, { 84, 0, 0 } } }
 
 	// Give longer changes distinct rhythms on the eighth-note grid.
-	eighths := max(3, int(beats * 2 + 0.5))
-	second := (eighths + 1) / 3
-	third := (eighths * 2 + 1) / 3
-	gate := [3]int{84, 77, 90}
-	velocity := [3]int{83, 88, 78}
+	eighths  := max(3, int(beats * 2 + 0.5))
+	second   := (eighths + 1) / 3
+	third    := (eighths * 2 + 1) / 3
+	gate     := [3]int {84, 77, 90}
+	velocity := [3]int {83, 88, 78}
 	if line[0] < line[1] && line[1] < line[2] {
 		second, third = (eighths + 2) / 4, eighths / 2
-		gate = {85, 92, 94}
+		gate     = {85, 92, 94}
 		velocity = {79, 83, 89}
 	} else if line[0] > line[1] && line[1] > line[2] {
 		second, third = eighths / 2, (eighths * 3 + 2) / 4
-		gate = {92, 85, 82}
+		gate     = {92, 85, 82}
 		velocity = {89, 81, 75}
 	}
-	third = clamp(third, second + 1, eighths - 1)
-	onset := [3]int{0, second * PHRASE_LENGTH / eighths, third * PHRASE_LENGTH / eighths}
-	if swing && beats == f64(eighths/2) && eighths%2 == 0 {
-		for slot,i in ([3]int{0,second,third}) {
+	third  = clamp(third, second + 1, eighths - 1)
+	onset := [3]int {0, second * PHRASE_LENGTH / eighths, third * PHRASE_LENGTH / eighths}
+	if swing && beats == f64(eighths / 2) && eighths % 2 == 0 {
+		for slot, i in ([3]int { 0, second, third }) {
 			// A swung pair divides one beat into two thirds and one third.
-			if slot%2 == 1 { onset[i] = (slot*3+1)*PHRASE_LENGTH/(3*eighths) }
+			if slot % 2 == 1 { onset[i] = (slot * 3 + 1) * PHRASE_LENGTH / (3 * eighths) }
 		}
 	}
-	upcoming := [3]int{onset[1], onset[2], PHRASE_LENGTH}
+	upcoming := [3]int {onset[1], onset[2], PHRASE_LENGTH}
 	release: [3]int
+
 	for end, i in upcoming {
 		release[i] = onset[i] + (end - onset[i]) * gate[i] / 100
 	}
+
 	return {line, onset, release, velocity}
 }

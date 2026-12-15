@@ -10,99 +10,109 @@
 
 @(private)
 await_tags :: proc() -> bool {
-	deadline := os.monotonic_nanoseconds()+i64(3*temporal.Second)
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
 	for os.monotonic_nanoseconds() < deadline {
-		if changed,ok := poll_tags(); changed do return ok
+		if changed, ok := poll_tags(); changed do return ok
 		threads.yield()
 	}
+
 	return false
 }
 
 @(private)
 await_index :: proc() -> bool {
-	deadline := os.monotonic_nanoseconds()+i64(3*temporal.Second)
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
 	for !ready() && !failed() && os.monotonic_nanoseconds() < deadline do threads.yield()
+
 	return ready()
 }
 
 @(private)
 await_matches :: proc(expected: int) -> bool {
-	deadline := os.monotonic_nanoseconds()+i64(3*temporal.Second)
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
 	for os.monotonic_nanoseconds() < deadline {
 		n := results()
 		if !pending() do return n == expected
 		threads.yield()
 	}
+
 	return false
 }
 
 @(test)
 test_personal_tags :: proc(t: ^testing.T) {
-	dir,err := os.make_directory_temp("", "ivoire-tags-*",context.temp_allocator)
-	if !testing.expect(t,err == .None,"create the test profile") do return
+	dir, err := os.make_directory_temp("", "ivoire-tags-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create the test profile") do return
 	defer _ = os.remove_all(dir)
-	keys := string.[target.OS == .Windows ? "USERPROFILE" : "HOME",
-		target.OS == .Windows ? "LOCALAPPDATA" : "XDG_DATA_HOME"]
+	keys := string.[target.OS == .Windows ?"USERPROFILE":"HOME",
+		target.OS == .Windows ?"LOCALAPPDATA": "XDG_DATA_HOME"]
 	previous: [2]string
 	present: [2]bool
-	for key,i in keys {
-		previous[i],present[i] = os.lookup_env(key,context.temp_allocator)
-		if !testing.expect(t,os.set_env(key,dir) == .None,"isolate the profile") do return
+
+	for key, i in keys {
+		previous[i], present[i] = os.lookup_env(key, context.temp_allocator)
+		if !testing.expect(t, os.set_env(key, dir) == .None, "isolate the profile") do return
 	}
+
 	defer {
-		for key,i in keys {
-			if present[i] { _ = os.set_env(key,previous[i]) }
+		for key, i in keys {
+			if present[i] { _ = os.set_env(key, previous[i]) }
 			else { _ = os.unset_env(key) }
 		}
 	}
-	folder := format.temp("{}/Music/Ivoire",dir)
-	if !testing.expect(t,os.make_directory_all(folder) == .None,"prepare the music folder") do return
-	path := format.temp("{}/Songbook.html",folder)
+	folder := format.temp("{}/Music/Ivoire", dir)
+	if !testing.expect(t, os.make_directory_all(folder) == .None, "prepare the music folder") do return
+	path := format.temp("{}/Songbook.html", folder)
 	first :: "<a href='irealbook://Blue=Ren%C3%A9=Swing=C=34=C%7CG7===Pop'>First</a>"
 	second :: "<a href='irealbook://Blue=Other=Ballad=C=44=F%7CC7===Other'>Second</a>"
-	if !testing.expect(t,os.write_entire_file(path,transmute([]u8)(first+second)) == .None,"write two arrangements") do return
+	if !testing.expect(t, os.write_entire_file(path, transmute([]u8)(first + second)) == .None, "write two arrangements") do return
 	start()
 	defer stop()
-	if !testing.expect(t,await_index() && total() == 2,"load both arrangements") do return
-	if !testing.expect(t,save_tags(jazz.LESSON_COUNT,{" Duo, Été ,Duo,,",true}) && await_tags(),"save a favorite") do return
-	testing.expect_value(t,tag_count(),2)
-	testing.expect_value(t,facet_size(.Favorite),1)
-	testing.expect_value(t,personal(jazz.LESSON_COUNT).names,"Duo,Été")
+	if !testing.expect(t, await_index() && total() == 2, "load both arrangements") do return
+	if !testing.expect(t, save_tags(jazz.LESSON_COUNT, { " Duo, Été ,Duo,,", true }) && await_tags(), "save a favorite") do return
+	testing.expect_value(t, tag_count(), 2)
+	testing.expect_value(t, facet_size(.Favorite), 1)
+	testing.expect_value(t, personal(jazz.LESSON_COUNT).names, "Duo,Été")
 	stop()
-	if !testing.expect(t,os.write_entire_file(path,transmute([]u8)(second+first)) == .None,"reverse the rows") do return
+	if !testing.expect(t, os.write_entire_file(path, transmute([]u8)(second + first)) == .None, "reverse the rows") do return
 	start()
-	if !testing.expect(t,await_index(),"reopen the library") do return
-	testing.expect_value(t,personal(jazz.LESSON_COUNT).favorite,false)
-	testing.expect_value(t,personal(jazz.LESSON_COUNT+1).favorite,true)
-	search("rene",.Pop,{tag = 2,favorite = true,meter = .Triple,swing = true})
-	testing.expect(t,await_matches(1) && result(0) == 1,"combine a playlist, tags, meter and author")
-	search("",.All,{favorite = true,meter = .Common})
-	testing.expect(t,await_matches(0),"exclude a different meter")
-	search("",.All,{favorite = true})
-	testing.expect(t,await_matches(1) && result(0) == 1,"filter without a text query")
-	if !testing.expect(t,save_tags(jazz.LESSON_COUNT+1,{}) && await_tags(),"remove all personal data") do return
-	testing.expect_value(t,tag_count(),0)
-	testing.expect_value(t,facet_size(.Favorite),0)
+	if !testing.expect(t, await_index(), "reopen the library") do return
+	testing.expect_value(t, personal(jazz.LESSON_COUNT).favorite, false)
+	testing.expect_value(t, personal(jazz.LESSON_COUNT + 1).favorite, true)
+	search("rene", .Pop, {tag = 2, favorite = true, meter = .Triple, swing = true})
+	testing.expect(t, await_matches(1) && result(0) == 1, "combine a playlist, tags, meter and author")
+	search("", .All, {favorite = true, meter = .Common})
+	testing.expect(t, await_matches(0), "exclude a different meter")
+	search("", .All, {favorite = true})
+	testing.expect(t, await_matches(1) && result(0) == 1, "filter without a text query")
+	if !testing.expect(t, save_tags(jazz.LESSON_COUNT + 1, {}) && await_tags(), "remove all personal data") do return
+	testing.expect_value(t, tag_count(), 0)
+	testing.expect_value(t, facet_size(.Favorite), 0)
 
-	begin_review(.File,path)
-	if !testing.expect(t,await_tag_review(2),"index playlists in the review") do return
-	testing.expect_value(t,playlist_count(),2)
-	testing.expect_value(t,playlist(1).name,"Other")
-	choose_playlist(1,"rene")
-	testing.expect(t,await_tag_review(0),"exclude a matching title outside the playlist")
-	choose_playlist(2,"rene")
-	testing.expect(t,await_tag_review(1) && review_row(0).entry.playlist == "Pop","combine playlist and author")
+	begin_review(.File, path)
+	if !testing.expect(t, await_tag_review(2), "index playlists in the review") do return
+	testing.expect_value(t, playlist_count(), 2)
+	testing.expect_value(t, playlist(1).name, "Other")
+	choose_playlist(1, "rene")
+	testing.expect(t, await_tag_review(0), "exclude a matching title outside the playlist")
+	choose_playlist(2, "rene")
+	testing.expect(t, await_tag_review(1) && review_row(0).entry.playlist == "Pop", "combine playlist and author")
 }
 
 @(private)
 await_tag_review :: proc(expected: int) -> bool {
-	deadline := os.monotonic_nanoseconds()+i64(3*temporal.Second)
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
 	for os.monotonic_nanoseconds() < deadline {
-		_ = poll_review()
+		_     = poll_review()
 		view := review()
 		if view.stage == .Failed do return false
 		if view.stage == .Review && !view.pending do return view.count == expected
 		threads.yield()
 	}
+
 	return false
 }

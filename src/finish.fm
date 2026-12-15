@@ -8,18 +8,18 @@
 walnut: render.Texture
 wordmark: render.Texture
 wordmark_pixels :: #load("assets/wordmark.rgba")
-#assert(len(wordmark_pixels) == 880*200*4)
+#assert(len(wordmark_pixels) == 880 * 200 * 4)
 rotor: render.Texture
 rotor_pixels :: #load("assets/rotary.rgba")
 ROTOR_SIZE :: 160
-#assert(len(rotor_pixels) == ROTOR_SIZE*ROTOR_SIZE*4)
+#assert(len(rotor_pixels) == ROTOR_SIZE * ROTOR_SIZE * 4)
 lamps: render.Texture
 lamp_pixels :: #load("assets/lamps.rgba")
 LAMP_CELL :: 120
-#assert(len(lamp_pixels) == 3*2*LAMP_CELL*LAMP_CELL*4)
+#assert(len(lamp_pixels) == 3 * 2 * LAMP_CELL * LAMP_CELL * 4)
 materials: render.Texture
 material_pixels :: #load("assets/paper-ivory.rgba")
-#assert(len(material_pixels) == 2048*512*4)
+#assert(len(material_pixels) == 2048 * 512 * 4)
 key_surfaces: render.Texture
 key_pixels :: #load("assets/key-surfaces.rgba")
 #assert(len(key_pixels) == 1536 * 896 * 4)
@@ -36,12 +36,12 @@ load_finish :: proc() -> bool {
 	if !ok { return false }
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
-	wordmark = render.create_texture_rgba(&surface.renderer,880,200,mips=true)
-	render.update_texture_rgba(&surface.renderer,wordmark,0,0,880,200,wordmark_pixels)
-	rotor = render.create_texture_rgba(&surface.renderer,ROTOR_SIZE,ROTOR_SIZE,mips=true)
-	render.update_texture_rgba(&surface.renderer,rotor,0,0,ROTOR_SIZE,ROTOR_SIZE,rotor_pixels)
-	lamps = render.create_texture_rgba(&surface.renderer,3*LAMP_CELL,2*LAMP_CELL,mips=true)
-	render.update_texture_rgba(&surface.renderer,lamps,0,0,3*LAMP_CELL,2*LAMP_CELL,lamp_pixels)
+	wordmark = render.create_texture_rgba(&surface.renderer, 880, 200, mips = true)
+	render.update_texture_rgba(&surface.renderer, wordmark, 0, 0, 880, 200, wordmark_pixels)
+	rotor = render.create_texture_rgba(&surface.renderer, ROTOR_SIZE, ROTOR_SIZE, mips = true)
+	render.update_texture_rgba(&surface.renderer, rotor, 0, 0, ROTOR_SIZE, ROTOR_SIZE, rotor_pixels)
+	lamps = render.create_texture_rgba(&surface.renderer, 3 * LAMP_CELL, 2 * LAMP_CELL, mips = true)
+	render.update_texture_rgba(&surface.renderer, lamps, 0, 0, 3 * LAMP_CELL, 2 * LAMP_CELL, lamp_pixels)
 	materials = render.create_texture_rgba(&surface.renderer, 2048, 512, false)
 	render.update_texture_rgba(&surface.renderer, materials, 0, 0, 2048, 512, material_pixels)
 	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
@@ -54,10 +54,10 @@ box :: proc(x, y, w, h: int) -> draw.Rect {
 }
 
 shade :: proc(x, y, w, h, r: int, from, to: u32, across: bool = false) {
-	a, b := draw.hex(from), draw.hex(to)
-	rad := f32(r)
-	colors := [4]draw.Color{a, b, a, b}
-	if across{ colors = { a, a, b, b } }
+	a, b   := draw.hex(from), draw.hex(to)
+	rad    := f32(r)
+	colors := [4]draw.Color {a, b, a, b}
+	if across { colors = { a, a, b, b } }
 	draw.rect_corners(&surface.drawing, box(x, y, w, h), colors, {rad, rad, rad, rad}, 0, 0)
 }
 
@@ -68,235 +68,236 @@ shadow :: proc(x, y, w, h, r: int, blur: f32, color: u32) {
 
 engrave :: proc(x, y, size: int, color: u32, text: string) {
 	baseline := f32(y) + font.metrics(&surface.fonts, serif, f32(size)).ascent
-	_ = draw.text(&surface.drawing, serif, f32(size), {f32(x), baseline}, draw.hex((color << 8) | 255), text)
+	_         = draw.text(&surface.drawing, serif, f32(size), {f32(x), baseline}, draw.hex((color << 8) | 255), text)
 }
 
 cabinet :: proc(w, h: int) {
-	start := p.free ? key_top()-94 : 60
+	start := p.free ?key_top() - 94: 60
 	// The score and keyboard occlude the middle of the cabinet.
-	draw.image(&surface.drawing,walnut,box(0,0,w,start+5),box(0,0,1024,44),draw.hex(0xc0a592ff))
-	draw.image(&surface.drawing,walnut,box(0,h-51,w,51),box(0,477,1024,35),draw.hex(0xc0a592ff))
-	draw.image(&surface.drawing,walnut,box(0,start,22,h-48-start),box(0,42,19,437),draw.hex(0xac8d7aff))
-	draw.image(&surface.drawing,walnut,box(w-22,start,22,h-48-start),box(1005,42,19,437),draw.hex(0xc5a895ff))
+	draw.image(&surface.drawing, walnut, box(0, 0, w, start + 5), box(0, 0, 1024, 44), draw.hex(0xc0a592ff))
+	draw.image(&surface.drawing, walnut, box(0, h - 51, w, 51), box(0, 477, 1024, 35), draw.hex(0xc0a592ff))
+	draw.image(&surface.drawing, walnut, box(0, start, 22, h - 48 - start), box(0, 42, 19, 437), draw.hex(0xac8d7aff))
+	draw.image(&surface.drawing, walnut, box(w - 22, start, 22, h - 48 - start), box(1005, 42, 19, 437), draw.hex(0xc5a895ff))
 	shade(0, 0, w, 64, 0, 0x240d0c77, 0x200905a0)
-	shade(0, h-49, w, 49, 0, 0x050302d0, 0x190b0550)
+	shade(0, h - 49, w, 49, 0, 0x050302d0, 0x190b0550)
 	// Light catches the upper and left cuts of the same moulding.
-	shade(1,1,w-2,5,0,0xffdb9c9b,0x52250a00)
-	shade(1,2,5,h-4,0,0xf2bc7777,0x34140800,true)
-	shade(w-6,2,5,h-4,0,0x240d0300,0x0d0502de,true)
-	shade(1,h-6,w-2,5,0,0x230b0300,0x0b0402ee)
-	trim(0,0,w,h,0,0x100704ff)
-	trim(5,5,w-10,h-10,2,0x1b0b06ff)
-	trim(6,6,w-12,h-12,2,0xc39960ff)
-	trim(7,7,w-14,h-14,1,0x4c2b14ff)
-	shade(8,8,w-16,6,0,0x10060393,0x10060300)
-	shade(8,8,7,h-16,0,0x10060373,0x10060300,true)
-	shade(w-15,8,7,h-16,0,0x10060300,0x1006038a,true)
-	shade(8,h-12,w-16,4,0,0x0a040200,0x160a05ac)
+	shade(1, 1, w - 2, 5, 0, 0xffdb9c9b, 0x52250a00)
+	shade(1, 2, 5, h - 4, 0, 0xf2bc7777, 0x34140800, true)
+	shade(w - 6, 2, 5, h - 4, 0, 0x240d0300, 0x0d0502de, true)
+	shade(1, h - 6, w - 2, 5, 0, 0x230b0300, 0x0b0402ee)
+	trim(0, 0, w, h, 0, 0x100704ff)
+	trim(5, 5, w - 10, h - 10, 2, 0x1b0b06ff)
+	trim(6, 6, w - 12, h - 12, 2, 0xc39960ff)
+	trim(7, 7, w - 14, h - 14, 1, 0x4c2b14ff)
+	shade(8, 8, w - 16, 6, 0, 0x10060393, 0x10060300)
+	shade(8, 8, 7, h - 16, 0, 0x10060373, 0x10060300, true)
+	shade(w - 15, 8, 7, h - 16, 0, 0x10060300, 0x1006038a, true)
+	shade(8, h - 12, w - 16, 4, 0, 0x0a040200, 0x160a05ac)
 
-	height := h-48-start
-	trim(17,start-1,w-34,height+2,5,0xdaa2649a)
-	trim(18,start,w-36,height,4,0x170903ff)
-	trim(19,start+1,w-38,height-2,3,0x241006ff)
-	shade(19,h-49,w-38,3,0,0x100604ff,0xa8723eff)
+	height := h - 48 - start
+	trim(17, start - 1, w - 34, height + 2, 5, 0xdaa2649a)
+	trim(18, start, w - 36, height, 4, 0x170903ff)
+	trim(19, start + 1, w - 38, height - 2, 3, 0x241006ff)
+	shade(19, h - 49, w - 38, 3, 0, 0x100604ff, 0xa8723eff)
 }
 
-trim :: proc(x,y,w,h,r: int, color: u32) {
-	draw.rect(&surface.drawing,box(x,y,w,h),draw.hex(color),f32(r),1)
+trim :: proc(x, y, w, h, r: int, color: u32) {
+	draw.rect(&surface.drawing, box(x, y, w, h), draw.hex(color), f32(r), 1)
 }
 
 // Keep both sides of a circular bezel on the same pixel phase.
-bezel_center :: proc(x,y:int) -> [2]f32 {
+bezel_center :: proc(x, y: int) -> [2]f32 {
 	scale := draw.current_transform(&surface.drawing).a
-	return {math.round(f32(x)*scale)/scale,math.round(f32(y)*scale)/scale}
+	return {math.round(f32(x) * scale) / scale, math.round(f32(y) * scale) / scale}
 }
 
 Lamp :: struct { column: int, glow: u32 }
-amber :: Lamp{0,0xffb63699}
-sapphire :: Lamp{1,0x77caff99}
-ruby :: Lamp{2,0xff533499}
+amber :: Lamp {0, 0xffb63699}
+sapphire :: Lamp {1, 0x77caff99}
+ruby :: Lamp {2, 0xff533499}
 
 lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
-	if lit { shadow(x-7,y-7,14,14,7,12,tint.glow) }
-	cell := box(tint.column*LAMP_CELL,lit ? LAMP_CELL : 0,LAMP_CELL,LAMP_CELL)
-	center := bezel_center(x,y)
-	draw.image(&surface.drawing,lamps,{center-12,center+12},cell)
+	if lit { shadow(x - 7, y - 7, 14, 14, 7, 12, tint.glow) }
+	cell   := box(tint.column * LAMP_CELL, lit ?LAMP_CELL: 0, LAMP_CELL, LAMP_CELL)
+	center := bezel_center(x, y)
+	draw.image(&surface.drawing, lamps, {center - 12, center + 12}, cell)
 }
 
 center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
 	width := int(font.text_width(&surface.fonts, surface.face, f32(size), text))
-	label(x+(w-width)/2, y+(h-size)/2-1, size, color, text)
+	label(x + (w - width) / 2, y + (h - size) / 2 - 1, size, color, text)
 }
 
 Lettering :: enum { Cut, Inlay, Brass }
 
-inscription :: proc(x,y,size: int, color: u32, text: string, style: Lettering,
-		width: int = 0, face: font.Font_Id = surface.face) {
+inscription :: proc(x, y, size: int, color: u32, text: string, style: Lettering,
+	width: int = 0, face: font.Font_Id = surface.face) {
 	if text == "" { return }
-	dc := &surface.drawing
-	em := f32(size)
-	run := font.shape(&surface.fonts,face,em,text,{},context.temp_allocator)
-	left := f32(x) + (width > 0 ? (f32(width)-run.width)/2 : 0)
-	origin := [2]f32{left,f32(y)+font.metrics(&surface.fonts,face,em).ascent}
+	dc     := &surface.drawing
+	em     := f32(size)
+	run    := font.shape(&surface.fonts, face, em, text, {}, context.temp_allocator)
+	left   := f32(x) + (width > 0 ? (f32(width) - run.width) / 2: 0)
+	origin := [2]f32 {left, f32(y) + font.metrics(&surface.fonts, face, em).ascent}
 	if style == .Cut {
-		draw.glyph_run(dc,em,origin+{0,1},draw.hex(0xfffff3ea),run.glyphs)
-		draw.glyph_run(dc,em,origin+{-0.25,-0.65},draw.hex(0x56371862),run.glyphs)
+		draw.glyph_run(dc, em, origin + {0, 1}, draw.hex(0xfffff3ea), run.glyphs)
+		draw.glyph_run(dc, em, origin + {-0.25, -0.65}, draw.hex(0x56371862), run.glyphs)
 	} else {
-		draw.glyph_run(dc,em,origin+{0.5,1.45},draw.hex(0x090301da),run.glyphs)
-		draw.glyph_run(dc,em,origin+{0,0.82},draw.hex(0x63370bd9),run.glyphs)
+		draw.glyph_run(dc, em, origin + {0.5, 1.45}, draw.hex(0x090301da), run.glyphs)
+		draw.glyph_run(dc, em, origin + {0, 0.82}, draw.hex(0x63370bd9), run.glyphs)
 		if size >= 20 {
-			draw.glyph_run(dc,em,origin+{-0.25,-0.7},draw.hex(0xfff4bd99),run.glyphs)
+			draw.glyph_run(dc, em, origin + {-0.25, -0.7}, draw.hex(0xfff4bd99), run.glyphs)
 		}
 	}
 	if style == .Brass {
 		// Draw each half once. Overlapping the antialiased edges fills small counters.
-		split := origin.y-em*0.34
-		draw.push_clip(dc,{{left-em,origin.y-em},{left+run.width+em,split}})
-		draw.glyph_run(dc,em,origin,draw.hex(0xffe6aaff),run.glyphs)
+		split := origin.y - em * 0.34
+		draw.push_clip(dc, {{left - em, origin.y - em}, {left + run.width + em, split}})
+		draw.glyph_run(dc, em, origin, draw.hex(0xffe6aaff), run.glyphs)
 		draw.pop_clip(dc)
-		draw.push_clip(dc,{{left-em,split},{left+run.width+em,origin.y+em}})
+		draw.push_clip(dc, {{left - em, split}, {left + run.width + em, origin.y + em}})
 	}
-	draw.glyph_run(dc,em,origin,draw.hex((color<<8)|255),run.glyphs)
+	draw.glyph_run(dc, em, origin, draw.hex((color << 8) | 255), run.glyphs)
 	if style == .Brass { draw.pop_clip(dc) }
 }
 
-cap_label :: proc(x,y,w,h,size: int, color: u32, text: string, style: Lettering) {
-	inscription(x,y+(h-size)/2-1,size,color,text,style,w)
+cap_label :: proc(x, y, w, h, size: int, color: u32, text: string, style: Lettering) {
+	inscription(x, y + (h - size) / 2 - 1, size, color, text, style, w)
 }
 
-brushed :: proc(x,y,w,h: int, tint: u32, radius: f32 = 2) {
-	band := abs(x/11+y/5)%8
-	draw.image(&surface.drawing,materials,box(x,y,w,h),box(1793,1+64*band,254,62),draw.hex(tint),radius)
+brushed :: proc(x, y, w, h: int, tint: u32, radius: f32 = 2) {
+	band := abs(x / 11 + y / 5) % 8
+	draw.image(&surface.drawing, materials, box(x, y, w, h), box(1793, 1 + 64 * band, 254, 62), draw.hex(tint), radius)
 }
 
-readout :: proc(x,y,w: int, text: string) {
-	rect(x,y+1,w,32,2,0x0d0906)
-	brushed(x+1,y+3,w-2,28,0x777878ff)
-	shade(x+1,y+3,w-2,5,1,0x050302d8,0x05030200)
-	shade(x+1,y+4,5,26,0,0x020100c0,0x02010000,true)
-	shade(x+w-6,y+4,5,26,0,0x02010000,0x020100c0,true)
-	rect(x+1,y+30,w-2,1,0,0x544536)
-	cap_label(x,y,w,34,14,0xd9b57a,text,.Brass)
+readout :: proc(x, y, w: int, text: string) {
+	rect(x, y + 1, w, 32, 2, 0x0d0906)
+	brushed(x + 1, y + 3, w - 2, 28, 0x777878ff)
+	shade(x + 1, y + 3, w - 2, 5, 1, 0x050302d8, 0x05030200)
+	shade(x + 1, y + 4, 5, 26, 0, 0x020100c0, 0x02010000, true)
+	shade(x + w - 6, y + 4, 5, 26, 0, 0x02010000, 0x020100c0, true)
+	rect(x + 1, y + 30, w - 2, 1, 0, 0x544536)
+	cap_label(x, y, w, 34, 14, 0xd9b57a, text, .Brass)
 }
 
-cut_sign :: proc(x,y: int, plus, light: bool) {
+cut_sign :: proc(x, y: int, plus, light: bool) {
 	for offset in 0..<3 {
-		tint := light ? ([3]u32{0xfffefa,0x735739,0x302319})[offset] : ([3]u32{0x79614b,0x090604,0xf2dcb5})[offset]
-		dy := ([3]int{1,-1,0})[offset]
-		rect(x-5,y+dy-1,11,2,1,tint)
-		if plus { rect(x,y+dy-6,2,12,1,tint) }
+		tint := light ? ([3]u32 {0xfffefa, 0x735739, 0x302319})[offset]: ([3]u32 {0x79614b, 0x090604, 0xf2dcb5})[offset]
+		dy   := ([3]int {1, -1, 0})[offset]
+		rect(x - 5, y + dy - 1, 11, 2, 1, tint)
+		if plus { rect(x, y + dy - 6, 2, 12, 1, tint) }
 	}
 }
 
 // Vary the nib pressure along the stroke. Keep the curve stable as the page scrolls.
-pen_stroke :: proc(x,y,width: int, strong: bool) {
-	dc := &surface.drawing
-	color := draw.hex(strong ? 0x862d24ef : 0x61432999)
-	span := f32(width+9)
-	rise := min(span/48,2.4)
-	a := [2]f32{f32(x-3),f32(y)+1}
+pen_stroke :: proc(x, y, width: int, strong: bool) {
+	dc    := &surface.drawing
+	color := draw.hex(strong ?0x862d24ef: 0x61432999)
+	span  := f32(width + 9)
+	rise  := min(span / 48, 2.4)
+	a     := [2]f32 {f32(x - 3), f32(y) + 1}
+
 	for i in 1..=24 {
-		t := f32(i)/24
-		b := [2]f32{f32(x-3)+span*t,f32(y)+1-rise*t-6*t*(1-t)*(1-2*t)}
-		pressure := (strong ? 1.0 : 0.6)*(0.45+1.6*(1-t)*(0.45+3*t))
-		draw.line(dc,a,b,pressure,color)
+		t        := f32(i) / 24
+		b        := [2]f32 {f32(x - 3) + span * t, f32(y) + 1 - rise * t - 6 * t * (1 - t) * (1 - 2 * t)}
+		pressure := (strong ?1.0: 0.6) * (0.45 + 1.6 * (1 - t) * (0.45 + 3 * t))
+		draw.line(dc, a, b, pressure, color)
 		a = b
 	}
 }
 
-paper_sheet :: proc(x,y,w,h: int, radius: f32 = 0) {
-	draw.image(&surface.drawing, materials, box(x,y,w,h),box(1,1,min(w,1534),min(h,510)),radius=radius)
-	shade(x,y,w,h,0,0xfffcf738,0xc4925510)
-	shade(x,y,11,h,0,0x46250424,0x46250400,true)
-	shade(x+w-13,y,13,h,0,0x46250400,0x4625041e,true)
+paper_sheet :: proc(x, y, w, h: int, radius: f32 = 0) {
+	draw.image(&surface.drawing, materials, box(x, y, w, h), box(1, 1, min(w, 1534), min(h, 510)), radius = radius)
+	shade(x, y, w, h, 0, 0xfffcf738, 0xc4925510)
+	shade(x, y, 11, h, 0, 0x46250424, 0x46250400, true)
+	shade(x + w - 13, y, 13, h, 0, 0x46250400, 0x4625041e, true)
 }
 
 // Keep the rim fixed. Only the cap, its engraving and its contact shadow travel.
-ivory_cap :: proc(x,y,w,h: int, down, hover: bool) -> int {
-	top := y + (down ? 4 : 1)
-	height := h-5
-	bottom := top+height
-	if !down { shadow(x+1,y+3,w-2,h-2,4,3,0x120a0480) }
-	shade(x,y,w,h,4,0x1a100bff,0x72583cff)
-	rect(x+1,y+1,w-2,h-2,3,0x241811)
+ivory_cap :: proc(x, y, w, h: int, down, hover: bool) -> int {
+	top    := y + (down ?4: 1)
+	height := h - 5
+	bottom := top + height
+	if !down { shadow(x + 1, y + 3, w - 2, h - 2, 4, 3, 0x120a0480) }
+	shade(x, y, w, h, 4, 0x1a100bff, 0x72583cff)
+	rect(x + 1, y + 1, w - 2, h - 2, 3, 0x241811)
 	if !down {
-		shade(x+2,bottom-4,w-4,8,3,0xe9dcc1ff,0x746044ff)
-		shade(x+3,bottom,w-6,3,1,0xcdbc9bff,0x746048ff)
+		shade(x + 2, bottom - 4, w - 4, 8, 3, 0xe9dcc1ff, 0x746044ff)
+		shade(x + 3, bottom, w - 6, 3, 1, 0xcdbc9bff, 0x746048ff)
 	}
-	shade(x+1,top,w-2,height,3,0xfffef2ff,0xab997cff)
-	band := abs(x/7+y/3)%8
-	tint: u32 = down ? 0xdcd2c2ff : hover ? 0xffffffff : 0xfaf8f3ff
-	draw.image(&surface.drawing,materials,box(x+2,top+1,w-4,height-2),
-		box(1537,1+64*band,254,62),draw.hex(tint),2)
-	shade(x+2,top+1,4,height-3,1,0xfffdf59a,0xfffdf500,true)
-	shade(x+w-6,top+1,5,height-2,1,0x60442200,0x6044224d,true)
-	shade(x+3,bottom-4,w-6,3,1,0xfffbee00,0xfffbeebd)
+	shade(x + 1, top, w - 2, height, 3, 0xfffef2ff, 0xab997cff)
+	band     := abs(x / 7 + y / 3) % 8
+	tint: u32 = down ?0xdcd2c2ff: hover ?0xffffffff: 0xfaf8f3ff
+	draw.image(&surface.drawing, materials, box(x + 2, top + 1, w - 4, height - 2),
+		box(1537, 1 + 64 * band, 254, 62), draw.hex(tint), 2)
+	shade(x + 2, top + 1, 4, height - 3, 1, 0xfffdf59a, 0xfffdf500, true)
+	shade(x + w - 6, top + 1, 5, height - 2, 1, 0x60442200, 0x6044224d, true)
+	shade(x + 3, bottom - 4, w - 6, 3, 1, 0xfffbee00, 0xfffbeebd)
 	if down {
-		shade(x+1,top,w-2,7,2,0x24140580,0x24140500)
-		shade(x+2,top,5,height-1,2,0x291e1033,0x291e1000,true)
+		shade(x + 1, top, w - 2, 7, 2, 0x24140580, 0x24140500)
+		shade(x + 2, top, 5, height - 1, 2, 0x291e1033, 0x291e1000, true)
 	} else {
-		shade(x+4,top,w-8,2,1,0xfffdfaff,0xfffdfa00)
+		shade(x + 4, top, w - 8, 2, 1, 0xfffdfaff, 0xfffdfa00)
 	}
 	return top
 }
 
 register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
-	down := on || (enabled && hover && pointer_down && !dragging && dial_drag == nil)
-	top := y + (down ? 5 : 2)
-	fg: u32 = enabled ? 0xe9b86a : 0xb9a894
+	down   := on || (enabled && hover && pointer_down && !dragging && dial_drag == nil)
+	top    := y + (down ?5: 2)
+	fg: u32 = enabled ?0xe9b86a: 0xb9a894
 	if light || on {
-		top = ivory_cap(x+1,y+1,w-2,32,down,hover)
-		fg = on ? 0x55231d : ink
+		top = ivory_cap(x + 1, y + 1, w - 2, 32, down, hover)
+		fg  = on ?0x55231d: ink
 	} else {
-		shadow(x+2,y+5,w-4,27,3,3,0x0d070499)
-		rect(x+1,y+1,w-2,33,3,0x180f0b)
-		shade(x+2,top,w-4,y+33-top,2,0x645447ff,0x1b1410ff)
-		brushed(x+2,top,w-4,26,hover ? 0xfff3e5ff : 0xe9e3ddff)
-		shade(x+2,top+22,w-4,4,2,0x100b0600,0x100b0655)
-		if down { shade(x+3,top,w-6,6,1,0x301c174f,0x301c1700) }
-		else { rect(x+4,top,w-8,1,0,0x6a5546) }
+		shadow(x + 2, y + 5, w - 4, 27, 3, 3, 0x0d070499)
+		rect(x + 1, y + 1, w - 2, 33, 3, 0x180f0b)
+		shade(x + 2, top, w - 4, y + 33 - top, 2, 0x645447ff, 0x1b1410ff)
+		brushed(x + 2, top, w - 4, 26, hover ?0xfff3e5ff: 0xe9e3ddff)
+		shade(x + 2, top + 22, w - 4, 4, 2, 0x100b0600, 0x100b0655)
+		if down { shade(x + 3, top, w - 6, 6, 1, 0x301c174f, 0x301c1700) }
+		else { rect(x + 4, top, w - 8, 1, 0, 0x6a5546) }
 	}
-	style := light || on ? Lettering.Cut : enabled ? Lettering.Brass : Lettering.Inlay
+	style := light || on ?Lettering.Cut: enabled ?Lettering.Brass: Lettering.Inlay
 	if text == "−" || text == "+" {
-		cut_sign(x+w/2,top+13,text == "+",light || on)
+		cut_sign(x + w / 2, top + 13, text == "+", light || on)
 		return
 	}
 	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome) {
-		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w-26) ? 12 : 14
-		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20)/2
-		control_icon(action, left+7, top+14, light || on ? 0xfffef4 : 0x15100b)
-		control_icon(action, left+7, top+13, fg)
-		cap_label(x+20,top,w-20,26,size,fg,text,style)
+		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w - 26) ?12: 14
+		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20) / 2
+		control_icon(action, left + 7, top + 14, light || on ?0xfffef4: 0x15100b)
+		control_icon(action, left + 7, top + 13, fg)
+		cap_label(x + 20, top, w - 20, 26, size, fg, text, style)
 	} else {
-		size := w <= 34 ? 19 : (symbol == .Hand ? 13 : 14)
-		cap_label(x,top,w,26,size,fg,text,style)
+		size := w <= 34 ?19: (symbol == .Hand ?13: 14)
+		cap_label(x, top, w, 26, size, fg, text, style)
 	}
 }
 
 control_icon :: proc(action: Action, x, y: int, color: u32) {
-	dc := &surface.drawing
-	c := draw.hex((color << 8) | 255)
+	dc   := &surface.drawing
+	c    := draw.hex((color << 8) | 255)
 	a, b := f32(x), f32(y)
 	#partial switch action {
 	case .Menu:
-		draw.rect(dc, {{a-7,b-5},{a,b+5}}, c, 1, 1.4)
-		draw.rect(dc, {{a,b-5},{a+7,b+5}}, c, 1, 1.4)
-		draw.line(dc, {a,b-4}, {a,b+7}, 1.5, c)
+		draw.rect(dc, {{a - 7, b - 5}, {a, b + 5}}, c, 1, 1.4)
+		draw.rect(dc, {{a, b - 5}, {a + 7, b + 5}}, c, 1, 1.4)
+		draw.line(dc, {a, b - 4}, {a, b + 7}, 1.5, c)
 	case .Metronome:
-		draw.line(dc, {a-6,b+6}, {a-2,b-7}, 1.5, c)
-		draw.line(dc, {a+6,b+6}, {a+2,b-7}, 1.5, c)
-		draw.line(dc, {a-6,b+6}, {a+6,b+6}, 1.5, c)
-		draw.line(dc, {a-2,b-7}, {a+2,b-7}, 1.5, c)
-		draw.line(dc, {a,b+4}, {a+7,b-6}, 1.5, c)
-		rect(x+3,y-4,4,4,1,color)
+		draw.line(dc, {a - 6, b + 6}, {a - 2, b - 7}, 1.5, c)
+		draw.line(dc, {a + 6, b + 6}, {a + 2, b - 7}, 1.5, c)
+		draw.line(dc, {a - 6, b + 6}, {a + 6, b + 6}, 1.5, c)
+		draw.line(dc, {a - 2, b - 7}, {a + 2, b - 7}, 1.5, c)
+		draw.line(dc, {a, b + 4}, {a + 7, b - 6}, 1.5, c)
+		rect(x + 3, y - 4, 4, 4, 1, color)
 	}
 }
 
 slotted_pin :: proc(x, y: int) {
-	rect(x-4, y-4, 8, 8, 4, 0x130c08)
-	shade(x-3, y-3, 6, 6, 3, 0x9c7d52ff, 0x5c482fff)
-	rect(x-2, y, 4, 1, 0, 0x392b1e)
-	rect(x-1, y+1, 3, 1, 0, 0xa3855d)
+	rect(x - 4, y - 4, 8, 8, 4, 0x130c08)
+	shade(x - 3, y - 3, 6, 6, 3, 0x9c7d52ff, 0x5c482fff)
+	rect(x - 2, y, 4, 1, 0, 0x392b1e)
+	rect(x - 1, y + 1, 3, 1, 0, 0xa3855d)
 }
 
 music_sign :: proc(x, y: int, color: u32, sign: string) {

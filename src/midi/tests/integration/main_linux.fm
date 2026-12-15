@@ -42,7 +42,7 @@ test_virtual_duplex :: proc(t: ^testing.T) {
 	out, got_output = receive_packet(&peer)
 	testing.expect(t, got_output && out.kind == .Note_Off && out.bytes[1] == 61, "Velocity zero sends a note-off.")
 
-	input := alsa.note_packet(u8(peer_port), alsa.SUBSCRIBERS, 67, 83)
+	input         := alsa.note_packet(u8(peer_port), alsa.SUBSCRIBERS, 67, 83)
 	input.bytes[0] = 12
 	testing.expect(t, peer.output(peer.handle, &input) >= 0, "The fixture sends a note.")
 	event, received := receive_event()
@@ -76,12 +76,15 @@ test_virtual_duplex :: proc(t: ^testing.T) {
 	for _ in 0..<1024 {
 		_ = peer.output(peer.handle, &input)
 	}
+
 	start := temporal.monotonic_now()
+
 	for temporal.monotonic_since(start) < 2 * temporal.Second {
 		event, received = midi.read()
 		if received && event.note == -3 do return
 		if !received do threads.yield()
 	}
+
 	testing.expect(t, false, "The worker resets input on overflow.")
 }
 
@@ -91,7 +94,7 @@ patchbay :: proc(command: []string) -> bool {
 	defer os.process_close(&child)
 	result, wait_err := os.process_wait(&child, 2 * temporal.Second)
 	if wait_err == .Timeout {
-		_ = os.process_kill(&child)
+		_    = os.process_kill(&child)
 		_, _ = os.process_wait(&child, os.TIMEOUT_INFINITE)
 	}
 	ok := wait_err == .None && result.exited && result.exit_code == 0
@@ -101,25 +104,30 @@ patchbay :: proc(command: []string) -> bool {
 
 wait_ready :: proc() -> bool {
 	start := temporal.monotonic_now()
+
 	for temporal.monotonic_since(start) < 2 * temporal.Second {
 		if midi.available() do return true
 		threads.yield()
 	}
+
 	return false
 }
 
 receive_event :: proc() -> (event: midi.Event, ok: bool) {
 	start := temporal.monotonic_now()
+
 	for temporal.monotonic_since(start) < 2 * temporal.Second {
 		event, ok = midi.read()
 		if ok do return event, true
 		threads.yield()
 	}
+
 	return {}, false
 }
 
 receive_packet :: proc(seq: ^alsa.Sequencer) -> (packet: alsa.Packet, ok: bool) {
 	start := temporal.monotonic_now()
+
 	for temporal.monotonic_since(start) < 2 * temporal.Second {
 		event: ^alsa.Packet
 		status := seq.input(seq.handle, &event)
@@ -131,11 +139,13 @@ receive_packet :: proc(seq: ^alsa.Sequencer) -> (packet: alsa.Packet, ok: bool) 
 		if event.source.client == 0 do continue
 		return event^, true
 	}
+
 	return {}, false
 }
 
 expect_panic :: proc(t: ^testing.T, peer: ^alsa.Sequencer) {
-	controls := [3]u32{120, 64, 123}
+	controls := [3]u32 {120, 64, 123}
+
 	for control in controls {
 		packet, ok := receive_packet(peer)
 		testing.expect(t, ok && packet.kind == .Controller && packet.bytes[0] == 0 &&

@@ -17,7 +17,7 @@ time :: #import "std:temporal"
 #import "trame:ui"
 
 test_dials :: proc() -> bool {
-	before := p
+	before        := p
 	before_scroll := dial_scroll_remainder
 	defer {
 		blur()
@@ -25,31 +25,33 @@ test_dials :: proc() -> bool {
 		dial_scroll_remainder = before_scroll
 	}
 	p.free = false
-	p.volume, p.tempo = 0, 120
-	p.suggested_tempo = true
+	p.volume, p.tempo     = 0, 120
+	p.suggested_tempo     = true
 	dial_scroll_remainder = {}
 	transport(.Sequence)
 	started, id, step := p.started, p.demo_id, p.step
-	notes := p.automatic
+	notes  := p.automatic
 	layout := layout_for(MINIMUM_SIZE)
 	render_piano(MINIMUM_SIZE, layout, false)
 
 	volume, tempo: Hit
+
 	for h in hits[:hit_count] {
 		if h.action == .Volume && h.value == 0 { volume = h }
 		if h.action == .Tempo && h.value == 0 { tempo = h }
 	}
+
 	if volume.w == 0 || tempo.w == 0 { return false }
-	vx, vy := volume.x+volume.w/2, volume.y+volume.h/2
-	tx, ty := tempo.x+tempo.w/2, tempo.y+tempo.h/2
+	vx, vy := volume.x + volume.w / 2, volume.y + volume.h / 2
+	tx, ty := tempo.x + tempo.w / 2, tempo.y + tempo.h / 2
 
 	pointer(vx, vy, true)
 	if p.volume != 0 { return false }
-	pointer(vx+130, vy, true)
+	pointer(vx + 130, vy, true)
 	if p.volume != 100 { return false }
-	pointer(vx+130, vy+260, true)
+	pointer(vx + 130, vy + 260, true)
 	if p.volume != 0 { return false }
-	pointer(vx+130, vy+130, true)
+	pointer(vx + 130, vy + 130, true)
 	if p.volume != 100 { return false }
 	pointer(-1, -1, false)
 	pointer(vx, vy, false)
@@ -62,13 +64,13 @@ test_dials :: proc() -> bool {
 	pointer(tx, ty, false)
 	if p.tempo != 120 || !p.suggested_tempo { return false }
 	pointer(tx, ty, true)
-	pointer(tx, ty-120, true)
+	pointer(tx, ty - 120, true)
 	if p.tempo != 240 || p.suggested_tempo { return false }
-	pointer(tx-600, ty+120, true)
+	pointer(tx - 600, ty + 120, true)
 	if p.tempo != 1 { return false }
-	pointer(tx+600, ty+120, true)
+	pointer(tx + 600, ty + 120, true)
 	if p.tempo != 999 { return false }
-	pointer(tx+600, ty+120, false)
+	pointer(tx + 600, ty + 120, false)
 	if dial_drag != nil { return false }
 
 	dial_scroll(vx, vy, -0.0625)
@@ -80,7 +82,7 @@ test_dials :: proc() -> bool {
 	dial_scroll(vx, vy, 0.125)
 	dial_scroll(tx, ty, 0.125)
 	if p.volume != 100 || p.tempo != 999 || p.mode != .Sequence ||
-	p.started != started || p.demo_id != id || p.step != step || p.automatic != notes { return false }
+	p.started != started || p.demo_id != id || p.step != step || p.automatic != notes {return false}
 
 	render_piano(MINIMUM_SIZE, layout, false)
 	p.piano_cursor = p.piano_choice
@@ -89,7 +91,7 @@ test_dials :: proc() -> bool {
 	pointer(tx, ty, false)
 	if p.tempo != 999 || dial_drag != nil { return false }
 	p.piano_cursor = nil
-	p.ports = true
+	p.ports        = true
 	dial_scroll(vx, vy, -1)
 	pointer(vx, vy, true)
 	pointer(vx, vy, false)
@@ -100,7 +102,7 @@ test_dials :: proc() -> bool {
 	if dial_drag == nil { return false }
 	blur()
 	if dial_drag != nil { return false }
-	pointer(vx-130, vy, false)
+	pointer(vx - 130, vy, false)
 	return p.volume == 100
 }
 
@@ -111,12 +113,12 @@ test_piano_selector :: proc() -> bool {
 	transport(.Sequence)
 	started, id, step := p.started, p.demo_id, p.step
 	notes := p.automatic
-	x, y := REGISTER_X+8, piano_key_top()+10
+	x, y  := REGISTER_X + 8, piano_key_top() + 10
 	pointer(x, y, true)
 	pointer(x, y, false)
 	if p.piano_cursor != 0 { return false }
 	render_piano(MINIMUM_SIZE, layout_for(MINIMUM_SIZE), false)
-	yamaha := piano_popup_top()+PIANO_POPUP_INSET+PIANO_ROW_HEIGHT+13
+	yamaha := piano_popup_top() + PIANO_POPUP_INSET + PIANO_ROW_HEIGHT + 13
 	pointer(x, yamaha, false)
 	if p.piano_cursor != 1 || p.instrument != 3 { return false }
 	pointer(x, yamaha, true)
@@ -142,7 +144,7 @@ test_piano_selector :: proc() -> bool {
 	pointer(loop_x, loop_y, true)
 	pointer(loop_x, loop_y, false)
 	if p.piano_cursor != nil || p.mode != .Sequence || p.started != started ||
-	p.demo_id != id || p.step != step || p.automatic != notes { return false }
+	p.demo_id != id || p.step != step || p.automatic != notes {return false}
 	pointer(x, y, true)
 	pointer(x, y, false)
 	blur()
@@ -157,24 +159,24 @@ test_piano_selector :: proc() -> bool {
 
 test_window_zoom :: proc() -> bool {
 	state: ui.State
-	ui.init(&state,&surface.fonts,&search.theme)
+	ui.init(&state, &surface.fonts, &search.theme)
 	defer ui.destroy(&state)
-	if route_zoom(&state,{kind=.Scroll,delta={0,1}},WINDOW_SIZE) { return false }
-	if route_zoom(&state,{kind=.Key_Press,key=.N0},WINDOW_SIZE) { return false }
-	if !route_zoom(&state,{kind=.Key_Press,key=.Equal,mods={.Ctrl}},WINDOW_SIZE) { return false }
-	layout := layout_for(WINDOW_SIZE,1,ui.zoom(&state))
+	if route_zoom(&state, { kind = .Scroll, delta = { 0, 1 } }, WINDOW_SIZE) { return false }
+	if route_zoom(&state, { kind = .Key_Press, key = .N0 }, WINDOW_SIZE) { return false }
+	if !route_zoom(&state, { kind = .Key_Press, key = .Equal, mods = { .Ctrl } }, WINDOW_SIZE) { return false }
+	layout := layout_for(WINDOW_SIZE, 1, ui.zoom(&state))
 	if layout.scale <= 1 || layout.size.x >= WINDOW_SIZE.x { return false }
-	if !route_zoom(&state,{kind=.Scroll,mods={.Ctrl},delta={0,2}},WINDOW_SIZE) { return false }
+	if !route_zoom(&state, { kind = .Scroll, mods = { .Ctrl }, delta = { 0, 2 } }, WINDOW_SIZE) { return false }
 	if ui.zoom(&state) >= 1 { return false }
-	if !route_zoom(&state,{kind=.Key_Press,key=.N0,mods={.Ctrl}},WINDOW_SIZE) { return false }
-	return ui.zoom(&state) == 1 && layout_for(MINIMUM_SIZE,2,2).size == MINIMUM_SIZE
+	if !route_zoom(&state, { kind = .Key_Press, key = .N0, mods = { .Ctrl } }, WINDOW_SIZE) { return false }
+	return ui.zoom(&state) == 1 && layout_for(MINIMUM_SIZE, 2, 2).size == MINIMUM_SIZE
 }
 
 test_trial :: proc() -> bool {
 	before := p
 	defer {
 		blur()
-		p = before
+		p      = before
 		access = .Trial
 	}
 	p.free = true
@@ -184,14 +186,16 @@ test_trial :: proc() -> bool {
 	receive(0, 0, 61, 90)
 	receive(16, 0, 62, 90)
 	if !p.held[60] || !p.held[61] || !p.held[62] { return false }
-	end_states := [2]support.State{.Expired, .Invalid}
+	end_states := [2]support.State {.Expired, .Invalid}
+
 	for state in end_states {
 		update_access(.Trial)
 		update_access(state)
 		if p.licence == product.DEVELOPMENT || p.metronome != product.DEVELOPMENT ||
-			p.pedal != product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
-			p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT { return false }
+		p.pedal != product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
+		p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT {return false}
 	}
+
 	for state in end_states {
 		update_access(.Loading)
 		update_access(state)
@@ -200,31 +204,35 @@ test_trial :: proc() -> bool {
 		update_access(state)
 		if p.licence == product.DEVELOPMENT { return false }
 	}
-	states := [3]support.State{.Expired, .Invalid, .Loading}
+
+	states := [3]support.State {.Expired, .Invalid, .Loading}
+
 	for state in states {
 		update_access(state)
 		key(1, true)
 		activate(.Close, 0)
 		update_access(state)
 		black := key_box(0, true)
-		pointer(black.x+2, black.y+5, true)
+		pointer(black.x + 2, black.y + 5, true)
 		if p.held[54] != product.DEVELOPMENT { return false }
-		pointer(black.x+2, black.y+5, false)
+		pointer(black.x + 2, black.y + 5, false)
 		key(30, true)
 		receive(0, 0, 61, 90)
 		receive(16, 0, 62, 90)
 		if p.licence == product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
-			p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT { return false }
+		p.held[61] != product.DEVELOPMENT || p.held[62] != product.DEVELOPMENT {return false}
 		activate(.Sequence, 0)
 		if (p.mode == .Sequence) != product.DEVELOPMENT { return false }
 		halt()
 	}
+
 	update_access(.Licensed)
 	if p.licence { return false }
 	update_access(.Trial)
 	activate(.Sequence, 0)
 	if p.mode != .Sequence { return false }
 	id := p.demo_id
+
 	for state in end_states {
 		update_access(.Trial)
 		update_access(state)
@@ -232,6 +240,7 @@ test_trial :: proc() -> bool {
 			if p.mode != .Sequence || p.demo_id != id || p.licence { return false }
 		} else if p.mode != .Idle || p.demo_id != 0 || !p.licence { return false }
 	}
+
 	activate(.Licence, 0)
 	return p.licence
 }
@@ -242,11 +251,13 @@ test_piano :: proc() -> bool {
 	if !test_practice_tempo() { return false }
 	if !synth.open_piano() { return false }
 	mixer: synth.Synth
-	synth.start_voice(&mixer,60,90,0)
+	synth.start_voice(&mixer, 60, 90, 0)
 	attack: [2400]synth.Stereo_Frame
-	synth.render(&mixer,attack[:],80)
+	synth.render(&mixer, attack[:], 80)
 	peak := f32(0)
-	for frame in attack { peak = max(peak,abs(frame.left),abs(frame.right)) }
+
+	for frame in attack { peak = max(peak, abs(frame.left), abs(frame.right)) }
+
 	if peak < 0.01 { return false }
 	screen_w, screen_h = 1200, 760
 	if !test_trial() { return false }
@@ -270,13 +281,17 @@ test_piano :: proc() -> bool {
 	refresh(60, 0)
 	if p.held[60] { return false }
 	c := target()
+
 	for n in c.notes { key(codes[n - 60], true) }
+
 	if !p.matched || p.step != 0 { return false }
 	key(17, true)
 	if p.matched || p.outside != 1 { return false }
 	key(17, false)
 	if !p.matched || p.outside != 0 { return false }
+
 	for n in c.notes { key(codes[n - 60], false) }
+
 	if p.step != 1 { return false }
 	transport(.Record)
 	space := piano_key_code(.Space)
@@ -339,18 +354,21 @@ test_songbook :: proc() {
 	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}, repeat: bool = false) {
 		_ = route_search({kind = .Key_Press, key = symbol, mods = mods, repeat = repeat}, WINDOW_SIZE)
 	}
+
 	type_text :: proc(text: string) {
-		for r in text { _ = route_search({kind = .Text, text = r}, WINDOW_SIZE) }
+		for r in text { _ = route_search({ kind = .Text, text = r }, WINDOW_SIZE) }
 	}
+
 	mouse :: proc(kind: platform.Event_Kind, x, y, elapsed_ms: int) {
 		_ = route_search({kind = kind, pos = {f32(x), f32(y)}, button = .Left,
-			stamp = time.Monotonic_Instant(i64(elapsed_ms) * i64(time.Millisecond))}, WINDOW_SIZE)
+				stamp = time.Monotonic_Instant(i64(elapsed_ms) * i64(time.Millisecond))}, WINDOW_SIZE)
 	}
+
 	paste :: proc(id: u64, text: string) {
 		_ = route_search({kind = .Clipboard_Data, clipboard = {id = id, ok = true, text = text}}, WINDOW_SIZE)
 	}
-	ctrl, shift := platform.Modifiers{.Ctrl}, platform.Modifiers{.Shift}
-	window := platform.open_window_offscreen("Songbook check", WINDOW_SIZE)
+	ctrl, shift := platform.Modifiers {.Ctrl}, platform.Modifiers {.Shift}
+	window      := platform.open_window_offscreen("Songbook check", WINDOW_SIZE)
 	assert(window != nil)
 	defer platform.destroy_window(window)
 	search.window = window
@@ -376,9 +394,9 @@ test_songbook :: proc() {
 	assert(category_menu.open)
 	press(.Escape)
 	assert(p.menu && !category_menu.open && category_choice == .Studies)
-	jazz_y := category_key.y+2*CATEGORY_ROW+8
-	mouse(.Mouse_Press, category_key.x+10, jazz_y, 240)
-	mouse(.Mouse_Release, category_key.x+10, jazz_y, 250)
+	jazz_y := category_key.y + 2 * CATEGORY_ROW + 8
+	mouse(.Mouse_Press, category_key.x + 10, jazz_y, 240)
+	mouse(.Mouse_Release, category_key.x + 10, jazz_y, 250)
 	assert(p.menu && !category_menu.open && category_choice == .Jazz && found() == 5 && result_id(0) == 2)
 	select_side(8)
 	assert(facets.tempo == .Moderate && found() == 3)
@@ -402,13 +420,13 @@ test_songbook :: proc() {
 	press(.Return)
 	assert(category_choice == .Classical && found() == 1 && result_id(0) == 8)
 	press(.Tab)
-	mouse(.Mouse_Press, category_key.x-40, jazz_y, 260)
-	mouse(.Mouse_Release, category_key.x-40, jazz_y, 270)
+	mouse(.Mouse_Press, category_key.x - 40, jazz_y, 260)
+	mouse(.Mouse_Release, category_key.x - 40, jazz_y, 270)
 	assert(p.menu && !category_menu.open && category_choice == .Classical)
 	press(.Tab)
 	CATEGORY_VISIBLE :: 8
 	category_navigate(99, 100, CATEGORY_VISIBLE)
-	assert(category_menu.cursor == 99 && category_menu.first == 100-CATEGORY_VISIBLE)
+	assert(category_menu.cursor == 99 && category_menu.first == 100 - CATEGORY_VISIBLE)
 	category_scroll(42, 100, CATEGORY_VISIBLE)
 	assert(category_menu.first == 42 && category_menu.cursor == 99)
 	category_navigate(0, 100, CATEGORY_VISIBLE)
@@ -417,19 +435,19 @@ test_songbook :: proc() {
 	press(.Return)
 	assert(category_choice == .All && found() == jazz.LESSON_COUNT)
 	press(.End)
-	assert(book.cursor == found()-1)
+	assert(book.cursor == found() - 1)
 	press(.Up)
-	assert(book.cursor == found()-2)
+	assert(book.cursor == found() - 2)
 	press(.Home)
 	press(.Down)
 	assert(book.cursor == 1)
 	view := book_view(1407)
 	move_book(view, f32(view.limit))
-	assert(book.cursor == 1407-view.height/ROW_HEIGHT)
+	assert(book.cursor == 1407 - view.height / ROW_HEIGHT)
 	book.cursor = 1406
 	book.reveal = true
-	last := book_view(1407)
-	assert(last.top == last.travel && int(book.offset)+last.height == 1407*ROW_HEIGHT)
+	last       := book_view(1407)
+	assert(last.top == last.travel && int(book.offset) + last.height == 1407 * ROW_HEIGHT)
 	type_text("Blue Bóssa")
 	assert(found() == 1 && book.cursor == 0 && book.offset == 0)
 	assert(search_query() == "Blue Bóssa" && !p.pedal)
@@ -449,24 +467,28 @@ test_songbook :: proc() {
 	press(.V, ctrl)
 	assert(search.paste_id != 0)
 	press(.Left)
+
 	for event in platform.poll_events(window, false) { _ = route_search(event, WINDOW_SIZE) }
+
 	assert(search_query() == " Bóssa")
 	press(.A, ctrl)
 	platform.set_clipboard(window, "Blue\r\nBóssa")
 	press(.V, ctrl)
+
 	for event in platform.poll_events(window, false) { _ = route_search(event, WINDOW_SIZE) }
+
 	assert(search_query() == "Blue Bóssa" && found() == 1)
 
-	origin := search_origin(WINDOW_SIZE)
-	text_x, y := origin.x+SEARCH_ICON_WIDTH+4, origin.y+SEARCH_HEIGHT/2
-	mouse(.Mouse_Press, text_x+70, y, 1000)
-	mouse(.Mouse_Release, text_x+70, y, 1010)
-	mouse(.Mouse_Press, text_x+70, y, 1100)
+	origin    := search_origin(WINDOW_SIZE)
+	text_x, y := origin.x + SEARCH_ICON_WIDTH + 4, origin.y + SEARCH_HEIGHT / 2
+	mouse(.Mouse_Press, text_x + 70, y, 1000)
+	mouse(.Mouse_Release, text_x + 70, y, 1010)
+	mouse(.Mouse_Press, text_x + 70, y, 1100)
 	assert(ui.line_edit_selection(&search.field) == "Bóssa")
-	mouse(.Mouse_Release, text_x+70, y, 1110)
+	mouse(.Mouse_Release, text_x + 70, y, 1110)
 	mouse(.Mouse_Press, text_x, y, 1200)
-	mouse(.Mouse_Move, text_x+130, y, 1210)
-	mouse(.Mouse_Release, text_x+130, y, 1220)
+	mouse(.Mouse_Move, text_x + 130, y, 1210)
+	mouse(.Mouse_Release, text_x + 130, y, 1220)
 	assert(ui.line_edit_selection(&search.field) == "Blue Bóssa")
 
 	press(.End)
@@ -482,16 +504,16 @@ test_songbook :: proc() {
 	assert(search_query() == "ue ")
 	press(.A, ctrl)
 	search.paste_id = 3
-	long, _ := strings.repeat("é", SEARCH_LIMIT/2, context.temp_allocator)
-	overflow, _ := strings.repeat("é", SEARCH_LIMIT/2+1, context.temp_allocator)
+	long, _        := strings.repeat("é", SEARCH_LIMIT / 2, context.temp_allocator)
+	overflow, _    := strings.repeat("é", SEARCH_LIMIT / 2 + 1, context.temp_allocator)
 	paste(3, overflow)
 	assert(search_query() == long)
 	build_search(WINDOW_SIZE)
 	assert(search.field.scroll_x > 0)
 	press(.Home)
 	assert(search.field.scroll_x == 0)
-	mouse(.Mouse_Press, origin.x+SEARCH_WIDTH-15, y, 1400)
-	mouse(.Mouse_Release, origin.x+SEARCH_WIDTH-15, y, 1410)
+	mouse(.Mouse_Press, origin.x + SEARCH_WIDTH - 15, y, 1400)
+	mouse(.Mouse_Release, origin.x + SEARCH_WIDTH - 15, y, 1410)
 	assert(search_query() == "")
 	press(.Z, ctrl)
 	assert(search_query() == long)
@@ -508,7 +530,7 @@ test_songbook :: proc() {
 }
 
 test_melody_practice :: proc() -> bool {
-	p = {}
+	p     = {}
 	line := melody(0)
 	if p.hand != .Left || computer_pitch(melody_codes[0]) != 0 { return false }
 	activate(.Hand, int(Hand.Right))
@@ -522,17 +544,20 @@ test_melody_practice :: proc() -> bool {
 	key(first, true)
 	key(first, false)
 	if p.melody_step != 1 || !p.ringing[line[0]] { return false }
+
 	for i in 1..<len(line) {
 		key(melody_codes[i], true)
-		if p.matched != (i == len(line)-1) || p.step != 0 { return false }
+		if p.matched != (i == len(line) - 1) || p.step != 0 { return false }
 		key(melody_codes[i], false)
 	}
+
 	if p.step != 1 || p.melody_step != 0 || !p.pedal { return false }
 	activate(.Pedal, 0)
 	activate(.Step, 0)
 	activate(.Shift, -1)
+
 	for note, i in melody(0) {
-		if note < jazz.MELODY_LOW || note >= jazz.MELODY_LOW+12 || (note+1)%12 != line[i]%12 { return false }
+		if note < jazz.MELODY_LOW || note >= jazz.MELODY_LOW + 12 || (note + 1) % 12 != line[i] % 12 { return false }
 	}
 
 	activate(.Hand, int(Hand.Both))
@@ -540,19 +565,25 @@ test_melody_practice :: proc() -> bool {
 	if p.outside != 1 || p.melody_step != 0 { return false }
 	key(first, false)
 	chord := chart(0)
-	for note in chord.notes { key(codes[note-60], true) }
+
+	for note in chord.notes { key(codes[note - 60], true) }
+
 	key(first, true)
 	key(first, false)
 	if p.melody_step != 1 { return false }
-	key(codes[chord.notes[0]-60], false)
+	key(codes[chord.notes[0] - 60], false)
 	if p.melody_step != 0 { return false }
-	key(codes[chord.notes[0]-60], true)
+	key(codes[chord.notes[0] - 60], true)
+
 	for code in melody_codes {
 		key(code, true)
 		key(code, false)
 	}
+
 	if !p.matched || p.step != 0 { return false }
-	for note in chord.notes { key(codes[note-60], false) }
+
+	for note in chord.notes { key(codes[note - 60], false) }
+
 	return p.step == 1 && !p.matched && p.outside == 0
 }
 
@@ -565,11 +596,13 @@ test_practice_tempo :: proc() -> bool {
 	activate(.Tempo, 7)
 	activate(.Lesson, 0)
 	if p.tempo != 97 || p.suggested_tempo { return false }
-	tempos := [jazz.LESSON_COUNT]int{90, 76, 124, 132, 142, 116, 164, 104, 64}
+	tempos := [jazz.LESSON_COUNT]int {90, 76, 124, 132, 142, 116, 164, 104, 64}
+
 	for lesson in 1..<len(tempos) {
 		activate(.Lesson, lesson)
 		if p.tempo != tempos[lesson] || !p.suggested_tempo { return false }
 	}
+
 	activate(.Lesson, 0)
 	if p.tempo != tempos[0] || !p.suggested_tempo { return false }
 
@@ -579,11 +612,11 @@ test_practice_tempo :: proc() -> bool {
 	folder := format.temp("{}/Music/Ivoire", dir)
 	if os.make_directory_all(folder) != .None { return false }
 	html := "<a href='irealb://Written=Test==Medium%20Up%20Swing=C==1r34LbKcu7T44C%7CG7==137=2'>Written</a>" +
-		"<a href='irealbook://Style=Test=Bossa%20Nova=C=44=C%7CG7'>Style</a>" +
-		"<a href='irealbook://Fallback=Test=Unknown=C=44=C%7CG7'>Fallback</a>"
+	"<a href='irealbook://Style=Test=Bossa%20Nova=C=44=C%7CG7'>Style</a>" +
+	"<a href='irealbook://Fallback=Test=Unknown=C=44=C%7CG7'>Fallback</a>"
 	if os.write_entire_file(format.temp("{}/Songbook.html", folder), transmute([]u8) html) != .None { return false }
-	home :: target.OS == .Windows ? "USERPROFILE" : "HOME"
-	data_home :: target.OS == .Windows ? "LOCALAPPDATA" : "XDG_DATA_HOME"
+	home :: target.OS == .Windows ?"USERPROFILE": "HOME"
+	data_home :: target.OS == .Windows ?"LOCALAPPDATA": "XDG_DATA_HOME"
 	data, had_data := os.lookup_env(data_home, context.temp_allocator)
 	if os.set_env(data_home, dir) != .None { return false }
 	defer {
@@ -599,9 +632,11 @@ test_practice_tempo :: proc() -> bool {
 	library.start()
 	defer library.stop()
 	deadline := os.monotonic_nanoseconds() + i64(5 * time.Second)
+
 	for !library.ready() && !library.failed() && os.monotonic_nanoseconds() < deadline {
 		threads.yield()
 	}
+
 	if library.total() != 3 { return false }
 	first := jazz.lesson_count()
 	activate(.Lesson, first)
@@ -609,12 +644,12 @@ test_practice_tempo :: proc() -> bool {
 	activate(.Tempo, -3)
 	activate(.Lesson, first)
 	if p.tempo != 134 || p.suggested_tempo { return false }
-	activate(.Lesson, first+1)
+	activate(.Lesson, first + 1)
 	if p.tempo != 132 || !p.suggested_tempo { return false }
 	activate(.Tempo, -4)
-	activate(.Lesson, first+1)
+	activate(.Lesson, first + 1)
 	if p.tempo != 128 || p.suggested_tempo { return false }
-	activate(.Lesson, first+2)
+	activate(.Lesson, first + 2)
 	if p.tempo != 90 || !p.suggested_tempo { return false }
 	activate(.Lesson, first)
 	if p.tempo != 137 || p.suggested_tempo { return false }
@@ -628,7 +663,8 @@ test_import_sheet :: proc(dir: string) {
 	assert(window != nil)
 	defer platform.destroy_window(window)
 	wait_for :: proc(window: ^platform.Window, stage: library.Stage) {
-		deadline := now_ms()+5000
+		deadline := now_ms() + 5000
+
 		for now_ms() < deadline {
 			poll_songbook(window)
 			state := library.review()
@@ -636,57 +672,59 @@ test_import_sheet :: proc(dir: string) {
 			assert(state.stage != .Failed)
 			threads.yield()
 		}
+
 		assert(false)
 	}
+
 	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}) {
 		assert(route_search({kind = .Key_Press, key = symbol, mods = mods}, MINIMUM_SIZE))
 	}
-	path := format.temp("{}/Dropped.HTM",dir)
+	path := format.temp("{}/Dropped.HTM", dir)
 	html := "<a href='irealbook://Style=Test=Bossa%20Nova=C=44=C%7CG7'>Style</a>" +
-		"<a href='irealbook://New=Test=Swing=C=44=C%7CG7'>New</a>"
+	"<a href='irealbook://New=Test=Swing=C=44=C%7CG7'>New</a>"
 	assert(os.write_entire_file(path, transmute([]u8) html) == .None)
 	drag: platform.Drag_Data
-	drag.files = collections.array_make(string,1,context.temp_allocator)
-	collections.append(&drag.files,path)
+	drag.files = collections.array_make(string, 1, context.temp_allocator)
+	collections.append(&drag.files, path)
 	assert(!p.menu)
-	assert(platform.drop_inject(window,.Drop_Enter,{},&drag))
-	assert(platform.drop_inject(window,.Drop,{}))
+	assert(platform.drop_inject(window, .Drop_Enter, {}, &drag))
+	assert(platform.drop_inject(window, .Drop, {}))
 	drop_export(window)
-	wait_for(window,.Review)
+	wait_for(window, .Review)
 	assert(p.menu && library.review().duplicates == 1 && library.review().selected == 1)
 	build_search(MINIMUM_SIZE)
 	assert(route_search({kind = .Text, text = 'n'}, MINIMUM_SIZE))
-	wait_for(window,.Review)
+	wait_for(window, .Review)
 	assert(found() == 1 && library.review_row(0).entry.title == "New")
-	press(.N,{.Ctrl,.Shift})
-	wait_for(window,.Review)
+	press(.N, {.Ctrl, .Shift})
+	wait_for(window, .Review)
 	assert(library.review().selected == 0)
-	press(.A,{.Ctrl,.Shift})
-	wait_for(window,.Review)
+	press(.A, {.Ctrl, .Shift})
+	wait_for(window, .Review)
 	assert(library.review().selected == 1)
-	press(.Return,{.Ctrl})
+	press(.Return, {.Ctrl})
 	assert(panel.confirming)
 	press(.Escape)
 	assert(!panel.confirming && library.total() == 3 && search_query() == "n")
-	press(.Return,{.Ctrl})
+	press(.Return, {.Ctrl})
 	press(.Return)
-	wait_for(window,.Done)
+	wait_for(window, .Done)
 	assert(library.total() == 4 && library.review().completed == 1 && p.lesson == 0 && search_query() == "")
 	press(.Return)
-	press(.M,{.Ctrl})
-	wait_for(window,.Review)
+	press(.M, {.Ctrl})
+	wait_for(window, .Review)
 	assert(found() == 1 && library.review().selected == 0)
 	press(.Return)
-	press(.Return,{.Ctrl})
+	press(.Return, {.Ctrl})
 	press(.Return)
-	wait_for(window,.Done)
+	wait_for(window, .Done)
 	assert(library.total() == 3 && library.review().completed == 1)
 	press(.Return)
-	activate(.Close,0)
+	activate(.Close, 0)
 }
 
 test_demo_transport :: proc() -> bool {
-	p = {}
+	p       = {}
 	p.tempo = 120
 	activate(.Hand, int(Hand.Right))
 	transport(.Example)
@@ -726,8 +764,9 @@ Demo_Trace :: struct {
 
 demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: Demo_Trace, state: demo.State) {
 	demo.start(&state, request)
+
 	for frame := 0; frame < end; {
-		bpm := frame < change ? 120 : 90
+		bpm   := frame < change ?120: 90
 		bound := min(end, (frame / block + 1) * block)
 		if frame < change { bound = min(bound, change) }
 		events, span := demo.advance(&state, bpm, bound - frame)
@@ -735,41 +774,47 @@ demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: De
 			trace.clicks[trace.click_count] = {frame, events.click}
 			trace.click_count += 1
 		}
+
 		for event in events.notes[:events.count] {
-			trace.notes[trace.note_count] = {frame, event.velocity > 0 ? event.pitch : -event.pitch}
+			trace.notes[trace.note_count] = {frame, event.velocity > 0 ?event.pitch: -event.pitch}
 			trace.note_count += 1
 		}
+
 		frame += span
 	}
+
 	return
 }
 
 test_demo_clock :: proc() -> bool {
-	request := demo.Request{count = 3, loop = true, imported = true, hand = .Both, lookup = demo_fixture}
-	trace, state := demo_trace(request, 240, 84001, 84001)
+	request       := demo.Request {count = 3, loop = true, imported = true, hand = .Both, lookup = demo_fixture}
+	trace, state  := demo_trace(request, 240, 84001, 84001)
 	stalled, late := demo_trace(request, 84001, 84001, 84001)
 	// No display update during the entire loop changes any event or the next visible state.
 	if trace != stalled || late.notes != state.notes || state.step != 0 || !state.notes[60] ||
-		!state.notes[79] || state.playing_melody != 1 { return false }
-	clicks := Demo_Event_Check.[{0,1},{24000,2},{48000,1},{60000,2},{72000,3},{84000,1}]
-	notes := Demo_Event_Check.[{0,60},{0,67},{0,79},{18000,-79},{36000,-60},{36000,-67},
-		{48000,62},{48000,67},{48000,80},{57000,-80},{60000,82},{69000,-82},{72000,84},{81000,-84},
-		{84000,-62},{84000,60},{84000,79}]
+	!state.notes[79] || state.playing_melody != 1 {return false}
+	clicks := Demo_Event_Check.[{0, 1}, {24000, 2}, {48000, 1}, {60000, 2}, {72000, 3}, {84000, 1}]
+	notes := Demo_Event_Check.[{0, 60}, {0, 67}, {0, 79}, {18000, -79}, {36000, -60}, {36000, -67},
+		{48000, 62}, {48000, 67}, {48000, 80}, {57000, -80}, {60000, 82}, {69000, -82}, {72000, 84}, {81000, -84},
+		{84000, -62}, {84000, 60}, {84000, 79}]
 	if trace.click_count != len(clicks) || trace.note_count != len(notes) { return false }
+
 	for event, i in clicks { if trace.clicks[i] != event { return false } }
+
 	for event, i in notes { if trace.notes[i] != event { return false } }
+
 	retimed, _ := demo_trace(request, 240, 92001, 12000)
-	if retimed.clicks[1] != {28000, 2} || retimed.clicks[2] != {60000, 1} ||
-		retimed.clicks[3] != {76000, 2} || retimed.clicks[4] != {92000, 3} { return false }
-	if retimed.notes[3] != {20000, -79} || retimed.notes[4] != {44000, -60} ||
-		retimed.notes[6] != {60000, 62} || retimed.notes[10] != {76000, 82} { return false }
-	request.loop = false
-	request.first = 2
-	request.hand = .Right
+	if retimed.clicks[1] != { 28000, 2 } || retimed.clicks[2] != { 60000, 1 } ||
+	retimed.clicks[3] != {76000, 2} || retimed.clicks[4] != {92000, 3} {return false}
+	if retimed.notes[3] != { 20000, -79 } || retimed.notes[4] != { 44000, -60 } ||
+	retimed.notes[6] != {60000, 62} || retimed.notes[10] != {76000, 82} {return false}
+	request.loop    = false
+	request.first   = 2
+	request.hand    = .Right
 	solo, finished := demo_trace(request, 240, 36001, 36001)
 	return !finished.active && finished.step == 2 && finished.notes == {} &&
-		solo.note_count == 6 && solo.notes[0] == {0, 80} && solo.notes[5] == {33000, -84} &&
-		demo.end_click_phase(&finished) == 60 * synth.SAMPLE_RATE / 2 && test_fractional_demo_loop()
+	solo.note_count == 6 && solo.notes[0] == {0, 80} && solo.notes[5] == {33000, -84} &&
+	demo.end_click_phase(&finished) == 60 * synth.SAMPLE_RATE / 2 && test_fractional_demo_loop()
 }
 
 fractional_demo_step :: proc(_: ^demo.Request, _: int) -> demo.Step {
@@ -780,12 +825,14 @@ test_fractional_demo_loop :: proc() -> bool {
 	state: demo.State
 	demo.start(&state, {count = 1, loop = true, lookup = fractional_demo_step})
 	frame := 0
+
 	for boundary in 0..<192 {
 		events, span := demo.advance(&state, 137, 100000)
-		constant := 60 * synth.SAMPLE_RATE / 3
-		expected := (boundary * constant + 136) / 137
+		constant     := 60 * synth.SAMPLE_RATE / 3
+		expected     := (boundary * constant + 136) / 137
 		if frame != expected || events.click != 1 { return false }
 		frame += span
 	}
+
 	return true
 }

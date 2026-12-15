@@ -28,7 +28,7 @@ can_import :: proc() -> bool {
 
 poll_songbook :: proc(window: ^platform.Window) {
 	active_tag := library.tag_group(facets.tag).name
-	if changed,ok := library.poll_tags(); changed {
+	if changed, ok := library.poll_tags(); changed {
 		tag_error = !ok
 		if ok && (facets.tag != 0 || facets.favorite) {
 			facets.tag = library.tag_number(active_tag)
@@ -49,7 +49,7 @@ poll_songbook :: proc(window: ^platform.Window) {
 			update_metronome()
 		}
 		category_choice = .All
-		facets = {}
+		facets        = {}
 		category_menu = {}
 		reset_search()
 	}
@@ -61,10 +61,10 @@ poll_songbook :: proc(window: ^platform.Window) {
 open_review :: proc(source: library.Source, path: string = "") {
 	if !can_import() { return }
 	blur()
-	p.menu = true
+	p.menu    = true
 	hit_count = 0
 	playlist_choice = 0
-	library.begin_review(source,path)
+	library.begin_review(source, path)
 	reset_search()
 }
 
@@ -73,15 +73,15 @@ drop_export :: proc(window: ^platform.Window) {
 	data := platform.drop_data(window)
 	if data == nil || data.files.count == 0 { return }
 	path := collections.to_slice(&data.files)[0]
-	dot := strings.last_index_byte(path,'.')
+	dot  := strings.last_index_byte(path, '.')
 	if data.files.count == 1 && dot >= 0 &&
-		(strings.ascii_equal_fold(path[dot:],".html") || strings.ascii_equal_fold(path[dot:],".htm")) {
-		open_review(.File,path)
+	(strings.ascii_equal_fold(path[dot:], ".html") || strings.ascii_equal_fold(path[dot:], ".htm")) {
+		open_review(.File, path)
 		return
 	}
 	blur()
-	p.menu = true
-	hit_count = 0
+	p.menu      = true
+	hit_count   = 0
 	panel.error = i18n.tr("Drop one iReal Pro HTML file at a time.")
 }
 
@@ -90,7 +90,7 @@ picked_export :: proc(result: platform.Dialog_Result, user: rawptr) {
 	panel.picking = false
 	if !p.menu || !can_import() || result.status == .Cancelled { return }
 	if result.status == .Chosen && len(result.paths) == 1 {
-		open_review(.File,result.paths[0])
+		open_review(.File, result.paths[0])
 	} else {
 		panel.error = i18n.tr("The file picker is unavailable. Drop the HTML file into Ivoire.")
 	}
@@ -98,7 +98,7 @@ picked_export :: proc(result: platform.Dialog_Result, user: rawptr) {
 
 discard_review :: proc() {
 	if panel.editing { finish_tags(false) }
-	panel = {}
+	panel         = {}
 	category_menu = {}
 	if library.review().stage != .Closed { library.cancel_review() }
 	hit_count = 0
@@ -106,24 +106,24 @@ discard_review :: proc() {
 
 review_action :: proc(action: Review_Action) {
 	if play_blocked() || !p.menu || panel.picking { return }
-	review := library.review()
+	review   := library.review()
 	hit_count = 0
 	switch action {
 	case .Pick:
 		if !can_import() || search.window == nil { return }
 		cancel_search_input()
-		book.submit = false
+		book.submit   = false
 		panel.picking = true
-		ui.file_dialog(&search.state,.Open,{
-			owner = search.window, title = i18n.tr("Import iReal HTML…"),
-			filters = {{name = "iReal Pro HTML", patterns = {"*.html","*.htm","*.HTML","*.HTM"}}},
-			all_files = true, remember_id = "ivoire-ireal",
-		},picked_export)
+		ui.file_dialog(&search.state, .Open, {
+				owner = search.window, title = i18n.tr("Import iReal HTML…"),
+				filters = {{name = "iReal Pro HTML", patterns = {"*.html", "*.htm", "*.HTML", "*.HTM"}}},
+				all_files = true, remember_id = "ivoire-ireal",
+			}, picked_export)
 	case .Online: open_review(.Online)
 	case .Private: open_review(.Private)
 	case .Sign_Out: library.sign_out()
 	case .Reset:
-		category_menu = {}
+		category_menu   = {}
 		category_choice = .All
 		facets = {}
 		filter_songs()
@@ -137,7 +137,7 @@ review_action :: proc(action: Review_Action) {
 	case .Continue:
 		if review.stage != .Review || review.pending || review.selected == 0 { return }
 		cancel_search_input()
-		book.drag = false
+		book.drag        = false
 		panel.confirming = true
 	case .Confirm:
 		if !panel.confirming || review.stage != .Review || review.selected == 0 { return }
@@ -162,7 +162,7 @@ route_review :: proc(event: platform.Event) -> bool {
 	}
 	if category_menu.open && book_list_visible() { return false }
 	if panel == {} && stage == .Closed {
-		if event.kind != .Key_Press || event.mods != {.Ctrl} { return false }
+		if event.kind != .Key_Press || event.mods != { .Ctrl } { return false }
 		#partial switch event.key {
 		case .O: if !event.repeat { review_action(.Pick) }
 		case .L: if !event.repeat { review_action(.Online) }
@@ -181,16 +181,16 @@ route_review :: proc(event: platform.Event) -> bool {
 			return true
 		}
 		if event.key == .Return && event.mods == {} && (panel.confirming || panel.error != "" || stage == .Done || stage == .Failed) {
-			if !event.repeat { review_action(panel.confirming ? .Confirm : .Back) }
+			if !event.repeat { review_action(panel.confirming ? .Confirm: .Back) }
 			return true
 		}
-		if stage == .Review && !panel.confirming && event.mods == {.Ctrl} {
+		if stage == .Review && !panel.confirming && event.mods == { .Ctrl } {
 			#partial switch event.key {
 			case .Return: if !event.repeat { review_action(.Continue) }; return true
 			case .Space: if !event.repeat { navigate_book(.Return) }; return true
 			}
 		}
-		if stage == .Review && !panel.confirming && event.mods == {.Ctrl,.Shift} {
+		if stage == .Review && !panel.confirming && event.mods == { .Ctrl, .Shift } {
 			#partial switch event.key {
 			case .A: if !event.repeat { review_action(.All) }; return true
 			case .N: if !event.repeat { review_action(.None) }; return true
@@ -202,11 +202,11 @@ route_review :: proc(event: platform.Event) -> bool {
 	return !book_list_visible()
 }
 
-review_button :: proc(x,y,w: int, text: string, action: Review_Action, enabled: bool = true) {
-	hot := enabled && !category_menu.open && inside(x,y,w,34)
+review_button :: proc(x, y, w: int, text: string, action: Review_Action, enabled: bool = true) {
+	hot     := enabled && !category_menu.open && inside(x, y, w, 34)
 	primary := action == .Continue || action == .Confirm || action == .Save_Tags
-	register_key(x,y,w,text,false,hot,enabled,light = !primary)
-	if enabled { region(x,y,w,34,.Review,int(action)) }
+	register_key(x, y, w, text, false, hot, enabled, light = !primary)
+	if enabled { region(x, y, w, 34, .Review, int(action)) }
 }
 
 review_title :: proc(source: library.Source) -> string {
@@ -234,101 +234,101 @@ review_problem :: proc(review: library.Review) -> string {
 	}
 }
 
-paint_review :: proc(right,y,height: int) -> bool {
+paint_review :: proc(right, y, height: int) -> bool {
 	review := library.review()
 	if panel == {} && review.stage == .Closed { return false }
-	x := book_list_visible() ? right : right-SIDEBAR/2
-	if panel.editing { paint_tag_editor(x,y,height); return true }
-	mid := y+height/2
+	x := book_list_visible() ?right: right - SIDEBAR / 2
+	if panel.editing { paint_tag_editor(x, y, height); return true }
+	mid   := y + height / 2
 	title := review_title(review.source)
 	if panel.picking || panel.error != "" { title = review_title(.File) }
-	engrave(x+24,y+16,30,ink,title)
+	engrave(x + 24, y + 16, 30, ink, title)
 	managed := review.source == .Managed
 	message := panel.error
 	switch {
 	case panel.picking: message = i18n.tr("Choose an iReal Pro HTML file…")
 	case panel.error != "":
 	case panel.confirming:
-		text := managed ? i18n.tr("Remove from the Songbook?") : i18n.tr("Add to the Songbook?")
-		center_label(x+22,mid-96,660,38,24,wine,text)
-		center_label(x+22,mid-49,660,30,18,ink,fmt.temp("{} {}",i18n.tr("Selected:"),review.selected))
-		detail := managed ? i18n.tr("This removes all selected imports. Your HTML files stay on disk.") :
-			i18n.tr("Ivoire saves all selected songs on this computer.")
-		center_label(x+22,mid-8,660,30,16,quiet,detail)
-		review_button(x+176,mid+53,168,i18n.tr("Back"),.Back)
-		review_button(x+360,mid+53,168,managed ? i18n.tr("Remove") : i18n.tr("Import"),.Confirm)
+		text := managed ?i18n.tr("Remove from the Songbook?"): i18n.tr("Add to the Songbook?")
+		center_label(x + 22, mid - 96, 660, 38, 24, wine, text)
+		center_label(x + 22, mid - 49, 660, 30, 18, ink, fmt.temp("{} {}", i18n.tr("Selected:"), review.selected))
+		detail := managed ?i18n.tr("This removes all selected imports. Your HTML files stay on disk."):
+		i18n.tr("Ivoire saves all selected songs on this computer.")
+		center_label(x + 22, mid - 8, 660, 30, 16, quiet, detail)
+		review_button(x + 176, mid + 53, 168, i18n.tr("Back"), .Back)
+		review_button(x + 360, mid + 53, 168, managed ?i18n.tr("Remove"): i18n.tr("Import"), .Confirm)
 		return true
 	case review.stage == .Review:
-		review_button(x+572,y+17,110,i18n.tr("Cancel"),.Back)
-		paint_book(x,y,height)
+		review_button(x + 572, y + 17, 110, i18n.tr("Cancel"), .Back)
+		paint_book(x, y, height)
 		return true
 	case review.stage == .Loading:
-		message = review.source == .Online || review.source == .Private ? i18n.tr("Loading the catalog…") : i18n.tr("Reading songs…")
+		message = review.source == .Online || review.source == .Private ?i18n.tr("Loading the catalog…"): i18n.tr("Reading songs…")
 	case review.stage == .Saving:
-		message = managed ? i18n.tr("Removing songs…") : i18n.tr("Saving songs…")
+		message = managed ?i18n.tr("Removing songs…"): i18n.tr("Saving songs…")
 		if review.device_code != "" {
-			center_label(x+22,mid-96,660,38,19,ink,i18n.tr("Check this code in your browser to sign in."))
-			center_label(x+22,mid-48,660,60,38,wine,review.device_code)
-			review_button(x+252,mid+46,200,i18n.tr("Cancel"),.Back)
+			center_label(x + 22, mid - 96, 660, 38, 19, ink, i18n.tr("Check this code in your browser to sign in."))
+			center_label(x + 22, mid - 48, 660, 60, 38, wine, review.device_code)
+			review_button(x + 252, mid + 46, 200, i18n.tr("Cancel"), .Back)
 			return true
 		}
 		if review.source == .Online || review.source == .Private {
-			message = fmt.temp("{}  {} / {}",i18n.tr("Downloading and saving songs…"),review.completed,review.selected)
+			message = fmt.temp("{}  {} / {}", i18n.tr("Downloading and saving songs…"), review.completed, review.selected)
 		}
 	case review.stage == .Failed: message = review_problem(review)
 	case review.stage == .Done:
-		message = fmt.temp("{} {}",managed ? i18n.tr("Songs removed:") : i18n.tr("Songs imported:"),review.completed)
+		message = fmt.temp("{} {}", managed ?i18n.tr("Songs removed:"): i18n.tr("Songs imported:"), review.completed)
 	}
-	center_label(x+22,mid-55,660,40,18,ink,message)
+	center_label(x + 22, mid - 55, 660, 40, 18, ink, message)
 	if review.problem == .Configuration {
-		center_label(x+22,mid-12,660,28,16,quiet,"ivoire/catalogue-url")
+		center_label(x + 22, mid - 12, 660, 28, 16, quiet, "ivoire/catalogue-url")
 	}
 	if panel.picking { return true }
 	busy := review.stage == .Loading || review.stage == .Saving
 	if busy {
-		rect(x+202,mid+4,300,4,2,0xd2bd9e)
+		rect(x + 202, mid + 4, 300, 4, 2, 0xd2bd9e)
 		if review.stage == .Saving && (review.source == .Online || review.source == .Private) && review.selected > 0 {
-			rect(x+202,mid+4,300*review.completed/review.selected,4,2,wine)
+			rect(x + 202, mid + 4, 300 * review.completed / review.selected, 4, 2, wine)
 		} else {
-			rect(x+202+abs(now_ms()/5%480-240),mid+4,60,4,2,wine)
+			rect(x + 202 + abs(now_ms() / 5 % 480 - 240), mid + 4, 60, 4, 2, wine)
 		}
 	}
-	review_button(x+252,mid+46,200,busy ? i18n.tr("Cancel") : i18n.tr("Back to Songbook"),.Back)
+	review_button(x + 252, mid + 46, 200, busy ?i18n.tr("Cancel"): i18n.tr("Back to Songbook"), .Back)
 	return true
 }
 
-paint_review_row :: proc(x,y: int, row: library.Review_Row, cursor,hover: bool) {
-	if cursor || hover { rect(x,y+1,641,ROW_HEIGHT-2,4,cursor ? 0xead5b1 : 0xf1dfc4) }
+paint_review_row :: proc(x, y: int, row: library.Review_Row, cursor, hover: bool) {
+	if cursor || hover { rect(x, y + 1, 641, ROW_HEIGHT - 2, 4, cursor ?0xead5b1: 0xf1dfc4) }
 	if !row.duplicate {
-		rect(x+9,y+10,18,18,3,row.selected ? wine : quiet)
+		rect(x + 9, y + 10, 18, 18, 3, row.selected ?wine: quiet)
 		if row.selected {
-			a,b := f32(x+18),f32(y+19)
-			draw.line(&surface.drawing,{a-5,b},{a-1,b+4},2,draw.hex(0xfff8eaff))
-			draw.line(&surface.drawing,{a-1,b+4},{a+5,b-4},2,draw.hex(0xfff8eaff))
-		} else { rect(x+11,y+12,14,14,2,paper) }
+			a, b := f32(x + 18), f32(y + 19)
+			draw.line(&surface.drawing, {a - 5, b}, {a - 1, b + 4}, 2, draw.hex(0xfff8eaff))
+			draw.line(&surface.drawing, {a - 1, b + 4}, {a + 5, b - 4}, 2, draw.hex(0xfff8eaff))
+		} else { rect(x + 11, y + 12, 14, 14, 2, paper) }
 	}
-	search_label(x+39,y+8,260,16,row.duplicate ? quiet : ink,row.entry.title)
-	search_label(x+310,y+9,164,15,quiet,row.entry.composer)
-	if row.duplicate { label(x+487,y+9,15,wine,i18n.tr("Already added")) }
-	else { search_label(x+487,y+9,148,15,quiet,row.entry.playlist) }
+	search_label(x + 39, y + 8, 260, 16, row.duplicate ?quiet: ink, row.entry.title)
+	search_label(x + 310, y + 9, 164, 15, quiet, row.entry.composer)
+	if row.duplicate { label(x + 487, y + 9, 15, wine, i18n.tr("Already added")) }
+	else { search_label(x + 487, y + 9, 148, 15, quiet, row.entry.playlist) }
 }
 
-paint_review_footer :: proc(v: Book_View,y: int,review: library.Review) {
+paint_review_footer :: proc(v: Book_View, y: int, review: library.Review) {
 	if v.count == 0 {
-		label(v.x+14,v.y+20,17,quiet,review.pending ? i18n.tr("Searching…") : i18n.tr("No songs found"))
+		label(v.x + 14, v.y + 20, 17, quiet, review.pending ?i18n.tr("Searching…"): i18n.tr("No songs found"))
 	}
 	if !review.pending {
-		label(v.x+6,y+10,15,ink,fmt.temp("{} {}    {} {}",i18n.tr("Matches:"),v.count,i18n.tr("Selected:"),review.selected))
+		label(v.x + 6, y + 10, 15, ink, fmt.temp("{} {}    {} {}", i18n.tr("Matches:"), v.count, i18n.tr("Selected:"), review.selected))
 	}
 	if review.duplicates > 0 {
-		label(v.x+395,y+10,15,quiet,fmt.temp("{} {}",i18n.tr("Duplicates skipped:"),review.duplicates))
+		label(v.x + 395, y + 10, 15, quiet, fmt.temp("{} {}", i18n.tr("Duplicates skipped:"), review.duplicates))
 	}
-	review_button(v.x,y+41,84,i18n.tr("All"),.All,v.count > 0)
-	review_button(v.x+92,y+41,84,i18n.tr("None"),.None,v.count > 0)
+	review_button(v.x, y + 41, 84, i18n.tr("All"), .All, v.count > 0)
+	review_button(v.x + 92, y + 41, 84, i18n.tr("None"), .None, v.count > 0)
 	help := i18n.tr("↑ ↓  Move     Enter  Toggle")
-	if inside(v.x,y+41,176,34) {
-		help = inside(v.x,y+41,88,34) ? i18n.tr("Select matches · Ctrl+Shift+A") : i18n.tr("Clear matches · Ctrl+Shift+N")
+	if inside(v.x, y + 41, 176, 34) {
+		help = inside(v.x, y + 41, 88, 34) ?i18n.tr("Select matches · Ctrl+Shift+A"): i18n.tr("Clear matches · Ctrl+Shift+N")
 	}
-	center_label(v.x+180,y+41,275,34,14,quiet,help)
-	review_button(v.x+460,y+41,200,i18n.tr("Continue · Ctrl+Enter"),.Continue,!review.pending && review.selected > 0)
+	center_label(v.x + 180, y + 41, 275, 34, 14, quiet, help)
+	review_button(v.x + 460, y + 41, 200, i18n.tr("Continue · Ctrl+Enter"), .Continue, !review.pending && review.selected > 0)
 }

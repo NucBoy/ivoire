@@ -9,25 +9,25 @@
 #import "trame:toolbox"
 #import "../../src/product"
 
-SHOP :: site.Shop{
+SHOP :: site.Shop {
 	product_title = "Ivoire License",
-	edition = product.SUPPORTER,
-	thanks = product.SITE_URL + "thanks/",
-	help = "https://github.com/sachahjkl/ivoire/issues/new",
-	register = "Start Ivoire with the downloaded license file as an argument.",
-	repository = "https://github.com/sachahjkl/ivoire",
-	seller = site.SELLER_FROMENT,
+	edition       = product.SUPPORTER,
+	thanks        = product.SITE_URL + "thanks/",
+	help         = "https://github.com/sachahjkl/ivoire/issues/new",
+	register     = "Start Ivoire with the downloaded license file as an argument.",
+	repository   = "https://github.com/sachahjkl/ivoire",
+	seller       = site.SELLER_FROMENT,
 	code_licence = "license in the source repository",
-	platform = "Linux and Windows",
-	stylesheet = "../shop.css",
-	home = "../",
-	updated = "13 December 2026",
+	platform     = "Linux and Windows",
+	stylesheet   = "../shop.css",
+	home         = "../",
+	updated      = "13 December 2026",
 }
 
-COMMAND :: toolbox.Command{
-	name = "site",
+COMMAND :: toolbox.Command {
+	name  = "site",
 	usage = "build <site> <out>: generate the shop pages",
-	run = run_site,
+	run   = run_site,
 }
 
 main :: proc() {
@@ -42,13 +42,14 @@ run_site :: proc(args: []string) -> cli.Exit {
 	}
 	source, out := args[1], args[2]
 	if !site.copy_site(source, out) { return .Failed }
-	shop := SHOP
-	licence := product.LICENCE
+	shop     := SHOP
+	licence  := product.LICENCE
 	shop.name = licence.title
 	shop.extension = licence.file_extension
-	shop_open := site.shop_open(shop)
+	shop_open     := site.shop_open(shop)
+
 	for page in site.licence_pages(shop) {
-		path, _ := strings.concatenate([]string{out, "/", page.path}, context.temp_allocator)
+		path, _ := strings.concatenate([]string {out, "/", page.path}, context.temp_allocator)
 		if !fsx.make_dirs(path[:strings.last_index_byte(path, '/')]) {
 			_ = os.write_standard_error("site: cannot create the page folder\n")
 			return .Failed
@@ -56,6 +57,7 @@ run_site :: proc(args: []string) -> cli.Exit {
 		text := shop_open ?page.text: closed_page_text(page)
 		if !site.write_text(path, text) { return .Failed }
 	}
+
 	return .Done
 }
 

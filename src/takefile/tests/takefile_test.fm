@@ -14,7 +14,7 @@ test_export :: proc(t: ^testing.T) {
 	home, err := os.make_directory_temp("", "ivoire-takefile-*", context.temp_allocator)
 	if !testing.expect(t, err == .None, "create a test home") do return
 	defer _ = os.remove_all(home)
-	home_variable :: target.OS == .Windows ? "USERPROFILE" : "HOME"
+	home_variable :: target.OS == .Windows ?"USERPROFILE": "HOME"
 	previous_home, had_home := os.lookup_env(home_variable, context.temp_allocator)
 	if !testing.expect(t, os.set_env(home_variable, home) == .None, "use the test home") do return
 	defer {
@@ -83,9 +83,11 @@ test_export :: proc(t: ^testing.T) {
 @(private)
 await_result :: proc() -> bool {
 	deadline := os.monotonic_nanoseconds() + i64(5 * temporal.Second)
+
 	for takefile.busy() && os.monotonic_nanoseconds() < deadline {
 		threads.yield()
 	}
+
 	return !takefile.busy() && !takefile.failed()
 }
 

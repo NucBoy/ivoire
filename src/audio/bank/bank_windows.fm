@@ -14,8 +14,8 @@ open_file :: proc(path: string) -> (os.File, bool) {
 	handle := windows.Handle(os.fd(file))
 	info: windows.BY_HANDLE_FILE_INFORMATION
 	if windows.GetFileType(handle) == windows.FILE_TYPE_DISK &&
-		bool(windows.GetFileInformationByHandle(handle, &info)) &&
-		(info.dwFileAttributes & windows.FILE_ATTRIBUTE_DIRECTORY) == 0 do return file, true
+	bool(windows.GetFileInformationByHandle(handle, &info)) &&
+	(info.dwFileAttributes & windows.FILE_ATTRIBUTE_DIRECTORY) == 0 do return file, true
 	_ = os.close(file)
 	return {}, false
 }

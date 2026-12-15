@@ -13,17 +13,17 @@ QUEUE_SIZE :: 256
 
 Entry :: struct {
 	generation: u64,
-	event: Event,
+	event:      Event,
 }
 
 Inbox :: struct {
-	storage: [QUEUE_SIZE]Entry,
-	queue: sync.Spsc_Ring(Entry),
+	storage:    [QUEUE_SIZE]Entry,
+	queue:      sync.Spsc_Ring(Entry),
 	generation: Atomic(u64),
 	// Only the producer uses overflowed. Only the consumer uses seen and pending.
 	overflowed: bool,
-	seen: u64,
-	pending: Entry,
+	seen:       u64,
+	pending:    Entry,
 }
 
 init :: proc(inbox: ^Inbox) {
@@ -35,7 +35,7 @@ reset :: proc(inbox: ^Inbox) {
 }
 
 publish :: proc(inbox: ^Inbox, event: Event) {
-	entry := Entry{inbox.generation.load(.Relaxed), event}
+	entry := Entry {inbox.generation.load(.Relaxed), event}
 	if sync.spsc_try_push(&inbox.queue, entry) {
 		inbox.overflowed = false
 	} else if !inbox.overflowed {
@@ -52,7 +52,7 @@ read :: proc(inbox: ^Inbox) -> (event: Event, ok: bool) {
 			return {note = RESET_INPUT}, true
 		}
 		if inbox.pending.generation != 0 {
-			entry := inbox.pending
+			entry        := inbox.pending
 			inbox.pending = {}
 			if entry.generation == generation do return entry.event, true
 		}
@@ -64,5 +64,6 @@ read :: proc(inbox: ^Inbox) -> (event: Event, ok: bool) {
 			inbox.pending = entry
 		}
 	}
+
 	return {}, false
 }

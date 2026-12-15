@@ -17,6 +17,7 @@ end_output :: proc(note: int) {
 // Each transport owns sixteen independent pedal and key states.
 reset_channels :: proc(mask: u32, keys: bool) {
 	p.pedals &= ~mask
+
 	for i in 0..<128 {
 		p.sustained[i] &= ~mask
 		if keys && (p.external[i] & mask) != 0 {
@@ -24,6 +25,7 @@ reset_channels :: proc(mask: u32, keys: bool) {
 			refresh(i, 0)
 		}
 	}
+
 	release_pedal()
 }
 
@@ -45,11 +47,11 @@ receive :: proc(offset, channel, note, velocity: int) {
 	if note < 0 { return }
 	if velocity > 0 {
 		interrupt()
-		p.external[note] |= bit
+		p.external[note]  |= bit
 		p.sustained[note] &= ~bit
 	} else {
 		if (p.external[note] & bit) == 0 { return }
-		p.external[note] &= ~bit
+		p.external[note]  &= ~bit
 		p.sustained[note] |= p.pedals & bit
 	}
 	refresh(note, velocity)
@@ -57,12 +59,14 @@ receive :: proc(offset, channel, note, velocity: int) {
 
 read_ports :: proc() {
 	if headless { return }
+
 	// A busy source must not starve the keyboard or the other transport.
 	for _ in 0..<128 {
 		event, ok := midi.read()
 		if !ok { break }
 		receive(0, event.channel, event.note, event.velocity)
 	}
+
 	for _ in 0..<128 {
 		event, ok := osc.read()
 		if !ok { break }
@@ -76,8 +80,8 @@ port_panel :: proc(x, y: int) {
 	ready := !headless && midi.available()
 	midi_status: string
 	#if target.OS == .Linux {
-		midi_status = ready ? i18n.tr("ALSA ports ready. Use aconnect to connect your keyboard to Ivoire.")
-			: i18n.tr("ALSA ports unavailable. Check access to the MIDI sequencer.")
+		midi_status = ready ?i18n.tr("ALSA ports ready. Use aconnect to connect your keyboard to Ivoire.")
+		: i18n.tr("ALSA ports unavailable. Check access to the MIDI sequencer.")
 	} else {
 		midi_status = i18n.tr("Ivoire does not support MIDI devices on this system.")
 	}

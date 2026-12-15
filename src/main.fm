@@ -14,16 +14,16 @@ time :: #import "std:temporal"
 #import "trame:config"
 #import "trame:ui"
 
-WINDOW_SIZE :: [2]int{1200, 760}
-MINIMUM_SIZE :: [2]int{960, 660}
+WINDOW_SIZE :: [2]int {1200, 760}
+MINIMUM_SIZE :: [2]int {960, 660}
 FRAME_INTERVAL_MS :: 16
 SMOKE_FRAMES :: 3
 
 Surface :: struct {
 	renderer: render.Renderer,
-	fonts: font.State,
-	drawing: draw.Context,
-	face: font.Font_Id,
+	fonts:    font.State,
+	drawing:  draw.Context,
+	face:     font.Font_Id,
 }
 
 surface: Surface
@@ -35,7 +35,7 @@ now_ms :: proc() -> int {
 
 rect :: proc(x, y, w, h, radius: int, color: u32) {
 	if w <= 0 || h <= 0 { return }
-	bounds := draw.Rect{{f32(x), f32(y)}, {f32(x + w), f32(y + h)}}
+	bounds := draw.Rect {{f32(x), f32(y)}, {f32(x + w), f32(y + h)}}
 	corner := clamp(f32(radius), 0, f32(min(w, h)) / 2)
 	draw.rect(&surface.drawing, bounds, draw.hex((color << 8) | 0xff), corner)
 }
@@ -49,12 +49,12 @@ label :: proc(x, y, size: int, color: u32, value: string) {
 
 // Keep the full piano visible if a compositor forces a smaller client area.
 Layout :: struct {
-	size: [2]int,
+	size:  [2]int,
 	scale: f32,
 }
 
 layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1, zoom: f32 = 1) -> Layout {
-	scale := min(dpi_scale*zoom, f32(pixels.x) / f32(MINIMUM_SIZE.x), f32(pixels.y) / f32(MINIMUM_SIZE.y))
+	scale := min(dpi_scale * zoom, f32(pixels.x) / f32(MINIMUM_SIZE.x), f32(pixels.y) / f32(MINIMUM_SIZE.y))
 	return {{max(MINIMUM_SIZE.x, int(math.ceiling(f32(pixels.x) / scale))),
 			max(MINIMUM_SIZE.y, int(math.ceiling(f32(pixels.y) / scale)))}, scale}
 }
@@ -63,19 +63,19 @@ layout_for :: proc(pixels: [2]int, dpi_scale: f32 = 1, zoom: f32 = 1) -> Layout 
 route_zoom :: proc(state: ^ui.State, event: platform.Event, pixels: [2]int, visible: f32 = 0) -> bool {
 	if event.kind == .Scroll {
 		if .Ctrl not_in event.mods { return false }
-	} else if event.kind != .Key_Press || ui.zoom_key_action(event.key,event.mods) == .None {
+	} else if event.kind != .Key_Press || ui.zoom_key_action(event.key, event.mods) == .None {
 		return false
 	}
 	// A zoom gesture starts at the displayed scale even if the compositor refused a larger window.
 	if visible > 0 { ui.set_zoom(state, visible) }
-	ui.begin_build(state,{window_size={f32(pixels.x),f32(pixels.y)},events={event},
-		base={font=surface.face,font_size=14},time_ms=f64(now_ms())})
+	ui.begin_build(state, {window_size = {f32(pixels.x), f32(pixels.y)}, events = {event},
+			base = {font = surface.face, font_size = 14}, time_ms = f64(now_ms())})
 	ui.end_build()
 	return true
 }
 
 render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
-		maximized: bool = false, title_pressed: Maybe(platform.Caption_Button) = nil) {
+	maximized: bool = false, title_pressed: Maybe(platform.Caption_Button) = nil) {
 	defer memory.free_all(context.temp_allocator)
 	render.resize(&surface.renderer, pixels)
 	draw.begin_frame(&surface.drawing, {f32(pixels.x), f32(pixels.y)})
@@ -97,9 +97,9 @@ render_piano :: proc(pixels: [2]int, layout: Layout, vsync: bool,
 }
 
 window_loop :: proc(window: ^platform.Window) {
-	zoom_state := &settings.state
+	zoom_state    := &settings.state
 	settings_open := false
-	search.window = window
+	search.window  = window
 	defer search.window = nil
 	_ = platform.drop_target_enable(window, true)
 	defer platform.drop_target_enable(window, false)
@@ -113,6 +113,7 @@ window_loop :: proc(window: ^platform.Window) {
 	last_size: [2]int
 	last_zoom: f32
 	next_frame := now_ms()
+
 	for !platform.is_closed(window) {
 		events := platform.poll_events(window, false)
 		settings_poll()
@@ -124,22 +125,23 @@ window_loop :: proc(window: ^platform.Window) {
 		poll_songbook(window)
 		pixels := window.size
 		if pixels.x <= 0 || pixels.y <= 0 { pixels = WINDOW_SIZE }
-		layout := layout_for(pixels, window.dpi_scale,ui.zoom(zoom_state))
+		layout       := layout_for(pixels, window.dpi_scale, ui.zoom(zoom_state))
 		zoom_changed := !p.licence && last_zoom != ui.zoom(zoom_state)
 		if !p.licence && (settings_open || layout.size != chrome_layout.size || layout.scale != chrome_layout.scale) {
 			set_title_regions(window, layout)
 			chrome_layout = layout
 		}
-		settings_open = p.licence
+		settings_open   = p.licence
 		settings.events = nil
-		instrument := p.instrument
+		instrument     := p.instrument
+
 		for event, index in events {
 			if p.licence {
 				settings.events = events[index:]
-				next_frame = 0
+				next_frame      = 0
 				break
 			}
-			if event.kind == .Key_Press && event.key == .Comma && event.mods == {.Ctrl} && !event.repeat && !p.menu && !p.ports {
+			if event.kind == .Key_Press && event.key == .Comma && event.mods == { .Ctrl } && !event.repeat && !p.menu && !p.ports {
 				activate(.Licence, 0)
 				next_frame = 0
 				break
@@ -148,23 +150,23 @@ window_loop :: proc(window: ^platform.Window) {
 				drop_export(window)
 				continue
 			}
-			if route_zoom(zoom_state,event,pixels,layout.scale/window.dpi_scale) {
-				dial_drag = nil
+			if route_zoom(zoom_state, event, pixels, layout.scale / window.dpi_scale) {
+				dial_drag    = nil
 				zoom_changed = true
-				layout = layout_for(pixels,window.dpi_scale,ui.zoom(zoom_state))
+				layout       = layout_for(pixels, window.dpi_scale, ui.zoom(zoom_state))
 				config.set_float(&settings.prefs, ZOOM_PREF, f64(ui.zoom(zoom_state)))
-				hit_count = 0
-				hover_x, hover_y = -1,-1
-				book.reveal = true
-				next_frame = 0
+				hit_count        = 0
+				hover_x, hover_y = -1, -1
+				book.reveal      = true
+				next_frame       = 0
 				continue
 			}
-			logical := event
+			logical     := event
 			logical.pos /= layout.scale
 			if route_search(logical, layout.size) {
 				#partial switch event.kind {
 				case .Mouse_Press, .Mouse_Release:
-					left_down = event.kind == .Mouse_Press && !event.lost
+					left_down    = event.kind == .Mouse_Press && !event.lost
 					pointer_down = left_down
 					if !left_down { dial_drag = nil }
 					hover_x, hover_y = int(math.floor(logical.pos.x)), int(math.floor(logical.pos.y))
@@ -178,10 +180,10 @@ window_loop :: proc(window: ^platform.Window) {
 			#partial switch event.kind {
 			case .Key_Press, .Key_Release:
 				if event.repeat && !p.menu &&
-				!(p.piano_cursor != nil && (event.key == .Up || event.key == .Down)) { continue }
+				!(p.piano_cursor != nil && (event.key == .Up || event.key == .Down)) {continue}
 				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
 			case .Mouse_Press, .Mouse_Release:
-				pos := event.pos / layout.scale
+				pos  := event.pos / layout.scale
 				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
 				if event.button != .Left {
 					if p.piano_cursor != nil && event.kind == .Mouse_Press {
@@ -191,8 +193,8 @@ window_loop :: proc(window: ^platform.Window) {
 					continue
 				}
 				if event.lost {
-					left_down = false
-					title_pressed = nil
+					left_down      = false
+					title_pressed  = nil
 					p.piano_cursor = nil
 					pointer(-1, -1, false)
 					continue
@@ -221,27 +223,28 @@ window_loop :: proc(window: ^platform.Window) {
 				pointer(x, y, left_down)
 			case .Scroll:
 				if p.menu { scroll_book(event.delta.y) }
-				else { dial_scroll(int(logical.pos.x),int(logical.pos.y),-event.delta.y) }
+				else { dial_scroll(int(logical.pos.x), int(logical.pos.y), -event.delta.y) }
 			case .Mouse_Move:
 				pointer(int(math.floor(event.pos.x / layout.scale)), int(math.floor(event.pos.y / layout.scale)), left_down)
 			case .Mouse_Leave:
 				pointer(-1, -1, left_down)
 			case .Frame_Press:
-				left_down = false
-				title_pressed = nil
+				left_down      = false
+				title_pressed  = nil
 				p.piano_cursor = nil
 				pointer(-1, -1, false)
 			}
 		}
+
 		if instrument != p.instrument {
 			config.set_string(&settings.prefs, INSTRUMENT_PREF, INSTRUMENTS[p.instrument])
 		}
 		if p.licence {
-			left_down = false
+			left_down     = false
 			title_pressed = nil
 		}
 		if focused && !window.focused {
-			left_down = false
+			left_down     = false
 			title_pressed = nil
 			blur()
 		}
@@ -253,12 +256,12 @@ window_loop :: proc(window: ^platform.Window) {
 		}
 		if platform.is_closed(window) { break }
 		zoom := ui.zoom(zoom_state)
-		if !p.licence && (zoom_changed || (pixels != last_size && zoom <= 1)) && layout.scale < window.dpi_scale*zoom &&
+		if !p.licence && (zoom_changed || (pixels != last_size && zoom <= 1)) && layout.scale < window.dpi_scale * zoom &&
 		!platform.is_maximized(window) && !platform.is_fullscreen(window) {
 			// Request the minimum again only after a size change. A compositor can decline it.
-			requested := [2]int{
-				int(math.ceiling(max(f32(MINIMUM_SIZE.x)*zoom, f32(pixels.x)/window.dpi_scale))),
-				int(math.ceiling(max(f32(MINIMUM_SIZE.y)*zoom, f32(pixels.y)/window.dpi_scale))),
+			requested := [2]int {
+				int(math.ceiling(max(f32(MINIMUM_SIZE.x) * zoom, f32(pixels.x) / window.dpi_scale))),
+				int(math.ceiling(max(f32(MINIMUM_SIZE.y) * zoom, f32(pixels.y) / window.dpi_scale))),
 			}
 			platform.set_size(window, requested)
 		}
@@ -272,11 +275,11 @@ window_loop :: proc(window: ^platform.Window) {
 		repaint := platform.take_paint_request(window)
 		if repaint || now >= next_frame {
 			if window.size.x > 0 && window.size.y > 0 && !platform.is_minimized(window) {
-				render_piano(window.size, layout_for(window.size, window.dpi_scale,zoom), true,
+				render_piano(window.size, layout_for(window.size, window.dpi_scale, zoom), true,
 					platform.is_maximized(window), title_pressed)
 			}
 			interval := FRAME_INTERVAL_MS
-			if hz := settings.pacer.choices.target_hz; hz > 0 { interval = int(math.round(1000/hz)) }
+			if hz := settings.pacer.choices.target_hz; hz > 0 { interval = int(math.round(1000 / hz)) }
 			if settings.pacer.cadence.uncapped { interval = 0 }
 			next_frame = now + interval
 		}
@@ -293,7 +296,9 @@ window_loop :: proc(window: ^platform.Window) {
 
 render_offscreen :: proc(path: string) -> bool {
 	layout := layout_for(WINDOW_SIZE)
+
 	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+
 	pixels := render.read_pixels(&surface.renderer)
 	defer memory.free(pixels, context.allocator)
 	if len(pixels) != WINDOW_SIZE.x * WINDOW_SIZE.y * 4 {
@@ -312,7 +317,7 @@ render_offscreen :: proc(path: string) -> bool {
 
 Options :: struct {
 	headless: bool,
-	test: bool,
+	test:     bool,
 	screenshot_path: string,
 }
 
@@ -326,7 +331,7 @@ parse_options :: proc(args: []string) -> (Options, bool) {
 	// The library and licence workers read the paths from the original argument list.
 	if len(args) != 1 || strings.has_prefix(args[0], "-") { return {}, false }
 	path := args[0]
-	dot := strings.last_index_byte(path, '.')
+	dot  := strings.last_index_byte(path, '.')
 	if dot < 0 { return {}, false }
 	suffix := path[dot:]
 	return {}, strings.ascii_equal_fold(suffix, ".html") ||
@@ -385,13 +390,15 @@ run :: proc(options: Options) -> bool {
 
 	if headless {
 		if options.test {
-			layout := layout_for(MINIMUM_SIZE)
+			layout  := layout_for(MINIMUM_SIZE)
 			p.lesson = 2
-			p.shift = -1
+			p.shift  = -1
+
 			for hand in Hand {
 				activate(.Hand, int(hand))
 				render_piano(MINIMUM_SIZE, layout, false)
 			}
+
 			activate(.Hand, int(Hand.Left))
 			activate(.Menu, 0)
 			render_piano(MINIMUM_SIZE, layout, false)

@@ -14,12 +14,12 @@ Lifecycle :: enum { Stopped, Running, Stopping }
 
 State :: enum u8 { Loading, Trial, Expired, Invalid, Licensed }
 
-PROGRAM :: product.DEVELOPMENT ? "ivoire-dev" : "ivoire"
+PROGRAM :: product.DEVELOPMENT ?"ivoire-dev": "ivoire"
 
 @(private)
 Status :: struct {
-	state: State,
-	days: u8,
+	state:    State,
+	days:     u8,
 	reserved: u16,
 }
 
@@ -37,13 +37,13 @@ start :: proc() {
 	if lifecycle != .Stopped { return }
 	intrinsics.atomic_store(&status, 0)
 	trial = {}
-	pool = {}
-	ctx := context
+	pool  = {}
+	ctx  := context
 	ctx.allocator = os.heap_allocator()
-	context = ctx
+	context       = ctx
 	tasks.start(&pool, {threads = 1})
 	lifecycle = .Running
-	_ = tasks.add(&pool, load, nil)
+	_         = tasks.add(&pool, load, nil)
 }
 
 // Stop after the interface loop. A file on an unavailable disk must not hold the process open.
@@ -55,22 +55,25 @@ stop :: proc() {
 
 @(private = "file")
 snapshot :: proc() -> Status {
-	return transmute(Status)intrinsics.atomic_load(&status)
+	return transmute(Status) intrinsics.atomic_load(&status)
 }
 
 state :: proc() -> State { return snapshot().state }
+
 days_left :: proc() -> int { return int(snapshot().days) }
+
 registered :: proc() -> bool { return state() == .Licensed }
+
 @(private = "file")
 load :: proc(_: rawptr) {
 	result := initial_status({})
-	intrinsics.atomic_store(&status, transmute(u32)result)
+	intrinsics.atomic_store(&status, transmute(u32) result)
 	if result.state == .Trial && trial.record.first != 0 { schedule_check() }
 }
 
 @(private)
 initial_status :: proc(stored: licence.Status) -> Status {
-	if stored.registered { return {state = .Licensed} }
+	if stored.registered { return { state = .Licensed } }
 	#if product.DEVELOPMENT {
 		if value, ok := os.lookup_env("IVOIRE_TRIAL_DAYS_LEFT", context.temp_allocator); ok {
 			for days in 0..=30 {
@@ -84,7 +87,7 @@ initial_status :: proc(stored: licence.Status) -> Status {
 @(private = "file")
 schedule_check :: proc() {
 	// At shutdown the pool drains timed work and refuses the next check.
-	if !tasks.add(&pool, check_trial, nil, {after_ms = 1000}) {
+	if !tasks.add(&pool, check_trial, nil, { after_ms = 1000 }) {
 		_ = checkpoint(&trial)
 	}
 }
@@ -95,6 +98,6 @@ check_trial :: proc(_: rawptr) {
 	if result.state != .Invalid && (result.state == .Expired || trial.record.elapsed - trial.saved >= 60_000) {
 		result = checkpoint(&trial)
 	}
-	intrinsics.atomic_store(&status, transmute(u32)result)
+	intrinsics.atomic_store(&status, transmute(u32) result)
 	if result.state == .Trial { schedule_check() }
 }

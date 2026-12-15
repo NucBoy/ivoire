@@ -18,15 +18,15 @@ decode :: proc(data: []u8) -> (Event, bool) {
 	if text == PANIC_MESSAGE do return { note = -3 }, true
 	if len(text) == len(NOTE_HEADER) + 12 && text[:len(NOTE_HEADER)] == NOTE_HEADER {
 		arguments := data[len(NOTE_HEADER):]
-		channel := midi_value(arguments[0:4], 15)
-		note := midi_value(arguments[4:8], 127)
-		velocity := midi_value(arguments[8:12], 127)
+		channel   := midi_value(arguments[0:4], 15)
+		note      := midi_value(arguments[4:8], 127)
+		velocity  := midi_value(arguments[8:12], 127)
 		if channel >= 0 && note >= 0 && velocity >= 0 do return { channel, note, velocity }, true
 	}
 	if len(text) == len(PEDAL_HEADER) + 8 && text[:len(PEDAL_HEADER)] == PEDAL_HEADER {
 		arguments := data[len(PEDAL_HEADER):]
-		channel := midi_value(arguments[0:4], 15)
-		velocity := midi_value(arguments[4:8], 127)
+		channel   := midi_value(arguments[0:4], 15)
+		velocity  := midi_value(arguments[4:8], 127)
 		if channel >= 0 && velocity >= 0 do return { channel, -1, velocity }, true
 	}
 	return {}, false

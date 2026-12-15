@@ -7,25 +7,25 @@ Hand :: enum { Left, Right, Both }
 
 Step :: struct {
 	harmony: [4]int,
-	phrase: jazz.Phrase,
+	phrase:  jazz.Phrase,
 	quarters, bar_offset: f64,
-	beats, beat_unit: int,
+	beats, beat_unit:     int,
 }
 
 Request :: struct {
 	count, first, lesson, shift: int,
 	loop, imported, midi_output: bool,
-	hand: Hand,
+	hand:   Hand,
 	lookup: proc(request: ^Request, step: int) -> Step,
 }
 
 State :: struct {
-	request: Request,
+	request:    Request,
 	step, beat: int,
-	active: bool,
-	notes: [128]bool,
-	harmony: [4]int,
-	phrase: jazz.Phrase,
+	active:     bool,
+	notes:      [128]bool,
+	harmony:    [4]int,
+	phrase:     jazz.Phrase,
 	melody_note, melody_cursor, playing_melody: int,
 	phase, duration, next_click, click_period, melody_release: i64,
 	next_beat, beats, beat_unit: int,
@@ -34,7 +34,7 @@ State :: struct {
 Note :: struct { pitch, velocity: int }
 
 Events :: struct {
-	notes: [16]Note,
+	notes:        [16]Note,
 	count, click: int,
 }
 
@@ -58,7 +58,7 @@ ticks :: proc(quarters: f64) -> i64 {
 @(private)
 note :: proc(state: ^State, events: ^Events, pitch, velocity: int) {
 	if pitch <= 0 || pitch >= len(state.notes) do return
-	state.notes[pitch] = velocity > 0
+	state.notes[pitch]         = velocity > 0
 	events.notes[events.count] = {pitch, velocity}
 	events.count += 1
 }
@@ -67,30 +67,37 @@ note :: proc(state: ^State, events: ^Events, pitch, velocity: int) {
 release_melody :: proc(state: ^State, events: ^Events) {
 	if state.melody_note == 0 do return
 	note(state, events, state.melody_note, 0)
-	state.melody_note = 0
+	state.melody_note    = 0
 	state.playing_melody = 0
 }
 
 @(private)
 play_harmony :: proc(state: ^State, events: ^Events, harmony: [4]int) {
 	new_voice := false
+
 	for pitch in harmony {
 		if pitch != 0 && !state.notes[pitch] { new_voice = true }
 	}
+
 	// If all voices carry over, let the bass mark the new chord.
 	if !new_voice && harmony[0] != 0 { note(state, events, harmony[0], 0) }
+
 	for pitch in state.harmony {
 		if pitch == 0 || !state.notes[pitch] do continue
 		retained := false
+
 		for next in harmony { if next == pitch { retained = true } }
+
 		if !retained || !state.request.imported { note(state, events, pitch, 0) }
 	}
+
 	for pitch, voice in harmony {
 		if pitch == 0 || state.notes[pitch] do continue
 		velocity := 86
-		if state.request.imported { velocity = voice == 0 ? 75 : 65 }
+		if state.request.imported { velocity = voice == 0 ?75: 65 }
 		note(state, events, pitch, velocity)
 	}
+
 	state.harmony = harmony
 }
 
@@ -100,19 +107,19 @@ load_step :: proc(state: ^State, events: ^Events) {
 	if state.step == state.request.count { state.step = 0 }
 	step := state.request.lookup(&state.request, state.step)
 	// Even a malformed duration must move the clock by at least one frame.
-	state.duration = max(ticks(step.quarters), 1000 * TICK_SCALE)
+	state.duration      = max(ticks(step.quarters), 1000 * TICK_SCALE)
 	state.melody_cursor = 0
-	state.phrase = {}
+	state.phrase        = {}
 	if state.request.hand != .Left { state.phrase = step.phrase }
 	if state.request.hand != .Right { play_harmony(state, events, step.harmony) }
-	state.beat_unit = clamp(step.beat_unit, 1, 32)
+	state.beat_unit    = clamp(step.beat_unit, 1, 32)
 	state.click_period = QUARTER * 4 / i64(state.beat_unit)
-	state.beats = clamp(step.beats, 1, 32)
+	state.beats        = clamp(step.beats, 1, 32)
 	offset := ticks(step.bar_offset)
-	beat := (offset + state.click_period - 1) / state.click_period
+	beat   := (offset + state.click_period - 1) / state.click_period
 	state.next_click = beat * state.click_period - offset
-	state.next_beat = int(beat % i64(state.beats)) + 1
-	state.beat = int((offset / state.click_period) % i64(state.beats)) + 1
+	state.next_beat  = int(beat % i64(state.beats)) + 1
+	state.beat       = int((offset / state.click_period) % i64(state.beats)) + 1
 }
 
 @(private)
@@ -123,6 +130,7 @@ phrase_time :: proc(state: ^State, position: int) -> i64 {
 @(private)
 melody_due :: proc(state: ^State, events: ^Events, due: i64) -> i64 {
 	score := &state.phrase
+
 	for i in state.melody_cursor..<len(score.notes) {
 		if score.notes[i] == 0 {
 			state.melody_cursor += 1
@@ -133,12 +141,13 @@ melody_due :: proc(state: ^State, events: ^Events, due: i64) -> i64 {
 		release_melody(state, events)
 		state.melody_cursor += 1
 		if onset < state.duration && score.release[i] > score.onset[i] {
-			state.melody_note = score.notes[i]
+			state.melody_note    = score.notes[i]
 			state.playing_melody = i + 1
 			state.melody_release = phrase_time(state, score.release[i])
 			note(state, events, state.melody_note, score.velocity[i])
 		}
 	}
+
 	next := state.duration
 	if state.melody_cursor < len(score.notes) {
 		next = min(next, phrase_time(state, score.onset[state.melody_cursor]))
@@ -167,14 +176,14 @@ advance :: proc(state: ^State, bpm, frames: int) -> (events: Events, span: int) 
 	}
 	next := melody_due(state, &events, due)
 	if state.next_click <= due {
-		state.beat = state.next_beat
-		events.click = state.beat
+		state.beat        = state.next_beat
+		events.click      = state.beat
 		state.next_click += state.click_period
-		state.next_beat = state.beat % state.beats + 1
+		state.next_beat   = state.beat % state.beats + 1
 	}
-	next = min(next, state.next_click)
-	rate := i64(clamp(bpm, 1, 999)) * TICK_SCALE
-	span = clamp(int((next - due + rate - 1) / rate), 1, frames)
+	next         = min(next, state.next_click)
+	rate        := i64(clamp(bpm, 1, 999)) * TICK_SCALE
+	span         = clamp(int((next - due + rate - 1) / rate), 1, frames)
 	state.phase += i64(span) * rate
 	return events, span
 }

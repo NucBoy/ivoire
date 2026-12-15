@@ -19,14 +19,15 @@ Audio_Bank :: struct {
 }
 
 audio_banks :: proc() -> (banks: [2]Audio_Bank, ok: bool) {
-	files := [2][2]string{
+	files := [2][2]string {
 		{"ivoire.ivp", "IVOIRE_BANK"},
 		{"ivoire-vcsl.ivp", "IVOIRE_VCSL"},
 	}
+
 	for file, index in files {
 		name, variable := file[0], file[1]
-		source := os.get_env(variable, context.temp_allocator)
-		absolute := target.OS == .Windows ? path.is_absolute(source) : len(source) > 0 && source[0] == '/'
+		source         := os.get_env(variable, context.temp_allocator)
+		absolute       := target.OS == .Windows ?path.is_absolute(source): len(source) > 0 && source[0] == '/'
 		if !absolute {
 			_ = os.write_standard_error(fmt.temp("{} doit contenir le chemin absolu de {}.\n", variable, name))
 			return banks, false
@@ -38,6 +39,7 @@ audio_banks :: proc() -> (banks: [2]Audio_Bank, ok: bool) {
 		}
 		banks[index] = {name, source}
 	}
+
 	return banks, true
 }
 
@@ -68,15 +70,15 @@ execute :: proc(command: []string, timeout: time.Duration = os.TIMEOUT_INFINITE)
 	defer os.process_close(&child)
 	result, err := os.process_wait(&child, timeout)
 	if err == .Timeout {
-		_ = os.process_kill(&child)
+		_    = os.process_kill(&child)
 		_, _ = os.process_wait(&child, os.TIMEOUT_INFINITE)
-		_ = os.write_standard_error(fmt.temp("{} : délai dépassé.\n", command[0]))
+		_    = os.write_standard_error(fmt.temp("{} : délai dépassé.\n", command[0]))
 	}
 	return err == .None && result.exited && result.exit_code == 0
 }
 
 development_define :: proc(development: bool) -> string {
-	return development ? "IVOIRE_DEVELOPMENT=true" : "IVOIRE_DEVELOPMENT=false"
+	return development ?"IVOIRE_DEVELOPMENT=true": "IVOIRE_DEVELOPMENT=false"
 }
 
 compile_object :: proc(trame, source, object: string, development: bool = false) -> bool {
@@ -110,10 +112,10 @@ compile_decoder_linux :: proc(object: string) -> bool {
 test_module_linux :: proc(trame, source, program: string, development: bool) -> bool {
 	object := fmt.temp("{}.o", program)
 	defer os.remove(object)
-	if !execute({"formula", "build", source, "--test", "--emit", "obj",
+	if !execute({ "formula", "build", source, "--test", "--emit", "obj",
 			"--collection", fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame),
-			"--define", development_define(development), "-o", object}) { return false }
-	if !execute({"cc", "-no-pie", object, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program}) { return false }
+			"--define", development_define(development), "-o", object}) {return false}
+	if !execute({ "cc", "-no-pie", object, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program }) { return false }
 	return execute({program})
 }
 
@@ -123,10 +125,10 @@ test_audio_linux :: proc() -> bool {
 	decoder :: "build/ivoire-audio-tests.bank.o"
 	defer os.remove(object)
 	defer os.remove(decoder)
-	if !execute({"formula", "build", "--test", "--emit", "obj", "--define",
-			"IVOIRE_AUDIO_TEST=true", "src/audio/tests", "-o", object}) { return false }
+	if !execute({ "formula", "build", "--test", "--emit", "obj", "--define",
+			"IVOIRE_AUDIO_TEST=true", "src/audio/tests", "-o", object}) {return false}
 	if !compile_decoder_linux(decoder) { return false }
-	if !execute({"cc", "-no-pie", object, decoder, "-pthread", "-o", program}) { return false }
+	if !execute({ "cc", "-no-pie", object, decoder, "-pthread", "-o", program }) { return false }
 	return execute({program})
 }
 
@@ -144,25 +146,27 @@ package_linux :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	}
 	defer os.remove_all(stage)
 	directory := fmt.temp("{}/{}", stage, name)
-	program := fmt.temp("{}/ivoire", directory)
-	object := fmt.temp("{}/ivoire.o", stage)
+	program   := fmt.temp("{}/ivoire", directory)
+	object    := fmt.temp("{}/ivoire.o", stage)
 	temporary_archive := fmt.temp("{}/{}.tar.gz", stage, name)
-	if !execute({"mkdir", "-p", fmt.temp("{}/licenses", directory)}) { return false }
+	if !execute({ "mkdir", "-p", fmt.temp("{}/licenses", directory) }) { return false }
+
 	for bank in banks {
-		if !execute({"ln", "-s", bank.source, fmt.temp("{}/{}", directory, bank.name)}) { return false }
+		if !execute({ "ln", "-s", bank.source, fmt.temp("{}/{}", directory, bank.name) }) { return false }
 	}
+
 	if !build(trame, false, program, object) { return false }
 	// An empty runpath clears the old string before patchelf removes its tag.
-	if !execute({"patchelf", "--set-rpath", "", program}) { return false }
-	if !execute({"patchelf", "--set-interpreter", "/lib64/ld-linux-x86-64.so.2", "--remove-rpath", program}) { return false }
-	if !execute({"strip", "--strip-all", program}) { return false }
-	if !execute({"install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory)}) { return false }
-	if !execute({"install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory)}) { return false }
-	if !execute({"install", "-m", "644", "src/assets/SourceSans3-OFL.txt", fmt.temp("{}/licenses/SourceSans3-OFL.txt", directory)}) { return false }
-	if !execute({"install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory)}) { return false }
-	if !execute({"install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory)}) { return false }
-	if !execute({"install", "-m", "644", "src/assets/dr_flac-LICENSE.txt", fmt.temp("{}/licenses/dr_flac-LICENSE.txt", directory)}) { return false }
-	if !execute({"tar", "--dereference", "-I", "pigz -1", "-cf", temporary_archive, "-C", stage, name}) { return false }
+	if !execute({ "patchelf", "--set-rpath", "", program }) { return false }
+	if !execute({ "patchelf", "--set-interpreter", "/lib64/ld-linux-x86-64.so.2", "--remove-rpath", program }) { return false }
+	if !execute({ "strip", "--strip-all", program }) { return false }
+	if !execute({ "install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/SourceSans3-OFL.txt", fmt.temp("{}/licenses/SourceSans3-OFL.txt", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/dr_flac-LICENSE.txt", fmt.temp("{}/licenses/dr_flac-LICENSE.txt", directory) }) { return false }
+	if !execute({ "tar", "--dereference", "-I", "pigz -1", "-cf", temporary_archive, "-C", stage, name }) { return false }
 	return finish_package(temporary_archive, archive)
 }
 
@@ -175,7 +179,7 @@ site :: proc(trame: string) -> bool {
 	if !execute({ "cc", "-no-pie", shop_object, "-lm", "-ldl", "-lpthread", "-o", shop_program }) { return false }
 	if !execute({ "mkdir", "-p", output }) { return false }
 	if !execute({ "cp", "-R", "web/.", output }) { return false }
-	if !execute({"cp", "src/assets/Salamander-LICENSE.txt", output}) { return false }
+	if !execute({ "cp", "src/assets/Salamander-LICENSE.txt", output }) { return false }
 	return execute({shop_program, "site", "build", "site", output})
 }
 
@@ -188,32 +192,34 @@ offscreen :: proc(path: string = "") -> bool {
 			return execute({"env", env, PROGRAM, "--screenshot", path}, 30 * time.Second)
 		}
 	}
-	timeout :: target.OS == .Windows ? 150 * time.Second : 30 * time.Second
+	timeout :: target.OS == .Windows ?150 * time.Second: 30 * time.Second
 	if path == "" { return execute({ PROGRAM, "--test" }, timeout) }
 	return execute({PROGRAM, "--screenshot", path}, timeout)
 }
 
 test :: proc(trame: string) -> bool {
 	#if target.OS == .Linux {
-		if !execute({"formula", "test", "src/midi/alsa/tests", "--mode", "debug"}) { return false }
+		if !execute({ "formula", "test", "src/midi/alsa/tests", "--mode", "debug" }) { return false }
 		if !test_audio_linux() { return false }
 	} else #if target.OS == .Windows {
 		if !test_audio_windows(trame) { return false }
 	}
-	tests := []string{"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+	tests := []string {"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+
 	for path in tests {
-		if !execute({"formula", "test", path, "--mode", "debug", "--define", "THREADS_PTHREAD=true", "--collection",
-				fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame)}) { return false }
+		if !execute({ "formula", "test", path, "--mode", "debug", "--define", "THREADS_PTHREAD=true", "--collection",
+				fmt.temp("trame={}/src", trame), "--collection", fmt.temp("vendor={}/vendor", trame)}) {return false}
 	}
+
 	return offscreen()
 }
 
 run_tool_linux :: proc(trame, source: string, args: []string) -> bool {
-	object := fmt.temp("build/{}.o", args[0])
+	object  := fmt.temp("build/{}.o", args[0])
 	program := fmt.temp("build/{}", args[0])
 	if !compile_object(trame, source, object) { return false }
 	defer os.remove(object)
-	if !execute({"cc","-no-pie",object,"-lm","-ldl","-lpthread","-o",program}) { return false }
+	if !execute({ "cc", "-no-pie", object, "-lm", "-ldl", "-lpthread", "-o", program }) { return false }
 	args[0] = program
 	return execute(args)
 }
@@ -258,12 +264,14 @@ run_linux :: proc(trame: string, args: []string) -> bool {
 	if args[0] == "package" {
 		return package_linux(trame, banks[:])
 	}
+
 	for bank in banks {
 		destination := fmt.temp("build/{}", bank.name)
-		if !execute({"test", bank.source, "-ef", destination}) {
-			if !execute({"ln", "-sfnT", bank.source, destination}) { return false }
+		if !execute({ "test", bank.source, "-ef", destination }) {
+			if !execute({ "ln", "-sfnT", bank.source, destination }) { return false }
 		}
 	}
+
 	development := args[0] != "test-distribution"
 	if !build(trame, development) { return false }
 	switch args[0] {

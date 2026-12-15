@@ -12,10 +12,10 @@ OCTAVE :: 12
 Voicings :: [OCTAVE]jazz.Chord
 
 @(private)
-PITCH_NAMES :: [OCTAVE]string{"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"}
+PITCH_NAMES :: [OCTAVE]string {"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"}
 
 @(private)
-NATURAL_PITCHES :: [7]int{9, 11, 0, 2, 4, 5, 7}
+NATURAL_PITCHES :: [7]int {9, 11, 0, 2, 4, 5, 7}
 
 @(private)
 pitch_class :: proc "contextless" (value: int) -> int {
@@ -41,8 +41,8 @@ chord_intervals :: proc "contextless" (quality: string) -> [4]int {
 	minor := strings.has_prefix(q, "-") || strings.has_prefix(q, "min") ||
 	(strings.has_prefix(q, "m") && !strings.has_prefix(q, "maj"))
 	major_seventh := strings.contains_byte(q, '^') || strings.has_prefix(q, "maj")
-	diminished := strings.has_prefix(q, "o") || strings.has_prefix(q, "h") || strings.has_prefix(q, "dim")
-	suspended := strings.contains(q, "sus")
+	diminished    := strings.has_prefix(q, "o") || strings.has_prefix(q, "h") || strings.has_prefix(q, "dim")
+	suspended     := strings.contains(q, "sus")
 	if minor || diminished do third = 3
 	if q == "2" || strings.contains(q, "sus2") do third = 2
 	if suspended && !strings.contains(q, "sus2") do third = 5
@@ -87,7 +87,8 @@ voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
 	notes: [4]int
 	occupied: [OCTAVE]bool
 	occupied[bass] = true
-	count := 1
+	count         := 1
+
 	for interval in intervals {
 		if interval < 0 do continue
 		pitch := (root + interval) % OCTAVE
@@ -96,6 +97,7 @@ voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
 		count += 1
 		if count == len(notes) do break
 	}
+
 	if slash < 0 {
 		for selected, pitch in occupied {
 			if selected {
@@ -105,13 +107,15 @@ voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
 		}
 	}
 	notes[0] = 60 + bass
-	index := 1
+	index   := 1
+
 	for distance in 1..<OCTAVE {
 		if occupied[(bass + distance) % OCTAVE] {
 			notes[index] = notes[0] + distance
-			index += 1
+			index       += 1
 		}
 	}
+
 	// Lower a high slash inversion so its top fits near the computer keys.
 	if notes[index - 1] > 76 {
 		for i in 0..<index {
@@ -125,7 +129,7 @@ voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
 symbol_text :: proc(root, quality, bass: string, allocator: Allocator) -> (string, bool) {
 	slash := ""
 	if bass != "" do slash = "/"
-	parts := [4]string{root, quality, slash, bass}
+	parts     := [4]string {root, quality, slash, bass}
 	text, err := strings.concatenate(parts[:], allocator)
 	return text, err == .None
 }
@@ -133,24 +137,25 @@ symbol_text :: proc(root, quality, bass: string, allocator: Allocator) -> (strin
 @(private)
 chord_voicings :: proc(
 	harmony: Harmony, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator,
-) -> ^Voicings{
+) -> ^Voicings {
 	key, ok := symbol_text(harmony.root, harmony.quality, harmony.bass, scratch)
 	if !ok do return nil
 	if cached, found := collections.map_get(cache, key); found do return cached
 	variants, alloc_err := memory.new(Voicings, allocator)
 	if alloc_err != .None do return nil
-	root := note_pitch(harmony.root)
+	root      := note_pitch(harmony.root)
 	intervals := chord_intervals(harmony.quality)
-	bass := -1
+	bass      := -1
 	if harmony.bass != "" do bass = note_pitch(harmony.bass)
+
 	for shift in 0..<OCTAVE {
 		shifted_root := (root + shift) % OCTAVE
-		root_name := PITCH_NAMES[shifted_root]
+		root_name    := PITCH_NAMES[shifted_root]
 		shifted_bass := -1
-		bass_name := ""
+		bass_name    := ""
 		if bass >= 0 {
 			shifted_bass = (bass + shift) % OCTAVE
-			bass_name = PITCH_NAMES[shifted_bass]
+			bass_name    = PITCH_NAMES[shifted_bass]
 		}
 		if shift == 0 {
 			root_name = harmony.root
@@ -160,6 +165,7 @@ chord_voicings :: proc(
 		if !made do return nil
 		variants[shift] = {symbol, "", "Practice voicing · up to four notes", voice(shifted_root, shifted_bass, intervals)}
 	}
+
 	if collections.map_set(cache, variants[0].symbol, variants) != .None do return nil
 	return variants
 }

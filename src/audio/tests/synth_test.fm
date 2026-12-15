@@ -6,34 +6,39 @@
 
 @(test)
 test_acoustic_registers :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open both piano banks.") do return
-	voices := [4]int{synth.STEINWAY, synth.YAMAHA, synth.KNIGHT, synth.KAWAI}
+	if !testing.expect(t, synth.open_piano(), "Open both piano banks.") do return
+	voices := [4]int {synth.STEINWAY, synth.YAMAHA, synth.KNIGHT, synth.KAWAI}
 	attacks: [4][9600]synth.Stereo_Frame
-	for instrument,i in voices {
+
+	for instrument, i in voices {
 		mixer: synth.Synth
-		synth.start_voice(&mixer,69,94,instrument)
+		synth.start_voice(&mixer, 69, 94, instrument)
 		wave := attacks[i][:]
-		synth.render_offline(&mixer,wave,80)
-		pitch := spectral_amplitude(wave,440)
-		adjacent := max(spectral_amplitude(wave,415.3),spectral_amplitude(wave,466.16))
-		testing.expect(t,pitch > 3*adjacent,"A4 stays in tune when the sample naming convention changes.")
+		synth.render_offline(&mixer, wave, 80)
+		pitch    := spectral_amplitude(wave, 440)
+		adjacent := max(spectral_amplitude(wave, 415.3), spectral_amplitude(wave, 466.16))
+		testing.expect(t, pitch > 3 * adjacent, "A4 stays in tune when the sample naming convention changes.")
+
 		for earlier in 0..<i {
 			difference := f64(0)
-			for frame,j in wave {
-				d := f64(frame.left-attacks[earlier][j].left)
-				difference += d*d
+
+			for frame, j in wave {
+				d := f64(frame.left - attacks[earlier][j].left)
+				difference += d * d
 			}
-			testing.expect(t,difference > 0.05*energy(wave),"Each instrument plays its own attack.")
+
+			testing.expect(t, difference > 0.05 * energy(wave), "Each instrument plays its own attack.")
 		}
-		synth.release_voice(&mixer,69)
-		synth.render_offline(&mixer,wave[:480],80)
-		testing.expect(t,energy(wave[:480]) > 0,"Releasing the key leaves a tail.")
+
+		synth.release_voice(&mixer, 69)
+		synth.render_offline(&mixer, wave[:480], 80)
+		testing.expect(t, energy(wave[:480]) > 0, "Releasing the key leaves a tail.")
 	}
 }
 
 @(test)
 test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	soft, hard: synth.Synth
 	synth.start_voice(&soft, 72, 28, 0)
 	synth.start_voice(&hard, 72, 116, 0)
@@ -47,36 +52,40 @@ test_piano_velocity_and_stereo :: proc(t: ^testing.T) {
 	testing.expect(t, hard_brightness > 1.2 * soft_brightness, "Hard strikes increase the relative level of the third partial.")
 
 	left_energy, right_energy, difference := f64(0), f64(0), f64(0)
+
 	for frame in hard_wave {
-		left_energy += f64(frame.left * frame.left)
+		left_energy  += f64(frame.left * frame.left)
 		right_energy += f64(frame.right * frame.right)
-		delta := f64(frame.left - frame.right)
-		difference += delta * delta
+		delta        := f64(frame.left - frame.right)
+		difference   += delta * delta
 	}
+
 	testing.expect(t, min(left_energy, right_energy) > 0.1 * max(left_energy, right_energy), "Both channels contain the piano.")
 	testing.expect(t, difference > 0.02 * (left_energy + right_energy), "The piano preserves the stereo recording.")
 }
 
 @(test)
 test_piano_strike_layers :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	previous := f64(0)
-	for velocity in ([16]int{24,30,36,41,46,50,56,62,68,76,84,92,100,108,116,124}) {
+
+	for velocity in ([16]int { 24, 30, 36, 41, 46, 50, 56, 62, 68, 76, 84, 92, 100, 108, 116, 124 }) {
 		mixer: synth.Synth
 		wave: [2400]synth.Stereo_Frame
-		synth.start_voice(&mixer,60,velocity,0)
-		synth.render_offline(&mixer,wave[:],100)
+		synth.start_voice(&mixer, 60, velocity, 0)
+		synth.render_offline(&mixer, wave[:], 100)
 		level := energy(wave[:])
-		testing.expect(t,level > previous,"A harder strike must not lose energy at a layer boundary.")
+		testing.expect(t, level > previous, "A harder strike must not lose energy at a layer boundary.")
 		previous = level
 	}
 }
 
 @(test)
 test_piano_pitch_and_extremes :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	wave: [14400]synth.Stereo_Frame
-	notes := [6]int{0, 21, 68, 70, 108, 127}
+	notes := [6]int {0, 21, 68, 70, 108, 127}
+
 	for note in notes {
 		mixer: synth.Synth
 		synth.start_voice(&mixer, note, 112, 0)
@@ -122,8 +131,9 @@ test_polyphony_and_release :: proc(t: ^testing.T) {
 
 @(test)
 test_timbres_and_volume :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	wave: [3][4800]synth.Stereo_Frame
+
 	for instrument in 0..<len(wave) {
 		mixer: synth.Synth
 		synth.start_voice(&mixer, 69, 106, instrument)
@@ -131,7 +141,7 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 	}
 
 	rhodes_fundamental := spectral_amplitude(wave[1][:], 440)
-	rhodes_bell := spectral_amplitude(wave[1][:], 4.021 * 440)
+	rhodes_bell        := spectral_amplitude(wave[1][:], 4.021 * 440)
 	testing.expect(t, rhodes_bell > 0.1 * rhodes_fundamental, "The Rhodes has an inharmonic bell mode.")
 	organ_subharmonic := spectral_amplitude(wave[2][:], 220)
 	testing.expect(t, organ_subharmonic > 10 * spectral_amplitude(wave[0][:], 220), "The organ has a suboctave drawbar.")
@@ -147,7 +157,7 @@ test_timbres_and_volume :: proc(t: ^testing.T) {
 
 @(test)
 test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	piano, organ: synth.Synth
 	synth.start_voice(&piano, 72, 112, 0)
 	synth.start_voice(&organ, 72, 112, 2)
@@ -157,17 +167,19 @@ test_piano_loses_energy_while_held :: proc(t: ^testing.T) {
 
 	piano_attack := energy(piano_wave[1200:])
 	organ_attack := energy(organ_wave[1200:])
+
 	for _ in 0..<10 {
 		synth.render_offline(&piano, piano_wave[:], 100)
 		synth.render_offline(&organ, organ_wave[:], 100)
 	}
+
 	testing.expect(t, energy(piano_wave[1200:]) < 0.4 * piano_attack, "A piano note decays while held.")
 	testing.expect(t, energy(organ_wave[1200:]) > 0.9 * organ_attack, "An organ note sustains while held.")
 }
 
 @(test)
 test_piano_damper_release :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	held, damped: synth.Synth
 	held_wave, damped_wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&held, 48, 96, 0)
@@ -183,27 +195,35 @@ test_piano_damper_release :: proc(t: ^testing.T) {
 
 	// The interface delays note-off until the pedal lifts.
 	synth.release_voice(&held, 48)
+
 	for _ in 0..<55 do synth.render_offline(&held, held_wave[:], 100)
+
 	testing.expect_value(t, energy(held_wave[:]), 0.0)
 }
 
 @(test)
 test_piano_stops_at_end_of_take :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	mixer: synth.Synth
 	wave: [4800]synth.Stereo_Frame
 	synth.start_voice(&mixer, 21, 92, 0)
+
 	for _ in 0..<90 do synth.render_offline(&mixer, wave[:], 100)
+
 	testing.expect(t, energy(wave[:]) > 0.001, "A held low note still sounds after nine seconds.")
+
 	for _ in 0..<240 do synth.render_offline(&mixer, wave[:], 100)
+
 	testing.expect_value(t, energy(wave[:]), 0.0)
 }
 
 @(test)
 test_dense_chord_stays_in_range :: proc(t: ^testing.T) {
-	if !testing.expect(t,synth.open_piano(),"Open the stereo piano bank.") do return
+	if !testing.expect(t, synth.open_piano(), "Open the stereo piano bank.") do return
 	mixer: synth.Synth
+
 	for note in 21..<85 do synth.start_voice(&mixer, note, 127, 0)
+
 	wave: [480]synth.Stereo_Frame
 	synth.render_offline(&mixer, wave[:], 100)
 	control := mixer
@@ -217,35 +237,41 @@ test_dense_chord_stays_in_range :: proc(t: ^testing.T) {
 
 	synth.render_offline(&mixer, wave[:], 100)
 	peak := f32(0)
+
 	for frame in wave {
 		testing.expect(t, abs(frame.left) <= 1 && abs(frame.right) <= 1, "Mixed samples stay inside full scale.")
 		peak = max(peak, max(abs(frame.left), abs(frame.right)))
 	}
+
 	testing.expect(t, peak > 0.75, "The dense chord reaches the limiter.")
 }
 
 @(private)
 energy :: proc(wave: []synth.Stereo_Frame) -> f64 {
 	result := f64(0)
+
 	for frame in wave {
 		left, right := f64(frame.left), f64(frame.right)
-		result += left * left + right * right
+		result      += left * left + right * right
 	}
+
 	return result
 }
 
 @(private)
 spectral_amplitude :: proc(wave: []synth.Stereo_Frame, frequency: f64) -> f64 {
 	left_sine, left_cosine, right_sine, right_cosine: f64
+
 	for frame, index in wave {
 		position := f64(index) / f64(len(wave))
-		weight := 4 * min(position, 1 - position)
-		phase := 6.283185307179586 * frequency * f64(index) / synth.SAMPLE_RATE
+		weight   := 4 * min(position, 1 - position)
+		phase    := 6.283185307179586 * frequency * f64(index) / synth.SAMPLE_RATE
 		phase_sine, phase_cosine := math.sincos_f64(phase)
-		left_sine += f64(frame.left) * weight * phase_sine
-		left_cosine += f64(frame.left) * weight * phase_cosine
-		right_sine += f64(frame.right) * weight * phase_sine
+		left_sine    += f64(frame.left) * weight * phase_sine
+		left_cosine  += f64(frame.left) * weight * phase_cosine
+		right_sine   += f64(frame.right) * weight * phase_sine
 		right_cosine += f64(frame.right) * weight * phase_cosine
 	}
+
 	return math.square_root_f64(left_sine * left_sine + left_cosine * left_cosine + right_sine * right_sine + right_cosine * right_cosine)
 }

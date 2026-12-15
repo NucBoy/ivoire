@@ -24,20 +24,24 @@ RHYTHM_FIXTURE :: "Scale%200=Test%20Author=Ballad=C=44=%5B%20C%20D,E7%7CppF%5E7%
 @(private)
 await_load :: proc() -> bool {
 	deadline := os.monotonic_nanoseconds() + i64(5 * temporal.Second)
+
 	for !library.ready() && !library.failed() && os.monotonic_nanoseconds() < deadline {
 		threads.yield()
 	}
+
 	return library.ready()
 }
 
 @(private)
 await_result_count :: proc(expected: int) -> bool {
 	deadline := os.monotonic_nanoseconds() + i64(2 * temporal.Second)
+
 	for os.monotonic_nanoseconds() < deadline {
 		result_count := library.results()
 		if !library.pending() do return result_count == expected
 		threads.yield()
 	}
+
 	return false
 }
 
@@ -69,26 +73,28 @@ test_playlists :: proc(t: ^testing.T) {
 	dir, dir_err := os.make_directory_temp("", "ivoire-library-*", context.temp_allocator)
 	if !testing.expect(t, dir_err == .None, "create the export directory") do return
 	defer _ = os.remove(dir)
-	path := format.temp("{}/collection.HTM", dir)
+	path    := format.temp("{}/collection.HTM", dir)
 	builder := strings.builder_make(0, context.temp_allocator)
-	_ = strings.builder_write_string(&builder, "<!doctype html><!-- <a href='irealbook://Ignored=A=B=C=n=C'> -->")
-	_ = strings.builder_write_string(&builder, "<script>const text = '<a href=irealbook://Ignored=A=B=C=n=D>';</script>")
-	_ = strings.builder_write_string(&builder, "<A title='notation > symbol' HREF = \"")
-	_ = strings.builder_write_string(&builder, MODERN_FIXTURE)
-	_ = strings.builder_write_string(&builder, "===Broken===Fixture%20Playlist\">Music</A><a href='")
-	_ = strings.builder_write_string(&builder, LEGACY_FIXTURE)
-	_ = strings.builder_write_string(&builder, "'>Turnaround</a><a href=irealbook://")
-	_ = strings.builder_write_string(&builder, RHYTHM_FIXTURE + "===")
-	_ = strings.builder_write_string(&builder, "Scale%201=Test%20Author=Swing=F=68=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
-	_ = strings.builder_write_string(&builder, "Scale%202=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
+	_        = strings.builder_write_string(&builder, "<!doctype html><!-- <a href='irealbook://Ignored=A=B=C=n=C'> -->")
+	_        = strings.builder_write_string(&builder, "<script>const text = '<a href=irealbook://Ignored=A=B=C=n=D>';</script>")
+	_        = strings.builder_write_string(&builder, "<A title='notation > symbol' HREF = \"")
+	_        = strings.builder_write_string(&builder, MODERN_FIXTURE)
+	_        = strings.builder_write_string(&builder, "===Broken===Fixture%20Playlist\">Music</A><a href='")
+	_        = strings.builder_write_string(&builder, LEGACY_FIXTURE)
+	_        = strings.builder_write_string(&builder, "'>Turnaround</a><a href=irealbook://")
+	_        = strings.builder_write_string(&builder, RHYTHM_FIXTURE + "===")
+	_        = strings.builder_write_string(&builder, "Scale%201=Test%20Author=Swing=F=68=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
+	_        = strings.builder_write_string(&builder, "Scale%202=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===")
 	_ = strings.builder_write_string(&builder,
 		"Scale%203=Test%20Author=Straight=F=n=T54C%20%20D%20%20E7%20%20%20%7CT44F%20%20%20G7%20%20%20T24%7Cx%7Cr%7CT38%7C%20%20%20%7CC%7Cn%7CppZ===")
 	_ = strings.builder_write_string(&builder, "Moanin%27=Timmons%20Bobby=Medium%20Swing=F=44=n%20Bb%20%7CF,n%20%20%7Cr%7C%20%20%20%20%7CG7Z===")
+
 	for id in 5..<1460 {
 		_ = format.write(&builder, "Scale%20{}=Test%20Author=Swing=F=34=%5BF%5E7%7CG-7%20C7b9%20%7CF6Z%5D===", id)
 	}
-	_ = strings.builder_write_string(&builder, "Scale%20Playlist>Scale</a>")
-	_ = strings.builder_write_string(&builder, "<a href='irealbook://Rest%20only=Test=Swing=C=n=T44%5Bn%7CxZ'>Rests</a>")
+
+	_     = strings.builder_write_string(&builder, "Scale%20Playlist>Scale</a>")
+	_     = strings.builder_write_string(&builder, "<a href='irealbook://Rest%20only=Test=Swing=C=n=T44%5Bn%7CxZ'>Rests</a>")
 	html := strings.to_string(&builder)
 	if !testing.expect(t, os.write_entire_file(path, transmute([]u8) html) == .None, "write the export") do return
 	defer _ = os.remove(path)
@@ -96,30 +102,30 @@ test_playlists :: proc(t: ^testing.T) {
 	// Reuse the test executable to exercise the real launch argument path.
 	env := string.[format.temp("HOME={}", dir), format.temp("USERPROFILE={}", dir),
 		format.temp("XDG_DATA_HOME={}", dir), format.temp("LOCALAPPDATA={}", dir)]
-	command := [2]string{args[0], path}
+	command := [2]string {args[0], path}
 	check_child(t, {command = command[:], env = env[:]}, "the import checks pass")
 
-	failed_command := [3]string{args[0], "--failed-library", format.temp("{}/missing.html", dir)}
+	failed_command := [3]string {args[0], "--failed-library", format.temp("{}/missing.html", dir)}
 	check_child(t, {command = failed_command[:], env = env[:]}, "the failed library checks pass")
 
-	empty_command := [2]string{args[0], "--empty-library"}
+	empty_command := [2]string {args[0], "--empty-library"}
 	check_child(t, {command = empty_command[:], env = env[:]}, "the empty library checks pass")
 
 	category_path := format.temp("{}/playlists.html", dir)
 	category_html := "<a href='irealbook://Shared=Author=Swing=C=n=C===Indie%20%26%20Folk'>Folk</a>" +
-		"<a href='irealbook://Shared=Author=Swing=C=n=D===Pop'>Pop</a>" +
-		"<a href='irealbook://Other=Author=Ballad=C=n=E===Indie%20%26%20Folk'>More Folk</a>" +
-		"<a href='irealbook://Loose=Author=Swing=C=n=F'>Standalone chart</a>" +
-		"<a href='irealbook://Prelude=Author=Swing=C=n=G===Classical'>Classical</a>" +
-		"<a href='irealbook://Untitled=Author=Swing=C=n=A===   '>Unnamed playlist</a>" +
-		"<a href='irealbook://Broken===Empty Playlist'>Invalid chart</a>" +
-		"<a href='irealbook://Bossa=Author=Swing=C=n=B===Bossa Nova'>Bossa Nova</a>" +
-		"<a href='irealbook://Film=Author=Ballad=C=n=C===Film'>Film</a>" +
-		"<a href='irealbook://Choir=Author=Ballad=C=n=D===Choir'>Choir</a>"
+	"<a href='irealbook://Shared=Author=Swing=C=n=D===Pop'>Pop</a>" +
+	"<a href='irealbook://Other=Author=Ballad=C=n=E===Indie%20%26%20Folk'>More Folk</a>" +
+	"<a href='irealbook://Loose=Author=Swing=C=n=F'>Standalone chart</a>" +
+	"<a href='irealbook://Prelude=Author=Swing=C=n=G===Classical'>Classical</a>" +
+	"<a href='irealbook://Untitled=Author=Swing=C=n=A===   '>Unnamed playlist</a>" +
+	"<a href='irealbook://Broken===Empty Playlist'>Invalid chart</a>" +
+	"<a href='irealbook://Bossa=Author=Swing=C=n=B===Bossa Nova'>Bossa Nova</a>" +
+	"<a href='irealbook://Film=Author=Ballad=C=n=C===Film'>Film</a>" +
+	"<a href='irealbook://Choir=Author=Ballad=C=n=D===Choir'>Choir</a>"
 	if !testing.expect(t, os.write_entire_file(category_path, transmute([]u8) category_html) == .None,
 		"write the multi-playlist export") do return
 	defer _ = os.remove(category_path)
-	category_command := [3]string{args[0], "--category-library", category_path}
+	category_command := [3]string {args[0], "--category-library", category_path}
 	check_child(t, {command = category_command[:], env = env[:]}, "the category checks pass")
 
 	// This local export is not stored in the repository.
@@ -127,15 +133,15 @@ test_playlists :: proc(t: ^testing.T) {
 	_, jazz_err := os.stat(jazz_path, context.temp_allocator)
 	if jazz_err != .Not_Found {
 		if !testing.expect(t, jazz_err == .None, "find the local Jazz 1400 export") do return
-		jazz_command := [3]string{args[0], "--jazz-library", jazz_path}
+		jazz_command := [3]string {args[0], "--jazz-library", jazz_path}
 		check_child(t, {command = jazz_command[:], env = env[:]}, "the local Jazz 1400 export checks pass")
 	}
 
-	incoming := format.temp("{}/incoming.data", dir)
+	incoming   := format.temp("{}/incoming.data", dir)
 	html_batch := "<a href='irealbook://Loose=Author=Swing=C=n=F'>Existing</a>" +
-		"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C===Blue=Ren%C3%A9=Swing=C=n=D===Holiday'>Two arrangements</a>" +
-		"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C'>Duplicate</a>" +
-		"<a href='irealbook://Green=Sam=Swing=C=n=G'>Another song</a>"
+	"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C===Blue=Ren%C3%A9=Swing=C=n=D===Holiday'>Two arrangements</a>" +
+	"<a href='irealbook://Blue=Ren%C3%A9=Swing=C=n=C'>Duplicate</a>" +
+	"<a href='irealbook://Green=Sam=Swing=C=n=G'>Another song</a>"
 	if !testing.expect(t, os.write_entire_file(incoming, transmute([]u8) html_batch) == .None, "write the batch") do return
 	defer _ = os.remove(incoming)
 	defer _ = os.remove(format.temp("{}/ivoire", dir))
@@ -148,14 +154,16 @@ test_playlists :: proc(t: ^testing.T) {
 @(private)
 await_review :: proc(stage: library.Stage, count: int = 0) -> bool {
 	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
 	for os.monotonic_nanoseconds() < deadline {
 		changed := library.poll_review()
-		view := library.review()
+		view    := library.review()
 		if changed != (view.stage == .Done) do return false
 		if view.stage == stage && !view.pending && view.count == count do return true
 		if view.stage == .Failed do return false
 		threads.yield()
 	}
+
 	return false
 }
 
@@ -242,9 +250,11 @@ check_categories :: proc(t: ^testing.T) {
 	if !testing.expect(t, await_load(), "load multiple playlists") do return
 	labels := string.["All", "Studies", "Jazz", "Pop", "Classical", "Indie & Folk", "Bossa Nova", "Film", "Choir", "Uncategorized"]
 	testing.expect_value(t, library.category_count(), len(labels))
+
 	for label, row in labels {
 		testing.expect_value(t, library.category_name(library.category_at(row)), label)
 	}
+
 	folk := library.category_at(5)
 	testing.expect_value(t, library.results(), 9)
 	library.search("", folk)
@@ -285,13 +295,15 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.results(), 1400)
 	testing.expect_value(t, library.result(1399), 1399)
 	tempo_counts: [241]int
+
 	for chart in 0..<library.total() {
 		suggested := library.style_tempo(chart)
 		testing.expect_value(t, library.tempo(chart), 0)
 		if !testing.expect(t, suggested > 0 && suggested < len(tempo_counts), library.title(chart)) do return
 		tempo_counts[suggested] += 1
 	}
-	expected_counts := [241]int{
+
+	expected_counts := [241]int {
 		60 = 274, 72 = 1, 80 = 57, 88 = 2, 100 = 13, 104 = 37, 108 = 92, 112 = 7,
 		120 = 547, 132 = 71, 143 = 1, 144 = 1, 160 = 139, 168 = 5, 240 = 153,
 	}
@@ -307,9 +319,9 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect(t, library.has_call(id, 0), "the opening piano call survives import")
 	step := library.next_playable(id, 0)
 	testing.expect_value(t, library.chord(id, step, 0).symbol, "Bb")
-	testing.expect_value(t, library.chord(id, step+1, 0).symbol, "F")
-	_, offset, response := library.performance(id, step+1)
-	testing.expect(t, response && abs(offset-11.0/3) < 0.00001, "F anticipates the downbeat")
+	testing.expect_value(t, library.chord(id, step + 1, 0).symbol, "F")
+	_, offset, response := library.performance(id, step + 1)
+	testing.expect(t, response && abs(offset - 11.0 / 3) < 0.00001, "F anticipates the downbeat")
 }
 
 @(private)
@@ -347,19 +359,23 @@ check_rhythm :: proc(t: ^testing.T) {
 
 	// Blanks and commas set the rhythm. A leading slash carries the preceding harmony into the bar.
 	// The repeat symbols copy both the chords and their durations.
-	rhythm := [24]f64{2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1.5, 1.5, 3, 6, 3, 2, 3, 2, 4}
+	rhythm := [24]f64 {2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1.5, 1.5, 3, 6, 3, 2, 3, 2, 4}
 	testing.expect_value(t, library.count(2), len(rhythm))
+
 	for beats, step in rhythm {
 		testing.expect_value(t, library.beats(2, step), beats)
 	}
+
 	testing.expect_value(t, library.chord(2, 3, 0).symbol, "E7")
-	rest_steps := [3]int{5, 11, 14}
+	rest_steps := [3]int {5, 11, 14}
+
 	for step in rest_steps {
 		testing.expect_value(t, library.is_rest(2, step), true)
 		testing.expect_value(t, library.bar_offset(2, step), 3.0)
-		testing.expect_value(t, library.chord(2, step, -3), jazz.Chord{symbol = "N.C."})
+		testing.expect_value(t, library.chord(2, step, -3), jazz.Chord {symbol = "N.C."})
 		testing.expect_value(t, library.next_playable(2, step), step + 1)
 	}
+
 	testing.expect_value(t, library.is_rest(2, 4), false)
 	testing.expect_value(t, library.next_playable(2, 4), 4)
 	testing.expect_value(t, library.meter_at(2, 15), 6)
@@ -391,11 +407,13 @@ check_rhythm :: proc(t: ^testing.T) {
 
 	// Written ratios can give dotted beats in 5/4. Similes keep the written
 	// cell ratios and use the meter in force at each destination bar.
-	mixed := [14]f64{1.5, 1.5, 2, 2, 2, 1, 1, 1, 1, 0.75, 0.75, 1.5, 1.5, 1.5}
+	mixed := [14]f64 {1.5, 1.5, 2, 2, 2, 1, 1, 1, 1, 0.75, 0.75, 1.5, 1.5, 1.5}
 	testing.expect_value(t, library.count(5), len(mixed))
+
 	for beats, step in mixed {
 		testing.expect_value(t, library.beats(5, step), beats)
 	}
+
 	testing.expect_value(t, library.meter_at(5, 8), 2)
 	testing.expect_value(t, library.bar_offset(5, 8), 1.0)
 	testing.expect_value(t, library.meter_at(5, 9), 3)
@@ -418,30 +436,34 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.pending(), initial_count == 0)
 	if !testing.expect(t, await_load(), "load the HTML export on the worker") do return
 	testing.expect_value(t, library.total(), 1462)
-	testing.expect_value(t,library.style_tempo(6),143)
-	testing.expect_value(t,library.next_playable(6,0),3)
-	testing.expect_value(t,library.call_phrase(6,0,2).notes[0],67)
-	for start in ([2]int{0,5}) {
+	testing.expect_value(t, library.style_tempo(6), 143)
+	testing.expect_value(t, library.next_playable(6, 0), 3)
+	testing.expect_value(t, library.call_phrase(6, 0, 2).notes[0], 67)
+
+	for start in ([2]int { 0, 5 }) {
 		elapsed := 0.0
+
 		for i in 0..<5 {
-			length, offset, hit := library.performance(6,start+i)
+			length, offset, hit := library.performance(6, start + i)
 			testing.expect(t, hit == (i >= 3), "Only the two response chords use one right-hand attack.")
-			testing.expect(t, library.has_call(6,start+i) == (i < 3), "The piano call plays without accompaniment.")
+			testing.expect(t, library.has_call(6, start + i) == (i < 3), "The piano call plays without accompaniment.")
 			if hit {
 				for shift in -6..=5 {
-					left := library.chord(6,start+i,shift).notes
-					right := library.response_phrase(6,start+i,shift).notes[0]
-					testing.expect(t,left[0] >= 54 && left[2] < right && right <= 88,"Both hands fit the keyboard without sharing a note.")
+					left  := library.chord(6, start + i, shift).notes
+					right := library.response_phrase(6, start + i, shift).notes[0]
+					testing.expect(t, left[0] >= 54 && left[2] < right && right <= 88, "Both hands fit the keyboard without sharing a note.")
 				}
 			}
 			if i == 4 {
-				testing.expect(t, abs(elapsed-20.0/3)<0.00001 && abs(offset-11.0/3)<0.00001, "F enters on the swung upbeat of four.")
-				testing.expect_value(t, library.bar_offset(6,start+i), 0.0)
+				testing.expect(t, abs(elapsed - 20.0 / 3) < 0.00001 && abs(offset - 11.0 / 3) < 0.00001, "F enters on the swung upbeat of four.")
+				testing.expect_value(t, library.bar_offset(6, start + i), 0.0)
 			}
 			elapsed += length
 		}
-		testing.expect(t, abs(elapsed-8)<0.00001, "The two bars keep their length.")
+
+		testing.expect(t, abs(elapsed - 8) < 0.00001, "The two bars keep their length.")
 	}
+
 	testing.expect_value(t, library.results(), 1462)
 	testing.expect_value(t, library.pending(), false)
 	testing.expect_value(t, library.result(1461), 1461)
@@ -466,28 +488,34 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.swing(-1), false)
 	check_rhythm(t)
 
-	modern := [7]string{"Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"}
-	legacy := [11]string{"C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "N.C.", "F(add9)"}
+	modern := [7]string {"Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"}
+	legacy := [11]string {"C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "N.C.", "F(add9)"}
 	testing.expect_value(t, library.count(0), len(modern))
 	testing.expect_value(t, library.count(1), len(legacy))
+
 	for symbol, step in modern {
 		testing.expect_value(t, library.chord(0, step, 0).symbol, symbol)
 	}
+
 	for symbol, step in legacy {
 		testing.expect_value(t, library.chord(1, step, 0).symbol, symbol)
 	}
+
 	transposed := library.chord(0, 0, -1)
 	testing.expect_value(t, transposed.symbol, "C^7/E")
 	testing.expect_value(t, transposed.notes[0] % 12, 4)
 	triad := library.chord(1, 0, 0)
-	testing.expect_value(t, triad.notes, [4]int{60, 64, 67, 0})
+	testing.expect_value(t, triad.notes, [4]int {60, 64, 67, 0})
 	held: [128]bool
+
 	for note in transposed.notes {
 		if note > 0 do held[note] = true
 	}
+
 	testing.expect(t, jazz.matches(transposed, held), "the slash voicing is playable")
-	study := jazz.study_melody(library.chord(0, 0, 0), 0)
+	study         := jazz.study_melody(library.chord(0, 0, 0), 0)
 	shifted_study := jazz.study_melody(library.chord(0, 0, 0), -1)
+
 	for note, i in study {
 		shifted := shifted_study[i]
 		testing.expect(t, shifted >= jazz.MELODY_LOW && shifted < jazz.MELODY_LOW + 12,
@@ -495,9 +523,10 @@ check_import :: proc(t: ^testing.T) {
 		testing.expect_value(t, (shifted + 1) % 12, note % 12)
 		testing.expect(t, jazz.contains(transposed, shifted), "the melody uses the transposed slash voicing")
 	}
-	testing.expect_value(t, jazz.study_melody(triad, 0), jazz.Melody{84, 79, 88})
-	dyad := jazz.Chord{notes = {60, 67, 0, 0}}
-	testing.expect_value(t, jazz.study_melody(dyad, 0), jazz.Melody{84, 79, 84})
+
+	testing.expect_value(t, jazz.study_melody(triad, 0), jazz.Melody {84, 79, 88})
+	dyad := jazz.Chord {notes = {60, 67, 0, 0}}
+	testing.expect_value(t, jazz.study_melody(dyad, 0), jazz.Melody {84, 79, 84})
 
 	library.search("original author")
 	testing.expect_value(t, library.result(0), -1)
@@ -522,8 +551,11 @@ check_import :: proc(t: ^testing.T) {
 		testing.expect_value(t, library.result(10), 1461)
 	}
 	long_blank: [513]u8
+
 	for &byte in long_blank do byte = ' '
-	blank_queries := [3]string{"", " \t\r\n\u2003", string(long_blank[:])}
+
+	blank_queries := [3]string {"", " \t\r\n\u2003", string(long_blank[:])}
+
 	for query in blank_queries {
 		library.search("Turnaround")
 		library.search(query)
@@ -533,6 +565,7 @@ check_import :: proc(t: ^testing.T) {
 		testing.expect_value(t, library.result(1461), 1461)
 		testing.expect_value(t, library.result(1462), -1)
 	}
+
 	library.search("unknown")
 	testing.expect_value(t, library.result(0), -1)
 	testing.expect(t, await_result_count(0), "complete a search with no matches")

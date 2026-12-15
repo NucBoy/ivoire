@@ -10,7 +10,7 @@ CATEGORY_BUILTINS :: int(Category.Uncategorized)
 @(private)
 Category_Info :: struct {
 	name: string,
-	ids: collections.Array(int),
+	ids:  collections.Array(int),
 }
 
 @(private)
@@ -18,14 +18,14 @@ categories: []Category_Info
 
 category_count :: proc() -> int {
 	if !ready() || len(categories) == 0 do return CATEGORY_BUILTINS
-	return len(categories) - (categories[Category.Uncategorized].ids.count == 0 ? 1 : 0)
+	return len(categories) - (categories[Category.Uncategorized].ids.count == 0 ?1: 0)
 }
 
 category_at :: proc(row: int) -> Category {
 	if row < CATEGORY_BUILTINS do return Category(row)
-	if row == category_count()-1 && ready() && len(categories) > 0 &&
-		categories[Category.Uncategorized].ids.count > 0 do return .Uncategorized
-	return Category(row+1)
+	if row == category_count() - 1 && ready() && len(categories) > 0 &&
+	categories[Category.Uncategorized].ids.count > 0 do return .Uncategorized
+	return Category(row + 1)
 }
 
 category_name :: proc(category: Category) -> string {
@@ -60,6 +60,6 @@ import_category :: proc(name: string, names: ^collections.Map(string, Category),
 	saved, err := strings.clone(name, allocator)
 	if err != .None do return .Uncategorized, false
 	category := Category(groups.count)
-	if collections.append(groups, Category_Info{name = saved}) != .None do return .Uncategorized, false
+	if collections.append(groups, Category_Info { name = saved }) != .None do return .Uncategorized, false
 	return category, collections.set(names, saved, category) == .None
 }

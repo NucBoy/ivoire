@@ -10,15 +10,15 @@
 
 @(private)
 Snapshot :: struct {
-	arena: memory.Growing_Arena,
-	records: []u8,
-	managed: []Entry,
-	songs: []Song,
-	categories: []Category_Info,
-	buffers: [3][]int,
-	digests: []string,
+	arena:        memory.Growing_Arena,
+	records:      []u8,
+	managed:      []Entry,
+	songs:        []Song,
+	categories:   []Category_Info,
+	buffers:      [3][]int,
+	digests:      []string,
 	facet_counts: [FACET_COUNT]int,
-	personal: [2]Tag_Index,
+	personal:     [2]Tag_Index,
 	current_tags: int,
 }
 
@@ -30,6 +30,7 @@ active: int
 @(private)
 destroy_snapshot :: proc(book: ^Snapshot) {
 	for &index in book.personal do memory.growing_arena_destroy(&index.arena)
+
 	memory.growing_arena_destroy(&book.arena)
 	book^ = {}
 }
@@ -37,17 +38,19 @@ destroy_snapshot :: proc(book: ^Snapshot) {
 @(private)
 destroy_snapshots :: proc() {
 	for &book in snapshots do destroy_snapshot(&book)
+
 	memory.growing_arena_destroy(&sheet.arena)
 }
 
 @(private)
 adopt_snapshot :: proc(index: int) {
-	active = index
-	book := &snapshots[index]
-	songs = book.songs
+	active     = index
+	book      := &snapshots[index]
+	songs      = book.songs
 	categories = book.categories
 	init_mailbox(&matches)
-	for &slot, i in matches.slots do slot = {ids = book.buffers[i]}
+
+	for &slot, i in matches.slots do slot = { ids = book.buffers[i] }
 }
 
 @(private)
@@ -56,7 +59,7 @@ STORE_LIMIT :: 128 * 1024 * 1024
 @(private)
 read_records :: proc(dir: string, allocator: Allocator) -> ([]u8, bool) {
 	if dir == "" do return nil, false
-	path := fsx.path_join(dir, "songbook.ivr")
+	path      := fsx.path_join(dir, "songbook.ivr")
 	info, err := os.lstat(path, context.temp_allocator)
 	if err == .Not_Found do return nil, true
 	if err != .None || info.type != .Regular || info.size < 4 || info.size > STORE_LIMIT do return nil, false
@@ -66,10 +69,10 @@ read_records :: proc(dir: string, allocator: Allocator) -> ([]u8, bool) {
 
 @(private)
 load_snapshot :: proc() -> bool {
-	book := &snapshots[0]
+	book      := &snapshots[0]
 	book.arena = memory.growing_arena_make(os.page_allocator())
-	dir := platform.user_dir(.Data, "ivoire", context.temp_allocator)
-	data, ok := read_records(dir, memory.growing_arena_allocator(&book.arena))
+	dir       := platform.user_dir(.Data, "ivoire", context.temp_allocator)
+	data, ok  := read_records(dir, memory.growing_arena_allocator(&book.arena))
 	if !ok || !prepare_snapshot(book, data, &stopping) do return false
 	adopt_snapshot(0)
 	return true
@@ -79,79 +82,91 @@ load_snapshot :: proc() -> bool {
 @(private)
 encode_records :: proc(entries: []Entry, allocator: Allocator) -> ([]u8, bool) {
 	size := 4
+
 	for entry in entries {
 		size += 8 + len(entry.playlist) + len(entry.raw)
 		if size > STORE_LIMIT do return nil, false
 	}
+
 	data, err := memory.allocate_bytes_non_zeroed(size, 1, allocator)
 	if err != .None do return nil, false
-	_ = bytes.put_u32(data, u32(len(entries)), .Little)
+	_   = bytes.put_u32(data, u32(len(entries)), .Little)
 	at := 4
+
 	for entry in entries {
-		_ = bytes.put_u32(data[at:], u32(len(entry.playlist)), .Little)
-		_ = bytes.put_u32(data[at+4:], u32(len(entry.raw)), .Little)
+		_   = bytes.put_u32(data[at:], u32(len(entry.playlist)), .Little)
+		_   = bytes.put_u32(data[at + 4:], u32(len(entry.raw)), .Little)
 		at += 8
 		at += copy(data[at:], entry.playlist)
 		at += copy(data[at:], entry.raw)
 	}
+
 	return data, true
 }
 
 @(private)
 prepare_snapshot :: proc(book: ^Snapshot, data: []u8, cancel: ^Atomic(bool)) -> bool {
-	allocator := memory.growing_arena_allocator(&book.arena)
-	scratch := context.temp_allocator
+	allocator   := memory.growing_arena_allocator(&book.arena)
+	scratch     := context.temp_allocator
 	book.records = data
-	count, _ := bytes.get_u32(data, .Little)
+	count, _    := bytes.get_u32(data, .Little)
 	// Each playable record has at least six fields and two lengths.
-	if int(count) > len(data)/15 do return false
+	if int(count) > len(data) / 15 do return false
 	err: memory.Allocator_Error
 	book.managed, err = memory.make_slice(Entry, int(count), allocator)
 	if err != .None do return false
 	at := min(4, len(data))
+
 	for &entry in book.managed {
-		if len(data)-at < 8 || cancel.load(.Acquire) do return false
+		if len(data) - at < 8 || cancel.load(.Acquire) do return false
 		name_size, _ := bytes.get_u32(data[at:], .Little)
-		raw_size, _ := bytes.get_u32(data[at+4:], .Little)
-		at += 8
+		raw_size, _  := bytes.get_u32(data[at + 4:], .Little)
+		at     += 8
 		middle := at + int(name_size)
-		end := middle + int(raw_size)
+		end    := middle + int(raw_size)
 		if end > len(data) do return false
 		// The snapshot owns data. Borrow its strings and parse the music only
 		// once below, where the song count checks that every chart plays.
-		raw := string(data[middle:end])
+		raw    := string(data[middle:end])
 		export := split_song(raw)
-		id := entry_id(raw, allocator)
+		id     := entry_id(raw, allocator)
 		if export.music == "" || id == "" || strings.contains(raw, "===") do return false
 		entry = {id, export.title, export.composer, string(data[at:middle]), raw}
-		at = end
+		at    = end
 	}
+
 	if at != len(data) do return false
 
 	// Launch entries retain their original order, including repeated playlist memberships.
 	known := collections.map_make(string, bool, allocator = scratch)
+
 	for entry in launch_entries {
 		if collections.set(&known, entry.id, false) != .None do return false
 	}
-	visible, visible_err := memory.make_slice(Entry, len(launch_entries)+int(count), scratch)
+
+	visible, visible_err := memory.make_slice(Entry, len(launch_entries) + int(count), scratch)
 	if visible_err != .None do return false
 	n := copy(visible, launch_entries)
+
 	for entry in book.managed {
 		managed, exists := collections.get(&known, entry.id)
 		if managed || collections.set(&known, entry.id, true) != .None do return false
 		if exists do continue
 		visible[n] = entry
-		n += 1
+		n         += 1
 	}
+
 	if n > 0 {
 		ok: bool
 		book.songs, book.categories, ok = songs_from_entries(visible[:n], allocator, scratch, cancel)
 		if !ok || len(book.songs) != n do return false
 	}
+
 	for &buffer in book.buffers {
 		buffer, err = memory.make_slice_non_zeroed(int, n, allocator)
 		if err != .None do return false
 	}
+
 	if !prepare_facets(book, visible[:n], allocator) do return false
 	return true
 }
@@ -176,16 +191,18 @@ commit_snapshot :: proc(book: ^Snapshot) -> Problem {
 write_locked :: proc(dir, stage, target: string, data: []u8, cancellable: bool) -> Problem {
 	// The lock also protects the staging name left by an interrupted write.
 	temp := fsx.path_join(dir, stage)
-	_ = os.remove(temp)
+	_     = os.remove(temp)
 	file, err := os.open(temp, {.Write, .Create, .Excl}, {.Read_User, .Write_User})
 	if err != .None do return .Storage
 	defer _ = os.remove(temp)
 	at := 0
+
 	for at < len(data) {
 		n, write_err := os.write(file, data[at:])
 		if write_err != .None || n == 0 do break
 		at += n
 	}
+
 	flushed := at == len(data) && os.sync(file) == .None
 	if os.close(file) != .None || !flushed do return .Storage
 	if cancellable && interrupted() do return .Busy

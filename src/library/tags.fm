@@ -11,18 +11,18 @@
 #import "trame:platform"
 
 Personal :: struct {
-	names: string,
+	names:    string,
 	favorite: bool,
 }
 
 @(private)
 Tag_Index :: struct {
-	arena: memory.Growing_Arena,
-	rows: []Personal,
-	groups: []Group,
-	by_name: collections.Map(string,int),
+	arena:     memory.Growing_Arena,
+	rows:      []Personal,
+	groups:    []Group,
+	by_name:   collections.Map(string, int),
 	favorites: int,
-	valid: bool,
+	valid:     bool,
 }
 
 @(private)
@@ -31,9 +31,9 @@ Tag_Phase :: enum u32 { Idle, Saving, Published, Failed }
 tag_phase: Atomic(Tag_Phase)
 @(private)
 tag_edit: struct {
-	id: [64]u8,
-	names: [512]u8,
-	length: int,
+	id:       [64]u8,
+	names:    [512]u8,
+	length:   int,
 	favorite: bool,
 }
 
@@ -55,180 +55,193 @@ tag_count :: proc() -> int {
 
 tag_group :: proc(id: int) -> Group {
 	if id < 1 || id > tag_count() do return {}
-	return tag_index().groups[id-1]
+	return tag_index().groups[id - 1]
 }
 
 tag_number :: proc(name: string) -> int {
 	if name == "" || tag_count() == 0 do return 0
-	id,found := collections.get(&tag_index().by_name,name)
-	return found ? id+1 : 0
+	id, found := collections.get(&tag_index().by_name, name)
+	return found ?id + 1: 0
 }
 
 tags_busy :: proc() -> bool { return tag_phase.load(.Acquire) != .Idle }
 
 save_tags :: proc(id: int, value: Personal) -> bool {
 	if !ready() || tags_busy() || status.stage != .Closed || id < 0 || id >= len(snapshots[active].digests) ||
-		len(value.names) > len(tag_edit.names) || !valid_field(value.names) do return false
-	_ = copy(tag_edit.id[:],snapshots[active].digests[id])
-	tag_edit.length = copy(tag_edit.names[:],value.names)
+	len(value.names) > len(tag_edit.names) || !valid_field(value.names) do return false
+	_ = copy(tag_edit.id[:], snapshots[active].digests[id])
+	tag_edit.length   = copy(tag_edit.names[:], value.names)
 	tag_edit.favorite = value.favorite
-	tag_phase.store(.Saving,.Release)
+	tag_phase.store(.Saving, .Release)
 	return true
 }
 
-poll_tags :: proc() -> (bool,bool) {
+poll_tags :: proc() -> (bool, bool) {
 	phase := tag_phase.load(.Acquire)
 	if phase == .Published {
 		book := &snapshots[active]
-		book.current_tags = 1-book.current_tags
-	} else if phase != .Failed do return false,false
-	tag_phase.store(.Idle,.Release)
-	return true,phase == .Published
+		book.current_tags = 1 - book.current_tags
+	} else if phase != .Failed do return false, false
+	tag_phase.store(.Idle, .Release)
+	return true, phase == .Published
 }
 
 @(private)
-has_tag :: proc(names,name: string) -> bool {
+has_tag :: proc(names, name: string) -> bool {
 	rest := names
+
 	for rest != "" {
-		part,tail,_ := strings.cut_byte(rest,',')
+		part, tail, _ := strings.cut_byte(rest, ',')
 		if strings.trim_space(part) == name do return true
 		rest = tail
 	}
+
 	return false
 }
 
 @(private)
-normalize_tags :: proc(names: string, allocator: Allocator) -> (string,bool) {
-	buffer,err := memory.allocate_bytes_non_zeroed(len(names),1,allocator)
-	if err != .None do return "",false
+normalize_tags :: proc(names: string, allocator: Allocator) -> (string, bool) {
+	buffer, err := memory.allocate_bytes_non_zeroed(len(names), 1, allocator)
+	if err != .None do return "", false
 	rest := names
-	n := 0
+	n    := 0
+
 	for rest != "" {
-		part,tail,_ := strings.cut_byte(rest,',')
-		rest = tail
+		part, tail, _ := strings.cut_byte(rest, ',')
+		rest  = tail
 		name := strings.trim_space(part)
-		if name == "" || has_tag(string(buffer[:n]),name) do continue
+		if name == "" || has_tag(string(buffer[:n]), name) do continue
 		if n > 0 { buffer[n] = ','; n += 1 }
-		n += copy(buffer[n:],name)
+		n += copy(buffer[n:], name)
 	}
-	return string(buffer[:n]),true
+
+	return string(buffer[:n]), true
 }
 
 @(private)
-read_tags :: proc(dir: string,allocator: Allocator) -> (string,bool) {
-	if dir == "" do return "",false
-	path := fsx.path_join(dir,"tags.tsv")
-	info,err := os.lstat(path,context.temp_allocator)
-	if err == .Not_Found do return "",true
-	if err != .None || info.type != .Regular || info.size > STORE_LIMIT do return "",false
-	data,read_err := os.read_entire_file(path,allocator)
-	return string(data),read_err == .None && utf8.is_valid(data)
+read_tags :: proc(dir: string, allocator: Allocator) -> (string, bool) {
+	if dir == "" do return "", false
+	path      := fsx.path_join(dir, "tags.tsv")
+	info, err := os.lstat(path, context.temp_allocator)
+	if err == .Not_Found do return "", true
+	if err != .None || info.type != .Regular || info.size > STORE_LIMIT do return "", false
+	data, read_err := os.read_entire_file(path, allocator)
+	return string(data), read_err == .None && utf8.is_valid(data)
 }
 
 @(private)
-load_tags :: proc(index: ^Tag_Index,ids: []string) -> bool {
-	dir := platform.user_dir(.Data,"ivoire",context.temp_allocator)
-	text,ok := read_tags(dir,context.temp_allocator)
-	return ok && build_tags(index,ids,text)
+load_tags :: proc(index: ^Tag_Index, ids: []string) -> bool {
+	dir      := platform.user_dir(.Data, "ivoire", context.temp_allocator)
+	text, ok := read_tags(dir, context.temp_allocator)
+	return ok && build_tags(index, ids, text)
 }
 
 @(private)
-build_tags :: proc(index: ^Tag_Index,ids: []string,text: string) -> bool {
+build_tags :: proc(index: ^Tag_Index, ids: []string, text: string) -> bool {
 	index.arena = memory.growing_arena_make(os.page_allocator())
-	allocator := memory.growing_arena_allocator(&index.arena)
-	values := collections.map_make(string,Personal,allocator = context.temp_allocator)
-	rest := text
+	allocator  := memory.growing_arena_allocator(&index.arena)
+	values     := collections.map_make(string, Personal, allocator = context.temp_allocator)
+	rest       := text
+
 	for rest != "" {
-		line,tail,_ := strings.cut_byte(rest,'\n')
+		line, tail, _ := strings.cut_byte(rest, '\n')
 		rest = tail
-		digest,fields,a := strings.cut_byte(line,'\t')
-		flag,names,b := strings.cut_byte(fields,'\t')
+		digest, fields, a := strings.cut_byte(line, '\t')
+		flag, names, b    := strings.cut_byte(fields, '\t')
 		if !a || !b || !valid_id(digest) || (flag != "1" && flag != "0") ||
-			len(names) > len(tag_edit.names) || !valid_field(names) do return false
-		clean,ok := normalize_tags(names,allocator)
-		if !ok || collections.set(&values,digest,Personal{clean,flag == "1"}) != .None do return false
+		len(names) > len(tag_edit.names) || !valid_field(names) do return false
+		clean, ok := normalize_tags(names, allocator)
+		if !ok || collections.set(&values, digest, Personal { clean, flag == "1" }) != .None do return false
 	}
-	rows,err := memory.make_slice(Personal,len(ids),allocator)
+
+	rows, err := memory.make_slice(Personal, len(ids), allocator)
 	if err != .None do return false
-	groups := collections.array_make(Group,allocator = allocator)
-	index.by_name = collections.map_make(string,int,allocator = allocator)
-	for digest,i in ids {
-		value,found := collections.get(&values,digest)
+	groups       := collections.array_make(Group, allocator = allocator)
+	index.by_name = collections.map_make(string, int, allocator = allocator)
+
+	for digest, i in ids {
+		value, found := collections.get(&values, digest)
 		if !found do continue
 		rows[i] = value
 		if value.favorite do index.favorites += 1
 		names := value.names
+
 		for names != "" {
-			name,tail,_ := strings.cut_byte(names,',')
+			name, tail, _ := strings.cut_byte(names, ',')
 			names = tail
-			group,exists := collections.get(&index.by_name,name)
+			group, exists := collections.get(&index.by_name, name)
 			if !exists {
 				group = groups.count
-				if collections.append(&groups,Group{name = name}) != .None ||
-					collections.set(&index.by_name,name,group) != .None do return false
+				if collections.append(&groups, Group { name = name }) != .None ||
+				collections.set(&index.by_name, name, group) != .None do return false
 			}
 			groups.data[group].count += 1
 		}
 	}
-	index.rows = rows
+
+	index.rows   = rows
 	index.groups = groups.data[:groups.count]
 	return true
 }
 
 // Read under the same lock as the write. Keep tags for charts outside this session.
 @(private)
-commit_tags :: proc(index: ^Tag_Index,ids: []string) -> bool {
+commit_tags :: proc(index: ^Tag_Index, ids: []string) -> bool {
 	scratch := context.temp_allocator
-	dir := platform.user_dir(.Data,"ivoire",scratch)
+	dir     := platform.user_dir(.Data, "ivoire", scratch)
 	if dir == "" || !fsx.make_dirs(dir) do return false
-	lock,result := fsx.file_lock(fsx.path_join(dir,"songbook.lock"),0)
+	lock, result := fsx.file_lock(fsx.path_join(dir, "songbook.lock"), 0)
 	if result != .Locked do return false
 	defer fsx.file_unlock(&lock)
-	text,ok := read_tags(dir,scratch)
+	text, ok := read_tags(dir, scratch)
 	if !ok do return false
-	data,err := memory.allocate_bytes_non_zeroed(len(text)+tag_edit.length+70,1,scratch)
+	data, err := memory.allocate_bytes_non_zeroed(len(text) + tag_edit.length + 70, 1, scratch)
 	if err != .None do return false
 	rest := text
-	n := 0
+	n    := 0
+
 	for rest != "" {
-		line,tail,_ := strings.cut_byte(rest,'\n')
+		line, tail, _ := strings.cut_byte(rest, '\n')
 		rest = tail
-		digest,_,_ := strings.cut_byte(line,'\t')
+		digest, _, _ := strings.cut_byte(line, '\t')
 		if digest == string(tag_edit.id[:]) do continue
-		n += copy(data[n:],line)
+		n      += copy(data[n:], line)
 		data[n] = '\n'
-		n += 1
+		n      += 1
 	}
-	names,clean := normalize_tags(string(tag_edit.names[:tag_edit.length]),scratch)
+
+	names, clean := normalize_tags(string(tag_edit.names[:tag_edit.length]), scratch)
 	if !clean do return false
 	if tag_edit.favorite || names != "" {
-		n += copy(data[n:],tag_edit.id[:])
-		n += copy(data[n:],tag_edit.favorite ? "\t1\t" : "\t0\t")
-		n += copy(data[n:],names)
+		n      += copy(data[n:], tag_edit.id[:])
+		n      += copy(data[n:], tag_edit.favorite ?"\t1\t": "\t0\t")
+		n      += copy(data[n:], names)
 		data[n] = '\n'
-		n += 1
+		n      += 1
 	}
-	if n > STORE_LIMIT || !build_tags(index,ids,string(data[:n])) do return false
-	return write_locked(dir,"tags.tmp","tags.tsv",data[:n],false) == .None
+	if n > STORE_LIMIT || !build_tags(index, ids, string(data[:n])) do return false
+	return write_locked(dir, "tags.tmp", "tags.tsv", data[:n], false) == .None
 }
 
 @(private)
 process_tags :: proc() -> bool {
 	if tag_phase.load(.Acquire) != .Saving do return false
-	book := &snapshots[active]
-	index := &book.personal[1-book.current_tags]
+	book  := &snapshots[active]
+	index := &book.personal[1 - book.current_tags]
 	memory.growing_arena_destroy(&index.arena)
-	index^ = {}
-	index.valid = commit_tags(index,book.digests)
+	index^      = {}
+	index.valid = commit_tags(index, book.digests)
 	memory.free_all(context.temp_allocator)
 	if !index.valid {
-		tag_phase.store(.Failed,.Release)
+		tag_phase.store(.Failed, .Release)
 		return true
 	}
-	tag_phase.store(.Published,.Release)
+	tag_phase.store(.Published, .Release)
+
 	// Wait for the interface to switch indices before the next search.
 	for tag_phase.load(.Acquire) == .Published && !stopping.load(.Acquire) {
 		threads.sleep(temporal.Millisecond)
 	}
+
 	return true
 }

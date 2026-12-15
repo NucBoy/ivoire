@@ -12,21 +12,26 @@ test_streaming_polyphony :: proc(t: ^testing.T) {
 	if os.get_env("IVOIRE_TEST_REALTIME", context.temp_allocator) != "1" do return
 	if !testing.expect(t, synth.open_piano(), "Prime both instrument banks.") do return
 
-	instruments := [4]int{synth.YAMAHA, synth.STEINWAY, synth.KNIGHT, synth.KAWAI}
+	instruments := [4]int {synth.YAMAHA, synth.STEINWAY, synth.KNIGHT, synth.KAWAI}
 	live: synth.Synth
+
 	for index in 0..<64 {
 		synth.start_voice(&live, 24 + index, 80 + index % 48, instruments[index % 4])
 	}
+
 	reference := live
 	wave, expected: [240]synth.Stereo_Frame
 	start := temporal.monotonic_now()
 	worst: temporal.Duration
+
 	for block in 0..<600 {
 		deadline := temporal.Duration(block) * 5 * temporal.Millisecond
+
 		for remaining := deadline - temporal.monotonic_since(start); remaining > 0;
-			remaining = deadline - temporal.monotonic_since(start) {
+		remaining = deadline - temporal.monotonic_since(start) {
 			threads.sleep(remaining)
 		}
+
 		if block == 180 {
 			for note in 24..<58 {
 				synth.release_voice(&live, note)
@@ -34,7 +39,7 @@ test_streaming_polyphony :: proc(t: ^testing.T) {
 			}
 		}
 		if block == 300 {
-			for note in ([4]int{0, 60, 106, 127}) {
+			for note in ([4]int { 0, 60, 106, 127 }) {
 				synth.start_voice(&live, note, 122, synth.YAMAHA)
 				synth.start_voice(&reference, note, 122, synth.YAMAHA)
 			}
@@ -43,11 +48,13 @@ test_streaming_polyphony :: proc(t: ^testing.T) {
 		synth.render(&live, wave[:], 80)
 		worst = max(worst, temporal.monotonic_since(begin))
 		synth.render_offline(&reference, expected[:], 80)
+
 		for frame, index in wave {
 			if !testing.expectf(t, frame == expected[index],
 				"Streaming and offline output match in block {}, frame {}.", block, index) do return
 		}
 	}
+
 	_ = os.write_standard_output(fmt.temp("64 voices, 600 blocks of 5 ms, peak render time {} µs.\n",
-		i64(worst / temporal.Microsecond)))
+			i64(worst / temporal.Microsecond)))
 }

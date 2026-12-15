@@ -12,8 +12,8 @@ test_reset_precedes_the_next_generation :: proc(t: ^testing.T) {
 	internal.publish(&inbox, {7, 48, 0})
 
 	reset, got_reset := internal.read(&inbox)
-	off, got_off := internal.read(&inbox)
-	_, extra := internal.read(&inbox)
+	off, got_off     := internal.read(&inbox)
+	_, extra         := internal.read(&inbox)
 	testing.expect(t, got_reset && reset.note == -3, "The reset comes before new events.")
 	testing.expect(t, got_off && off.channel == 7 && off.note == 48 && off.velocity == 0, "The new note-off survives the reset.")
 	testing.expect(t, !extra, "The stale note-on is discarded.")
@@ -23,14 +23,16 @@ test_reset_precedes_the_next_generation :: proc(t: ^testing.T) {
 test_overflow_invalidates_queued_notes :: proc(t: ^testing.T) {
 	inbox: internal.Inbox
 	internal.init(&inbox)
+
 	for _ in 0..<internal.QUEUE_SIZE {
 		internal.publish(&inbox, {3, 60, 127})
 	}
+
 	internal.publish(&inbox, {3, 60, 0})
 	internal.publish(&inbox, {3, 61, 0})
 
 	reset, got_reset := internal.read(&inbox)
-	_, queued := internal.read(&inbox)
+	_, queued        := internal.read(&inbox)
 	testing.expect(t, got_reset && reset.note == -3, "A dropped note-off signals an input reset.")
 	testing.expect(t, !queued, "The reset discards every stale note.")
 

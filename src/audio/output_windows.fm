@@ -8,7 +8,7 @@
 
 @(private)
 Wave_Format :: struct #packed {
-	format, channels: u16,
+	format, channels:       u16,
 	rate, bytes_per_second: u32,
 	frame_bytes, sample_bits, extra_bytes: u16,
 }
@@ -18,10 +18,10 @@ Wave_Format :: struct #packed {
 Wave_Header :: struct {
 	data: rawptr,
 	length, recorded: u32,
-	user: uintptr,
+	user:         uintptr,
 	flags, loops: u32,
-	next: ^Wave_Header,
-	reserved: uintptr,
+	next:         ^Wave_Header,
+	reserved:     uintptr,
 }
 #assert(size_of(Wave_Header) == 48)
 
@@ -63,12 +63,12 @@ Wave_Buffers :: struct {
 
 @(private)
 Audio_Stream :: struct {
-	library: windows.HMODULE,
-	event: windows.Handle,
-	device: rawptr,
+	library:      windows.HMODULE,
+	event:        windows.Handle,
+	device:       rawptr,
 	close, reset: Wave_Device_Call,
 	prepare, unprepare, write: Wave_Buffer_Call,
-	buffers: ^Wave_Buffers,
+	buffers:        ^Wave_Buffers,
 	prepared, next: int,
 }
 
@@ -81,7 +81,7 @@ start_worker :: proc() -> bool {
 
 @(private)
 worker_entry :: proc "win64" (_: rawptr) -> u32 {
-	push_context() {
+	push_context () {
 		run_worker()
 	}
 	return 0
@@ -89,21 +89,21 @@ worker_entry :: proc "win64" (_: rawptr) -> u32 {
 
 @(private)
 open_stream :: proc(stream: ^Audio_Stream) -> bool {
-	dll_name := [10]u16{'w', 'i', 'n', 'm', 'm', '.', 'd', 'l', 'l', 0}
-	library := windows.LoadLibraryExW(windows.wstring(&dll_name[0]), nil, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
+	dll_name := [10]u16 {'w', 'i', 'n', 'm', 'm', '.', 'd', 'l', 'l', 0}
+	library  := windows.LoadLibraryExW(windows.wstring(&dll_name[0]), nil, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
 	if library == nil do return false
 	stream.library = library
-	ready := false
+	ready         := false
 	defer if !ready do close_stream(stream)
 
-	open := transmute(Wave_Open) windows.GetProcAddress(library, "waveOutOpen")
+	open        := transmute(Wave_Open) windows.GetProcAddress(library, "waveOutOpen")
 	stream.close = transmute(Wave_Device_Call) windows.GetProcAddress(library, "waveOutClose")
 	stream.reset = transmute(Wave_Device_Call) windows.GetProcAddress(library, "waveOutReset")
-	stream.prepare = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutPrepareHeader")
+	stream.prepare   = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutPrepareHeader")
 	stream.unprepare = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutUnprepareHeader")
-	stream.write = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutWrite")
+	stream.write     = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutWrite")
 	if open == nil || stream.close == nil || stream.reset == nil ||
-		stream.prepare == nil || stream.unprepare == nil || stream.write == nil do return false
+	stream.prepare == nil || stream.unprepare == nil || stream.write == nil do return false
 
 	stream.event = windows.CreateEventW(nil, windows.FALSE, windows.FALSE, nil)
 	if stream.event == nil do return false
@@ -112,23 +112,25 @@ open_stream :: proc(stream: ^Audio_Stream) -> bool {
 	stream.buffers = buffers
 
 	frame_bytes :: size_of([2]i16)
-	format := Wave_Format{
-		format = WAVE_PCM,
+	format := Wave_Format {
+		format   = WAVE_PCM,
 		channels = 2,
-		rate = synth.SAMPLE_RATE,
+		rate     = synth.SAMPLE_RATE,
 		bytes_per_second = synth.SAMPLE_RATE * frame_bytes,
-		frame_bytes = frame_bytes,
-		sample_bits = 16,
+		frame_bytes      = frame_bytes,
+		sample_bits      = 16,
 	}
 	device: rawptr
 	if open(&device, WAVE_MAPPER, &format, uintptr(stream.event), 0, CALLBACK_EVENT) != 0 do return false
 	stream.device = device
+
 	for &header, index in buffers.headers {
-		header.data = &buffers.samples[index]
+		header.data   = &buffers.samples[index]
 		header.length = size_of(Wave_Samples)
 		if stream.prepare(device, &header, size_of(Wave_Header)) != 0 do return false
 		stream.prepared += 1
 	}
+
 	ready = true
 	return true
 }
@@ -137,9 +139,11 @@ open_stream :: proc(stream: ^Audio_Stream) -> bool {
 close_stream :: proc(stream: ^Audio_Stream) {
 	if stream.device != nil {
 		_ = stream.reset(stream.device)
+
 		for index in 0..<stream.prepared {
 			_ = stream.unprepare(stream.device, &stream.buffers.headers[index], size_of(Wave_Header))
 		}
+
 		// If the device still holds a buffer, its memory and event must stay valid.
 		if stream.close(stream.device) != 0 do return
 	}
@@ -151,11 +155,13 @@ close_stream :: proc(stream: ^Audio_Stream) {
 @(private)
 wait_stream :: proc(stream: ^Audio_Stream) -> bool {
 	header := &stream.buffers.headers[stream.next]
+
 	for intrinsics.volatile_load(&header.flags) & WAVE_IN_QUEUE != 0 {
 		// Stop waiting if the device no longer returns buffers.
 		if windows.wait_single_object(stream.event, 250) != windows.WAIT_OBJECT_0 do return false
 		if lifecycle.load(.Acquire) != .Running do return false
 	}
+
 	return true
 }
 
@@ -167,10 +173,12 @@ flush_stream :: proc(stream: ^Audio_Stream) -> bool {
 @(private)
 write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo_Frame) -> bool {
 	buffer := &stream.buffers.samples[stream.next]
+
 	for frame, index in samples^ {
 		buffer^[index][0] = i16(clamp(frame.left, -1.0, 1.0) * 32767)
 		buffer^[index][1] = i16(clamp(frame.right, -1.0, 1.0) * 32767)
 	}
+
 	header := &stream.buffers.headers[stream.next]
 	if stream.write(stream.device, header, size_of(Wave_Header)) != 0 do return false
 	stream.next = (stream.next + 1) % WAVE_BUFFER_COUNT
@@ -180,8 +188,10 @@ write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo
 @(private)
 stream_delay_ns :: proc(stream: ^Audio_Stream) -> i64 {
 	count := 0
+
 	for &header in stream.buffers.headers {
 		if intrinsics.volatile_load(&header.flags) & WAVE_IN_QUEUE != 0 { count += 1 }
 	}
+
 	return block_offset_ns(count * BLOCK_FRAMES)
 }

@@ -4,16 +4,17 @@
 #import "trame:draw"
 fmt :: #import "std:format"
 
-lower_codes :: [6]int{19, 45, 46, 47, 48, 49}
-lower_letters :: [6]string{"R", "X", "C", "V", "B", "N"}
-melody_codes :: [3]int{9, 10, 11}
-melody_letters :: [3]string{"8", "9", "0"}
+lower_codes :: [6]int {19, 45, 46, 47, 48, 49}
+lower_letters :: [6]string {"R", "X", "C", "V", "B", "N"}
+melody_codes :: [3]int {9, 10, 11}
+melody_letters :: [3]string {"8", "9", "0"}
 LOWER_KEY_LOW :: 54
 
 computer_pitch :: proc(code: int) -> int {
 	for expected, i in codes {
 		if code == expected { return 60 + p.octave * 12 + i }
 	}
+
 	if !p.free {
 		for expected, i in lower_codes {
 			if code == expected { return LOWER_KEY_LOW + i }
@@ -21,6 +22,7 @@ computer_pitch :: proc(code: int) -> int {
 	}
 	if !p.free && p.hand != .Left {
 		line := melody(practice_step())
+
 		for expected, i in melody_codes {
 			if code == expected && melody_shortcut(line, i) == i { return line[i] }
 		}
@@ -30,6 +32,7 @@ computer_pitch :: proc(code: int) -> int {
 
 melody_shortcut :: proc(line: jazz.Melody, index: int) -> int {
 	for i in 0..<index { if line[i] == line[index] { return i } }
+
 	return index
 }
 
@@ -45,21 +48,22 @@ computer_label :: proc(note: int, line: jazz.Melody) -> string {
 	return ""
 }
 
-names :: [12]string{"C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"}
-solfege :: [12]string{"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
+names :: [12]string {"C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"}
+solfege :: [12]string {"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
 
 pitch_name :: proc(note: int) -> string {
-	if !p.free && jazz.uses_sharps(p.lesson,p.shift) {
-		sharp_names :: [12]string{"C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"}
-		sharp_solfege :: [12]string{"Do","Do♯","Ré","Ré♯","Mi","Fa","Fa♯","Sol","Sol♯","La","La♯","Si"}
-		return p.in_french ? sharp_solfege[note%12] : sharp_names[note%12]
+	if !p.free && jazz.uses_sharps(p.lesson, p.shift) {
+		sharp_names :: [12]string {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"}
+		sharp_solfege :: [12]string {"Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"}
+		return p.in_french ?sharp_solfege[note % 12]: sharp_names[note % 12]
 	}
-	return p.in_french ? solfege[note%12] : names[note%12]
+	return p.in_french ?solfege[note % 12]: names[note % 12]
 }
-white_notes :: [7]int{5, 7, 9, 11, 12, 14, 16}
+white_notes :: [7]int {5, 7, 9, 11, 12, 14, 16}
 KeyRect :: struct { x, y, w, h, pitch: int }
 
-key_top :: proc() -> int { return p.free ? 195 : 395 }
+key_top :: proc() -> int { return p.free ?195: 395 }
+
 key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
 key_box :: proc(i: int, black: bool) -> KeyRect {
@@ -81,93 +85,98 @@ hit_key :: proc(x, y: int) -> int {
 			if x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h { return k.pitch }
 		}
 	}
+
 	return 0
 }
 
 key_surface :: proc(k: KeyRect, index: int, black, down: bool) -> int {
-	x,y,w,h := k.x,k.y,k.w,k.h
+	x, y, w, h := k.x, k.y, k.w, k.h
 	// The front wall disappears into the key bed as the key pivots.
-	lip := black ? (down ? 7 : 18) : (down ? 3 : 13)
-	face := h-lip
-	front := y+face
+	lip   := black ? (down ?7: 18): (down ?3: 13)
+	face  := h - lip
+	front := y + face
 	if black {
-		lift := down ? 2 : 8
-		shadow(x+lift,y+lift,w,h,4,down ? 3 : 10,0x170d0699)
-		shadow(x,y+2,w+1,h,3,3,0x0d0706a8)
-		rect(x-1,y,w+2,h,4,0x0c0908)
-		shade(x,y,w,h-2,3,0x554f49ff,0x181412ff,true)
-		shade(x+1,front-4,w-2,lip+2,3,0x433f3aff,0x100e0dff)
-		shade(x+2,front,w-4,lip-2,2,0x070606a0,0x00000000,true)
-		shade(x+1,y,w-2,face+1,3,0x78736aff,0x171312ff,true)
+		lift := down ?2: 8
+		shadow(x + lift, y + lift, w, h, 4, down ?3: 10, 0x170d0699)
+		shadow(x, y + 2, w + 1, h, 3, 3, 0x0d0706a8)
+		rect(x - 1, y, w + 2, h, 4, 0x0c0908)
+		shade(x, y, w, h - 2, 3, 0x554f49ff, 0x181412ff, true)
+		shade(x + 1, front - 4, w - 2, lip + 2, 3, 0x433f3aff, 0x100e0dff)
+		shade(x + 2, front, w - 4, lip - 2, 2, 0x070606a0, 0x00000000, true)
+		shade(x + 1, y, w - 2, face + 1, 3, 0x78736aff, 0x171312ff, true)
 		// Inset the source by one texel to prevent filtering across adjacent keys.
-		draw.image(&surface.drawing,key_surfaces,box(x+2,y,w-4,face-1),
-			box(897+(index%8)*80,1,78,894),radius=2)
-		shade(x+3,front-2,w-6,2,1,0xaca59dba,0x4c4946cc)
-		shade(x+4,front,w-8,3,1,0x080606cf,0x08060600)
+		draw.image(&surface.drawing, key_surfaces, box(x + 2, y, w - 4, face - 1),
+			box(897 + (index % 8) * 80, 1, 78, 894), radius = 2)
+		shade(x + 3, front - 2, w - 6, 2, 1, 0xaca59dba, 0x4c4946cc)
+		shade(x + 4, front, w - 8, 3, 1, 0x080606cf, 0x08060600)
 	} else {
-		shade(x,y,w,h,4,0x705a42ff,0x89765cff)
-		shade(x+1,front-5,w-2,lip+4,3,0xd7c9aeff,0xb7a58aff)
-		shade(x+2,front,w-4,lip-1,1,0x58452877,0x96836500)
-		draw.image(&surface.drawing,key_surfaces,box(x,y,w,face),
-			box(1+(index%8)*112,1,110,894),radius=3)
-		shade(x+1,front-5,w-2,5,2,0xfffcf500,0xfffef9ff)
-		shade(x+2,front-1,w-4,2,1,0xeadcc4ff,0x847359ff)
+		shade(x, y, w, h, 4, 0x705a42ff, 0x89765cff)
+		shade(x + 1, front - 5, w - 2, lip + 4, 3, 0xd7c9aeff, 0xb7a58aff)
+		shade(x + 2, front, w - 4, lip - 1, 1, 0x58452877, 0x96836500)
+		draw.image(&surface.drawing, key_surfaces, box(x, y, w, face),
+			box(1 + (index % 8) * 112, 1, 110, 894), radius = 3)
+		shade(x + 1, front - 5, w - 2, 5, 2, 0xfffcf500, 0xfffef9ff)
+		shade(x + 2, front - 1, w - 4, 2, 1, 0xeadcc4ff, 0x847359ff)
 	}
-	if down { shade(x+2,y,w-4,face,2,0x24120611,0x110b0644) }
+	if down { shade(x + 2, y, w - 4, face, 2, 0x24120611, 0x110b0644) }
 	return front
 }
 
 // One continuous lip covers the pivots, including the shadows cast by black keys.
 key_bed :: proc(top, w, h: int) {
-	bottom := top+h+5
-	span := w-40
-	shade(20,top-16,span,9,0,0x44332aff,0x160d08ff)
-	shade(20,top-14,span,2,0,0xb18a54ff,0x53361aff)
-	draw.image(&surface.drawing,materials,box(20,top-10,span,10),box(9,43,1120,13),draw.hex(0x942131ff))
-	shade(20,top-11,span,9,0,0x190204ed,0x30040800)
-	shade(20,top-3,span,3,0,0xbf4f5000,0x3f0813cc)
-	shade(20,top,span,5,0,0x170708c9,0x19080700)
-	shade(20,top,span,29,0,0x120a077d,0x120a0700)
-	shade(20,top-15,19,h+19,0,0x110804d9,0x11080400,true)
-	shade(w-39,top-15,19,h+19,0,0x11080400,0x110804e6,true)
-	for x in ([2]int{20,w-25}) {
-		shade(x,top-16,5,bottom-top+16,0,0x674529ff,0x190e08ff,true)
-		shade(x,top-16,5,12,0,0x251810ff,0x25181000)
-		shade(x,bottom-12,5,12,0,0x150a0500,0x150a05ff)
+	bottom := top + h + 5
+	span   := w - 40
+	shade(20, top - 16, span, 9, 0, 0x44332aff, 0x160d08ff)
+	shade(20, top - 14, span, 2, 0, 0xb18a54ff, 0x53361aff)
+	draw.image(&surface.drawing, materials, box(20, top - 10, span, 10), box(9, 43, 1120, 13), draw.hex(0x942131ff))
+	shade(20, top - 11, span, 9, 0, 0x190204ed, 0x30040800)
+	shade(20, top - 3, span, 3, 0, 0xbf4f5000, 0x3f0813cc)
+	shade(20, top, span, 5, 0, 0x170708c9, 0x19080700)
+	shade(20, top, span, 29, 0, 0x120a077d, 0x120a0700)
+	shade(20, top - 15, 19, h + 19, 0, 0x110804d9, 0x11080400, true)
+	shade(w - 39, top - 15, 19, h + 19, 0, 0x11080400, 0x110804e6, true)
+
+	for x in ([2]int { 20, w - 25 }) {
+		shade(x, top - 16, 5, bottom - top + 16, 0, 0x674529ff, 0x190e08ff, true)
+		shade(x, top - 16, 5, 12, 0, 0x251810ff, 0x25181000)
+		shade(x, bottom - 12, 5, 12, 0, 0x150a0500, 0x150a05ff)
 	}
-	shade(20,bottom-6,span,6,0,0x10080400,0x100804ef)
+
+	shade(20, bottom - 6, span, 6, 0, 0x10080400, 0x100804ef)
 }
 
 paint_keys :: proc(current: jazz.Chord) {
-	c := current
+	c       := current
 	playing := p.mode == .Example || p.mode == .Sequence
 	line: jazz.Melody
 	if !p.free {
-		step := playing ? p.step : practice_step()
+		step := playing ?p.step: practice_step()
 		if step != p.step { c = chart(step) }
 		if p.hand != .Left { line = melody(step) }
 	}
 	top := key_top()
-	rect(20,top-13,screen_w-40,key_height()+19,0,0x0b0706)
-	hovered := p.menu || p.ports || p.licence || pointer_down ? 0 : hit_key(hover_x,hover_y)
+	rect(20, top - 13, screen_w - 40, key_height() + 19, 0, 0x0b0706)
+	hovered := p.menu || p.ports || p.licence || pointer_down ?0: hit_key(hover_x, hover_y)
+
 	for layer in 0..<2 {
 		black := layer == 1
+
 		for i in 0..<21 {
 			k := key_box(i, black)
 			n := k.pitch
 			if n == 0 { continue }
 			x, y, w := k.x, k.y, k.w
-			mid := x + w / 2
-			guide := false
+			mid     := x + w / 2
+			guide   := false
 			if !p.free && p.hand != .Right {
-				for note in c.notes{ if note == n { guide = true } }
+				for note in c.notes { if note == n { guide = true } }
 			}
 			melodic := !p.free && !playing && p.hand != .Left && p.melody_step < len(line) &&
-				line[p.melody_step] == n
-			active := p.held[n] || p.automatic[n]
+			line[p.melody_step] == n
+			active      := p.held[n] || p.automatic[n]
 			melody_demo := playing && p.automatic[n] && (n >= jazz.MELODY_LOW || c.notes[0] == 0 || n == line[0])
-			fg: u32 = 0x635b50
-			light: u32 = 0xe9b657
+			fg: u32      = 0x635b50
+			light: u32   = 0xe9b657
 			if melodic || melody_demo {
 				light = 0x71bc9c
 			}
@@ -175,29 +184,30 @@ paint_keys :: proc(current: jazz.Chord) {
 				if !melody_demo { light = 0x84b7e5 }
 				if !p.free && p.rejected[n] { light = 0xff8a66 }
 			}
-			front := key_surface(k,i,black,active)
+			front := key_surface(k, i, black, active)
 			if hovered == n && !active {
-				shade(x+3,y,w-6,front-y-3,2,0xfff5dd00,black ? 0xfff5dd24 : 0xfff5dd66)
+				shade(x + 3, y, w - 6, front - y - 3, 2, 0xfff5dd00, black ?0xfff5dd24: 0xfff5dd66)
 			}
 			if black { fg = 0xeee7d8 }
 			if guide || melodic || active {
-				inset := black ? 2 : 1
-				shade(x+inset,y,w-2*inset,front-y-2,3,(light << 8) | 12,(light << 8) | (black ? 116 : 171))
-				rect(mid-5,front-53,10,10,5,black ? 0x15120f : 0x77583a)
-				shade(mid-4,front-52,8,8,4,black ? 0xfff8ddff : 0x422a10ff,black ? 0xe9ca8aff : 0x86602aff)
+				inset := black ?2: 1
+				shade(x + inset, y, w - 2 * inset, front - y - 2, 3, (light << 8) | 12, (light << 8) | (black ?116: 171))
+				rect(mid - 5, front - 53, 10, 10, 5, black ?0x15120f: 0x77583a)
+				shade(mid - 4, front - 52, 8, 8, 4, black ?0xfff8ddff: 0x422a10ff, black ?0xe9ca8aff: 0x86602aff)
 			}
 			if p.ringing[n] && !active {
-				shade(mid-9,front-39,18,3,1,0x43688eff,0x87bce8ff)
+				shade(mid - 9, front - 39, 18, 3, 1, 0x43688eff, 0x87bce8ff)
 			}
-			center_label(x,front-35,w,28,16,fg,computer_label(n,line))
+			center_label(x, front - 35, w, 28, 16, fg, computer_label(n, line))
 			if !black {
 				name := pitch_name(n)
 				if n % 12 == 0 { name = fmt.temp("{}{}", name, n / 12 - 1) }
 				// Leave room between the black key fronts and the guide lights.
-				name_y := max(front-81,key_top()+key_height()*60/100+1)
-				center_label(x,name_y,w,18,13,fg,name)
+				name_y := max(front - 81, key_top() + key_height() * 60 / 100 + 1)
+				center_label(x, name_y, w, 18, 13, fg, name)
 			}
 		}
 	}
-	key_bed(top,screen_w,key_height())
+
+	key_bed(top, screen_w, key_height())
 }

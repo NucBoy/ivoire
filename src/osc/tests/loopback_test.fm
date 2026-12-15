@@ -12,7 +12,7 @@ net :: #import "std:net/address"
 TIMEOUT :: i64(2 * temporal.Second)
 
 @(private)
-ENDPOINT :: net.Socket_Address{address = net.IP4_LOOPBACK, port = 9000}
+ENDPOINT :: net.Socket_Address {address = net.IP4_LOOPBACK, port = 9000}
 
 @(private)
 NOTE_MESSAGE :: "/note\x00\x00\x00,iii\x00\x00\x00\x00\x00\x00\x00\x02\x00\x00\x00\x3c\x00\x00\x00\x7f"
@@ -62,8 +62,10 @@ test_loopback :: proc(t: ^testing.T) {
 	for _ in 0..<4096 {
 		if !send(t, sender, NOTE_MESSAGE) do return
 	}
+
 	deadline := os.monotonic_nanoseconds() + TIMEOUT
-	reset := false
+	reset    := false
+
 	for os.monotonic_nanoseconds() < deadline {
 		event, ok := osc.read()
 		if ok && event.note == -3 {
@@ -72,6 +74,7 @@ test_loopback :: proc(t: ^testing.T) {
 		}
 		if !ok do threads.yield()
 	}
+
 	if !testing.expect(t, reset, "reset all OSC channels on queue overflow") do return
 
 	osc.stop()
@@ -83,15 +86,18 @@ test_loopback :: proc(t: ^testing.T) {
 @(private)
 await_state :: proc(condition: proc() -> bool) -> bool {
 	deadline := os.monotonic_nanoseconds() + TIMEOUT
+
 	for !condition() && os.monotonic_nanoseconds() < deadline {
 		threads.yield()
 	}
+
 	return condition()
 }
 
 @(private)
 expect_event :: proc(t: ^testing.T, expected: osc.Event) {
 	deadline := os.monotonic_nanoseconds() + TIMEOUT
+
 	for os.monotonic_nanoseconds() < deadline {
 		event, ok := osc.read()
 		if ok {
@@ -100,6 +106,7 @@ expect_event :: proc(t: ^testing.T, expected: osc.Event) {
 		}
 		threads.yield()
 	}
+
 	testing.expect(t, false, "receive an OSC event before the deadline")
 }
 

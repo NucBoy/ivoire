@@ -15,16 +15,16 @@ Action :: enum {
 }
 Hit :: struct {
 	x, y, w, h: int,
-	action: Action,
-	value: int,
+	action:     Action,
+	value:      int,
 }
 hits: [96]Hit
 hit_count, hover_x, hover_y, screen_w, screen_h: int
 dragging, pointer_down: bool
 Dial_Drag :: struct {
 	action: Action,
-	x, y: int,
-	value: f32,
+	x, y:   int,
+	value:  f32,
 }
 dial_drag: Maybe(Dial_Drag)
 dial_scroll_remainder: [2]f32
@@ -35,7 +35,7 @@ inside :: proc(x, y, w, h: int) -> bool {
 
 region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 	hits[hit_count] = {x, y, w, h, action, value}
-	hit_count += 1
+	hit_count      += 1
 }
 
 activate :: proc(a: Action, v: int) {
@@ -43,12 +43,12 @@ activate :: proc(a: Action, v: int) {
 	switch a {
 	case .Review: review_action(Review_Action(v))
 	case .Language:
-		config.set_string(&settings.prefs, prefs_page.LANGUAGE_PREF, p.in_french ? "en" : "fr")
+		config.set_string(&settings.prefs, prefs_page.LANGUAGE_PREF, p.in_french ?"en": "fr")
 	case .Keyboard:
 		config.set_bool(&settings.prefs, AZERTY_PREF, !p.azerty)
 	case .Free, .Guide:
 		halt()
-		p.free = a == .Free
+		p.free   = a == .Free
 		p.octave = 0
 		update_metronome()
 	case .Hand:
@@ -73,13 +73,13 @@ activate :: proc(a: Action, v: int) {
 	case .Replay: transport(.Replay)
 	case .Menu:
 		halt()
-		p.menu = true
+		p.menu        = true
 		category_menu = {cursor = int(category_choice)}
 		if int(category_choice) >= library.CATEGORY_BUILTINS {
-			category_menu.cursor = side_count()-library.category_count()+int(category_choice)-1
-			if category_choice == .Uncategorized { category_menu.cursor = side_count()-1 }
+			category_menu.cursor = side_count() - library.category_count() + int(category_choice) - 1
+			if category_choice == .Uncategorized { category_menu.cursor = side_count() - 1 }
 		}
-		category_navigate(category_menu.cursor,side_count(),category_visible(screen_h))
+		category_navigate(category_menu.cursor, side_count(), category_visible(screen_h))
 		reset_search()
 		book.cursor = max(0, book_position(p.lesson))
 		book.reveal = true
@@ -87,11 +87,11 @@ activate :: proc(a: Action, v: int) {
 		halt()
 		cancel_search_input()
 		category_menu = {}
-		p.menu = false
+		p.menu        = false
 		if p.lesson != v { set_lesson_tempo(v) }
 		p.lesson = v
-		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both : .Left }
-		p.step = 0
+		if !p.hand_selected { p.hand = v >= jazz.lesson_count() ? .Both: .Left }
+		p.step  = 0
 		p.shift = 0
 		update_metronome()
 	case .Shift:
@@ -135,9 +135,9 @@ activate :: proc(a: Action, v: int) {
 	case .Close:
 		if p.menu { cancel_search_input() }
 		category_menu = {}
-		p.ports = false
-		p.licence = false
-		p.menu = false
+		p.ports       = false
+		p.licence     = false
+		p.menu        = false
 	}
 }
 
@@ -150,25 +150,26 @@ dial_blocked :: proc() -> bool {
 }
 
 dial_value :: proc(action: Action) -> int {
-	return action == .Volume ? p.volume : p.tempo
+	return action == .Volume ?p.volume: p.tempo
 }
 
 dial_apply :: proc(action: Action, value: f32) -> (clamped: f32, rounded: int) {
-	clamped = action == .Volume ? clamp(value, 0, 100) : clamp(value, 1, 999)
-	rounded = int(clamped + 0.5)
+	clamped  = action == .Volume ?clamp(value, 0, 100): clamp(value, 1, 999)
+	rounded  = int(clamped + 0.5)
 	current := dial_value(action)
 	if rounded != current {
-		activate(action, action == .Volume ? rounded : rounded - current)
+		activate(action, action == .Volume ?rounded: rounded - current)
 	}
 	return
 }
 
 dial_scroll :: proc(x, y: int, delta: f32) {
 	if delta == 0 || dial_drag != nil || dial_blocked() { return }
+
 	for h in hits[:hit_count] {
-		if !dial_hit(h) || x < h.x || x >= h.x+h.w || y < h.y || y >= h.y+h.h { continue }
-		index := h.action == .Volume ? 0 : 1
-		value := f32(dial_value(h.action)) + dial_scroll_remainder[index] + 5*delta
+		if !dial_hit(h) || x < h.x || x >= h.x + h.w || y < h.y || y >= h.y + h.h { continue }
+		index := h.action == .Volume ?0: 1
+		value := f32(dial_value(h.action)) + dial_scroll_remainder[index] + 5 * delta
 		clamped, rounded := dial_apply(h.action, value)
 		dial_scroll_remainder[index] = clamped - f32(rounded)
 		return
@@ -176,8 +177,8 @@ dial_scroll :: proc(x, y: int, delta: f32) {
 }
 
 pointer :: proc(x, y: int, down: bool) {
-	hover_x = x
-	hover_y = y
+	hover_x  = x
+	hover_y  = y
 	pressed := down && !pointer_down
 	// A focus loss resets pointer_down even when no release event arrives.
 	if !pointer_down || !down || dial_blocked() { dial_drag = nil }
@@ -186,11 +187,11 @@ pointer :: proc(x, y: int, down: bool) {
 	if p.menu && book_pointer(x, y, pressed, down) { return }
 	if drag, active := dial_drag.?; active {
 		if x != -1 || y != -1 {
-			distance := x - drag.x + drag.y - y
-			rate := drag.action == .Volume ? f32(100.0/130.0) : 1
-			drag.value, _ = dial_apply(drag.action, drag.value + f32(distance)*rate)
+			distance     := x - drag.x + drag.y - y
+			rate         := drag.action == .Volume ?f32(100.0 / 130.0): 1
+			drag.value, _ = dial_apply(drag.action, drag.value + f32(distance) * rate)
 			drag.x, drag.y = x, y
-			dial_drag = drag
+			dial_drag      = drag
 		}
 		return
 	}
@@ -200,7 +201,7 @@ pointer :: proc(x, y: int, down: bool) {
 			if inside(h.x, h.y, h.w, h.h) {
 				if dial_hit(h) {
 					if !dial_blocked() {
-						dial_drag = Dial_Drag{h.action, x, y, f32(dial_value(h.action))}
+						dial_drag = Dial_Drag {h.action, x, y, f32(dial_value(h.action))}
 					}
 				} else {
 					activate(h.action, h.value)
@@ -209,11 +210,12 @@ pointer :: proc(x, y: int, down: bool) {
 				return
 			}
 		}
+
 		dragging = !p.menu && !p.licence && !p.ports && hit_key(x, y) != 0
 		if dragging { interrupt() }
 	}
 	if !dragging { return }
-	prev := p.mouse
+	prev   := p.mouse
 	p.mouse = down ?hit_key(x, y): 0
 	if !down { dragging = false }
 	if prev != p.mouse {
@@ -237,9 +239,9 @@ found :: proc() -> int {
 result_id :: proc(index: int) -> int {
 	// Use the same result snapshot for the row and its click target.
 	if index < 0 || index >= result_count { return -1 }
-	first_builtin := chart_first ? chart_matches : 0
-	if index >= first_builtin && index < first_builtin+builtin_count { return builtin_ids[index-first_builtin] }
-	id := library.result(chart_first ? index : index-builtin_count)
+	first_builtin := chart_first ?chart_matches: 0
+	if index >= first_builtin && index < first_builtin + builtin_count { return builtin_ids[index - first_builtin] }
+	id := library.result(chart_first ?index: index - builtin_count)
 	if id < 0 { return -1 }
 	return jazz.lesson_count() + id
 }
@@ -247,11 +249,13 @@ result_id :: proc(index: int) -> int {
 book_position :: proc(id: int) -> int {
 	if id >= jazz.lesson_count() {
 		if facets != {} { return -1 }
-		position := library.category_position(category_choice, id-jazz.lesson_count())
-		return position < 0 ? -1 : builtin_count+position
+		position := library.category_position(category_choice, id - jazz.lesson_count())
+		return position < 0 ? - 1: builtin_count + position
 	}
+
 	for i in 0..<builtin_count {
 		if builtin_ids[i] == id { return i }
 	}
+
 	return -1
 }

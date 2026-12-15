@@ -27,7 +27,7 @@ State :: enum u32 {
 
 @(private)
 Command :: struct {
-	generation: u64,
+	generation:     u64,
 	note, velocity: u8,
 	at: i64,
 }
@@ -63,9 +63,9 @@ start :: proc() {
 		case .Idle:
 			if !initialized {
 				internal.init(&inbox)
-				output, _ = sync.spsc_make(output_storage[:])
+				output, _      = sync.spsc_make(output_storage[:])
 				demo_output, _ = sync.spsc_make(demo_storage[:])
-				initialized = true
+				initialized    = true
 			}
 			state.store(.Starting, .Release)
 			thread: uint
@@ -101,7 +101,7 @@ read :: proc() -> (event: Event, ok: bool) {
 
 send :: proc(note, velocity: int) {
 	if note < 0 || note > 127 || velocity < 0 || velocity > 127 || !available() do return
-	command := Command{output_generation.load(.Relaxed), u8(note), u8(velocity), 0}
+	command := Command {output_generation.load(.Relaxed), u8(note), u8(velocity), 0}
 	if !sync.spsc_try_push(&output, command) do silence()
 }
 
@@ -116,7 +116,7 @@ cancel_demo :: proc(generation: u64) {
 // The audio worker is the only producer of timestamped demonstration notes.
 send_demo :: proc(generation: u64, note, velocity: int, at: i64) {
 	if !available() || generation != demo_generation() do return
-	if !sync.spsc_try_push(&demo_output, {generation, u8(note), u8(velocity), at}) {
+	if !sync.spsc_try_push(&demo_output, { generation, u8(note), u8(velocity), at }) {
 		// If cancellation raced with a full queue, preserve the newer generation.
 		cancel_demo(generation)
 	}
@@ -131,11 +131,13 @@ silence :: proc() {
 worker_entry :: proc "c" (_: rawptr) -> rawptr {
 	push_context () {
 		_ = pthread_detach(pthread_self())
+
 		for {
 			if state.load(.Acquire) == .Starting do run()
+
 			for {
-				current := state.load(.Acquire)
-				next := State.Starting if current == .Restarting else State.Idle
+				current    := state.load(.Acquire)
+				next       := State.Starting if current == .Restarting else State.Idle
 				_, changed := state.compare_exchange(current, next, .Acq_Rel, .Acquire)
 				if !changed do continue
 				if next == .Idle do return nil
@@ -159,17 +161,20 @@ run :: proc() {
 		_, queued := sync.spsc_try_pop(&output)
 		if !queued do break
 	}
+
 	for _ in 0..<internal.QUEUE_SIZE {
 		_, queued := sync.spsc_try_pop(&demo_output)
 		if !queued do break
 	}
+
 	last_generation := output_generation.load(.Acquire)
-	_, ready := state.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
+	_, ready        := state.compare_exchange(.Starting, .Running, .Acq_Rel, .Acquire)
 	if !ready do return
 	defer internal.reset(&inbox)
 	defer _ = panic_output(&seq, u8(output_port))
 
 	pending: Maybe(Command)
+
 	for available() {
 		drained, connected := receive(&seq, u8(input_port))
 		if !connected do return
@@ -178,7 +183,7 @@ run :: proc() {
 		_, err := linux.poll(seq.poll[:], wait)
 		if err == .EINTR do continue
 		if err != .NONE do return
-		errors := linux.Fd_Poll_Events{.Hup, .Err, .Nval}
+		errors := linux.Fd_Poll_Events {.Hup, .Err, .Nval}
 		if seq.poll[0].revents & errors != {} do return
 	}
 }
@@ -207,6 +212,7 @@ receive :: proc(seq: ^alsa.Sequencer, port: u8) -> (drained, connected: bool) {
 		event, ok := alsa.decode(packet)
 		if ok do internal.publish(&inbox, event)
 	}
+
 	return false, true
 }
 
@@ -250,16 +256,19 @@ transmit :: proc(seq: ^alsa.Sequencer, port: u8, last_generation: ^u64, pending:
 			return 4
 		}
 	}
+
 	return 0
 }
 
 @(private)
 panic_output :: proc(seq: ^alsa.Sequencer, port: u8) -> bool {
 	all_sent := true
-	controls := [3]u32{alsa.ALL_SOUND_OFF, alsa.SUSTAIN, alsa.ALL_NOTES_OFF}
+	controls := [3]u32 {alsa.ALL_SOUND_OFF, alsa.SUSTAIN, alsa.ALL_NOTES_OFF}
+
 	for control in controls {
 		packet := alsa.control_packet(port, alsa.SUBSCRIBERS, 0, control, 0)
 		if seq.output(seq.handle, &packet) < 0 do all_sent = false
 	}
+
 	return all_sent
 }

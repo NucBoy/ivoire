@@ -22,7 +22,7 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 	case "test", "test-distribution":
 		return test(trame)
 	case "screenshot":
-		path := len(args) == 2 ? args[1] : SCREENSHOT
+		path := len(args) == 2 ?args[1]: SCREENSHOT
 		return offscreen(path)
 	}
 	return true
@@ -36,12 +36,12 @@ prepare_windows :: proc(trame: string) -> bool {
 	}
 	root, _ := strings.replace_all(project_root, "\\", "/", context.temp_allocator)
 	program := fmt.temp("{}/build/trame.exe", root)
-	options := toolbox.Formula_Build_Options{
-		pkg = "tools/trame",
-		out = program,
+	options := toolbox.Formula_Build_Options {
+		pkg         = "tools/trame",
+		out         = program,
 		collections = toolbox.toolkit_collections("."),
 	}
-	if !toolbox.formula_build_exe(options, {dir = trame, echo = true}) { return false }
+	if !toolbox.formula_build_exe(options, { dir = trame, echo = true }) { return false }
 	return toolbox.run({program, "fetch_d3d12", fmt.temp("-dest:{}/build", root)}, {dir = trame, echo = true})
 }
 
@@ -50,20 +50,20 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 	defer os.remove(decoder)
 	if !compile_decoder_windows(decoder, release) { return false }
 	plan := toolbox.formula_build_plan({
-		pkg = "src",
-		out = program,
-		root = trame,
-		release = release,
-		defines = {development_define(!release)},
-		windows_gui = release,
-		windows_system32 = release,
-		extra_libs = {decoder},
-	})
+			pkg         = "src",
+			out         = program,
+			root        = trame,
+			release     = release,
+			defines     = {development_define(!release)},
+			windows_gui = release,
+			windows_system32 = release,
+			extra_libs       = {decoder},
+		})
 	resource := fmt.temp("{}.res", plan.obj_path)
 	defer os.remove(plan.obj_path)
 	defer os.remove(resource)
 	if !execute(plan.compile_cmd) { return false }
-	if !execute({"rc.exe", "/nologo", "/fo", resource, "tools/ivoiretool/ivoire.rc"}) { return false }
+	if !execute({ "rc.exe", "/nologo", "/fo", resource, "tools/ivoiretool/ivoire.rc" }) { return false }
 	link := collections.array_make(string, len(plan.link_cmd) + 1, context.temp_allocator)
 	collections.append_slice(&link, plan.link_cmd)
 	collections.append(&link, resource)
@@ -77,7 +77,7 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 
 compile_decoder_windows :: proc(object: string, release: bool = false) -> bool {
 	return execute({"clang-cl.exe", "/nologo", "/c", "/MT", "/std:c11",
-		release ? "/O2" : "/Od", fmt.temp("/Fo{}", object), DECODER_SOURCE})
+			release ?"/O2": "/Od", fmt.temp("/Fo{}", object), DECODER_SOURCE})
 }
 
 test_audio_windows :: proc(trame: string) -> bool {
@@ -86,13 +86,13 @@ test_audio_windows :: proc(trame: string) -> bool {
 	defer os.remove(decoder)
 	if !compile_decoder_windows(decoder) { return false }
 	plan := toolbox.formula_build_plan({
-		pkg = "src/audio/tests",
-		out = program,
-		root = trame,
-		test = true,
-		defines = {"IVOIRE_AUDIO_TEST=true"},
-		extra_libs = {decoder},
-	})
+			pkg        = "src/audio/tests",
+			out        = program,
+			root       = trame,
+			test       = true,
+			defines    = {"IVOIRE_AUDIO_TEST=true"},
+			extra_libs = {decoder},
+		})
 	defer os.remove(plan.obj_path)
 	return execute(plan.compile_cmd) && execute(plan.link_cmd) && execute({program})
 }
@@ -103,6 +103,7 @@ stage_windows_banks :: proc(banks: []Audio_Bank, directory: string) -> bool {
 		return false
 	}
 	defer os.remove_all(stage)
+
 	for bank in banks {
 		temporary_bank := fmt.temp("{}/{}", stage, bank.name)
 		if err := os.copy_file(bank.source, temporary_bank); err != .None {
@@ -110,14 +111,16 @@ stage_windows_banks :: proc(banks: []Audio_Bank, directory: string) -> bool {
 			return false
 		}
 	}
+
 	for bank in banks {
 		temporary_bank := fmt.temp("{}/{}", stage, bank.name)
-		destination := fmt.temp("{}/{}", directory, bank.name)
+		destination    := fmt.temp("{}/{}", directory, bank.name)
 		if err := os.rename(temporary_bank, destination); err != .None {
 			_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", destination, err))
 			return false
 		}
 	}
+
 	return true
 }
 
@@ -141,7 +144,7 @@ package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
 	}
 	if !build_windows(trame, fmt.temp("{}/ivoire.exe", directory), release = true) { return false }
 	if !stage_windows_banks(banks, directory) { return false }
-	files := [][2]string{
+	files := [][2]string {
 		{"tools/ivoiretool/README-windows.md", "README.md"},
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},
 		{"src/assets/SourceSans3-OFL.txt", "licenses/SourceSans3-OFL.txt"},
@@ -156,14 +159,16 @@ package_windows :: proc(trame: string, banks: []Audio_Bank) -> bool {
 		{fmt.temp("{}/src/font/data/PaperMono-OFL.txt", trame), "licenses/PaperMono-OFL.txt"},
 		{fmt.temp("{}/src/lucide/LICENSE.txt", trame), "licenses/Lucide-LICENSE.txt"},
 	}
+
 	for file in files {
 		if err := os.copy_file(file[0], fmt.temp("{}/{}", directory, file[1])); err != .None {
 			_ = os.write_standard_error(fmt.temp("{} : copie impossible ({}).\n", file[0], err))
 			return false
 		}
 	}
+
 	temporary_archive := fmt.temp("{}/{}.zip", stage, name)
-	if !execute({toolbox.system_program("tar"), "--options", "zip:compression-level=1",
-		"-a", "-cf", temporary_archive, "-C", stage, name}) { return false }
+	if !execute({ toolbox.system_program("tar"), "--options", "zip:compression-level=1",
+			"-a", "-cf", temporary_archive, "-C", stage, name}) {return false}
 	return finish_package(temporary_archive, archive)
 }

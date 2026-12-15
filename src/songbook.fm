@@ -14,17 +14,17 @@ BOOK_TOP :: 122
 BOOK_FOOT :: 94
 
 Book :: struct {
-	offset: f32,
+	offset:         f32,
 	painted_offset: f32,
-	painted_count: int,
-	cursor, grab: int,
+	painted_count:  int,
+	cursor, grab:   int,
 	drag, reveal, submit: bool,
 }
 book: Book
 
 book_height :: proc(h: int) -> int {
-	rows := clamp((h-112-BOOK_TOP-BOOK_FOOT)/ROW_HEIGHT, 9, 21)
-	return BOOK_TOP + rows*ROW_HEIGHT + BOOK_FOOT
+	rows := clamp((h - 112 - BOOK_TOP - BOOK_FOOT) / ROW_HEIGHT, 9, 21)
+	return BOOK_TOP + rows * ROW_HEIGHT + BOOK_FOOT
 }
 
 Book_View :: struct {
@@ -33,19 +33,19 @@ Book_View :: struct {
 
 book_view :: proc(count: int) -> Book_View {
 	height := book_height(screen_h)
-	at := book_origin({screen_w,screen_h})
-	v := Book_View{x = at.x+22, y = at.y+BOOK_TOP,
-		height = height-BOOK_TOP-BOOK_FOOT, count = count}
-	content := count * ROW_HEIGHT
-	v.limit = max(0, content-v.height)
-	v.thumb = max(32, v.height*v.height/max(v.height, content))
-	v.travel = v.height-v.thumb
+	at     := book_origin({screen_w, screen_h})
+	v := Book_View {x = at.x + 22, y = at.y + BOOK_TOP,
+		height = height - BOOK_TOP - BOOK_FOOT, count = count}
+	content    := count * ROW_HEIGHT
+	v.limit     = max(0, content - v.height)
+	v.thumb     = max(32, v.height * v.height / max(v.height, content))
+	v.travel    = v.height - v.thumb
 	book.offset = clamp(book.offset, 0, f32(v.limit))
 	if count > 0 {
-		book.cursor = clamp(book.cursor, 0, count-1)
+		book.cursor = clamp(book.cursor, 0, count - 1)
 		if book.reveal {
-			start := book.cursor * ROW_HEIGHT
-			book.offset = clamp(book.offset, f32(start+ROW_HEIGHT-v.height), f32(start))
+			start      := book.cursor * ROW_HEIGHT
+			book.offset = clamp(book.offset, f32(start + ROW_HEIGHT - v.height), f32(start))
 			book.reveal = false
 		}
 	}
@@ -57,15 +57,15 @@ move_book :: proc(v: Book_View, position: f32) {
 	book.submit = false
 	book.offset = clamp(position, 0, f32(v.limit))
 	// Enter always opens a fully visible row after a wheel or thumb gesture.
-	first := (int(book.offset)+ROW_HEIGHT-1)/ROW_HEIGHT
-	last := (int(book.offset)+v.height)/ROW_HEIGHT-1
+	first      := (int(book.offset) + ROW_HEIGHT - 1) / ROW_HEIGHT
+	last       := (int(book.offset) + v.height) / ROW_HEIGHT - 1
 	book.cursor = clamp(book.cursor, first, last)
 }
 
 scroll_book :: proc(delta: f32) {
 	if delta == 0 || book.drag || !book_list_visible() { return }
 	v := book_view(found())
-	if v.limit > 0 { move_book(v, book.offset + delta * (3*ROW_HEIGHT)) }
+	if v.limit > 0 { move_book(v, book.offset + delta * (3 * ROW_HEIGHT)) }
 }
 
 book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
@@ -73,23 +73,23 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 	v := book_view(found())
 	if book.drag {
 		if y >= 0 && v.travel > 0 {
-			move_book(v, f32(y-v.y-book.grab)*f32(v.limit)/f32(v.travel))
+			move_book(v, f32(y - v.y - book.grab) * f32(v.limit) / f32(v.travel))
 		}
 		if !down { book.drag = false }
 		return true
 	}
 	if !inside(v.x, v.y, 660, v.height) { return false }
 	if v.count != book.painted_count || book.offset != book.painted_offset { return true }
-	if v.limit > 0 && x >= v.x+642 {
+	if v.limit > 0 && x >= v.x + 642 {
 		book.drag = true
-		book.grab = y-v.y-v.top
+		book.grab = y - v.y - v.top
 		if book.grab < 0 || book.grab >= v.thumb {
-			book.grab = v.thumb/2
-			move_book(v, f32(y-v.y-book.grab)*f32(v.limit)/f32(v.travel))
+			book.grab = v.thumb / 2
+			move_book(v, f32(y - v.y - book.grab) * f32(v.limit) / f32(v.travel))
 		}
 		return true
 	}
-	index := (y-v.y+int(book.offset))/ROW_HEIGHT
+	index := (y - v.y + int(book.offset)) / ROW_HEIGHT
 	if index < v.count {
 		if library.review().stage == .Review {
 			book.cursor = index
@@ -97,9 +97,9 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 			return true
 		}
 		id := result_id(index)
-		if id >= 0 && (x < v.x+34 || x >= v.x+606) {
+		if id >= 0 && (x < v.x + 34 || x >= v.x + 606) {
 			book.cursor = index
-			if x < v.x+34 { toggle_favorite(id) }
+			if x < v.x + 34 { toggle_favorite(id) }
 			else { edit_tags(id) }
 			return true
 		}
@@ -109,7 +109,7 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 }
 
 navigate_book :: proc(key: platform.Key) {
-	count := found()
+	count      := found()
 	book.submit = false
 	if count == 0 {
 		book.submit = key == .Return && library.review().stage == .Closed && !headless && library.pending()
@@ -128,9 +128,9 @@ navigate_book :: proc(key: platform.Key) {
 	case .Up: book.cursor -= 1
 	case .Down: book.cursor += 1
 	case .Home: book.cursor = 0
-	case .End: book.cursor = count-1
-	case .Page_Up: book.cursor -= v.height/ROW_HEIGHT
-	case .Page_Down: book.cursor += v.height/ROW_HEIGHT
+	case .End: book.cursor = count - 1
+	case .Page_Up: book.cursor -= v.height / ROW_HEIGHT
+	case .Page_Down: book.cursor += v.height / ROW_HEIGHT
 	case: return
 	}
 	book.reveal = true
@@ -138,80 +138,82 @@ navigate_book :: proc(key: platform.Key) {
 }
 
 paint_book :: proc(x, y, height: int) {
-	paint_category(x,y)
+	paint_category(x, y)
 	paint_search()
 	review := library.review()
-	v := book_view(found())
-	draw.push_clip(&surface.drawing, box(v.x,v.y,642,v.height))
-	first := int(book.offset)/ROW_HEIGHT
+	v      := book_view(found())
+	draw.push_clip(&surface.drawing, box(v.x, v.y, 642, v.height))
+	first      := int(book.offset) / ROW_HEIGHT
 	hover_help := ""
-	end := min(v.count, (int(book.offset)+v.height+ROW_HEIGHT-1)/ROW_HEIGHT)
+	end        := min(v.count, (int(book.offset) + v.height + ROW_HEIGHT - 1) / ROW_HEIGHT)
+
 	for i in first..<end {
-		row := v.y+i*ROW_HEIGHT-int(book.offset)
+		row      := v.y + i * ROW_HEIGHT - int(book.offset)
 		selected := book.cursor == i
-		hover := !book.drag && !category_menu.open && inside(v.x,row,642,ROW_HEIGHT)
+		hover    := !book.drag && !category_menu.open && inside(v.x, row, 642, ROW_HEIGHT)
 		if review.stage == .Review {
-			paint_review_row(v.x,row,library.review_row(i),selected,hover)
+			paint_review_row(v.x, row, library.review_row(i), selected, hover)
 			continue
 		}
 		id := result_id(i)
 		if id < 0 { continue }
-		author := library.composer(id-jazz.lesson_count())
-		if selected || hover { rect(v.x,row+1,641,ROW_HEIGHT-2,4,selected ? 0xead5b1 : 0xf1dfc4) }
-		value := library.personal(id)
-		favorite_hot := inside(v.x,row,34,ROW_HEIGHT)
-		tag_hot := inside(v.x+606,row,36,ROW_HEIGHT)
-		if favorite_hot || tag_hot { hover_help = favorite_hot ? i18n.tr("Toggle favorite · Ctrl+D") : i18n.tr("Edit tags · Ctrl+T") }
-		if tag_hot && value.names != "" { hover_help = fmt.temp("{}   ·   {}",hover_help,fit_label(value.names,290,15)) }
-		if value.favorite { rect(v.x+4,row+6,26,26,6,wine) }
-		_ = draw.text(&surface.drawing,ui.lucide_icons(),17,{f32(v.x+9),f32(row+26)},
-			draw.hex(((value.favorite ? paper : favorite_hot ? wine : 0x997e5e)<<8)|255),lucide.STAR)
-		_ = draw.text(&surface.drawing,ui.lucide_icons(),16,{f32(v.x+616),f32(row+26)},
-			draw.hex(((value.names != "" || tag_hot ? wine : 0x997e5e)<<8)|255),lucide.TAG)
-		search_label(v.x+40,row+9,author == "" ? 422 : 250,16,selected ? wine : ink,song(id),selected,hover)
-		if author != "" { search_label(v.x+300,row+10,162,14,quiet,author) }
-		speed,beats,unit,_ := library.song_details(id)
-		suggested := library.tempo(id-jazz.lesson_count()) == 0
-		center_label(v.x+469,row,82,ROW_HEIGHT,14,quiet,fmt.temp("{}{} bpm",suggested ? "≈" : "",speed))
-		center_label(v.x+554,row,50,ROW_HEIGHT,14,quiet,fmt.temp("{}/{}",beats,unit))
+		author := library.composer(id - jazz.lesson_count())
+		if selected || hover { rect(v.x, row + 1, 641, ROW_HEIGHT - 2, 4, selected ?0xead5b1: 0xf1dfc4) }
+		value        := library.personal(id)
+		favorite_hot := inside(v.x, row, 34, ROW_HEIGHT)
+		tag_hot      := inside(v.x + 606, row, 36, ROW_HEIGHT)
+		if favorite_hot || tag_hot { hover_help = favorite_hot ?i18n.tr("Toggle favorite · Ctrl+D"): i18n.tr("Edit tags · Ctrl+T") }
+		if tag_hot && value.names != "" { hover_help = fmt.temp("{}   ·   {}", hover_help, fit_label(value.names, 290, 15)) }
+		if value.favorite { rect(v.x + 4, row + 6, 26, 26, 6, wine) }
+		_ = draw.text(&surface.drawing, ui.lucide_icons(), 17, {f32(v.x + 9), f32(row + 26)},
+			draw.hex(((value.favorite ?paper: favorite_hot ?wine: 0x997e5e) << 8) | 255), lucide.STAR)
+		_ = draw.text(&surface.drawing, ui.lucide_icons(), 16, {f32(v.x + 616), f32(row + 26)},
+			draw.hex(((value.names != "" || tag_hot ?wine: 0x997e5e) << 8) | 255), lucide.TAG)
+		search_label(v.x + 40, row + 9, author == "" ?422: 250, 16, selected ?wine: ink, song(id), selected, hover)
+		if author != "" { search_label(v.x + 300, row + 10, 162, 14, quiet, author) }
+		speed, beats, unit, _ := library.song_details(id)
+		suggested := library.tempo(id - jazz.lesson_count()) == 0
+		center_label(v.x + 469, row, 82, ROW_HEIGHT, 14, quiet, fmt.temp("{}{} bpm", suggested ?"≈": "", speed))
+		center_label(v.x + 554, row, 50, ROW_HEIGHT, 14, quiet, fmt.temp("{}/{}", beats, unit))
 	}
+
 	draw.pop_clip(&surface.drawing)
 	if v.limit > 0 {
-		h := book.drag || inside(v.x+642,v.y,18,v.height)
-		rect(v.x+650,v.y,3,v.height,1,0xd2bd9e)
-		rect(v.x+647,v.y+v.top,9,v.thumb,4,h ? wine : 0x937557)
+		h := book.drag || inside(v.x + 642, v.y, 18, v.height)
+		rect(v.x + 650, v.y, 3, v.height, 1, 0xd2bd9e)
+		rect(v.x + 647, v.y + v.top, 9, v.thumb, 4, h ?wine: 0x937557)
 	}
-	book.painted_count = v.count
+	book.painted_count  = v.count
 	book.painted_offset = book.offset
-	footer := y+height-BOOK_FOOT
-	rect(v.x,footer+2,660,1,0,0xbca989)
+	footer := y + height - BOOK_FOOT
+	rect(v.x, footer + 2, 660, 1, 0, 0xbca989)
 	if review.stage == .Review {
-		paint_review_footer(v,footer,review)
+		paint_review_footer(v, footer, review)
 		return
 	}
 	if v.count == 0 {
 		pending := !headless && library.pending()
-		label(v.x+14,v.y+20,17,quiet,pending ? i18n.tr("Searching…") : i18n.tr("No songs found"))
+		label(v.x + 14, v.y + 20, 17, quiet, pending ?i18n.tr("Searching…"): i18n.tr("No songs found"))
 	}
-	if v.count > 0 { label(v.x+12,footer+10,15,ink,fmt.temp("{} / {}",book.cursor+1,v.count)) }
+	if v.count > 0 { label(v.x + 12, footer + 10, 15, ink, fmt.temp("{} / {}", book.cursor + 1, v.count)) }
 	info := i18n.tr("↑ ↓  Select     Enter  Open")
 	if library.total() == 0 { info = i18n.tr("Drop an iReal Pro HTML file anywhere in the window.") }
 	private_server := library.private_available()
-	width := private_server ? 156 : 212
-	stride := width+12
+	width  := private_server ?156: 212
+	stride := width + 12
 	if hover_help != "" { info = hover_help }
-	if inside(v.x,footer+41,width,34) { info = i18n.tr("Ctrl+O  Choose a file or drop it into the window.") }
-	if inside(v.x+stride,footer+41,width,34) { info = i18n.tr("Ctrl+L  Choose songs to download.") }
-	if inside(v.x+660-width,footer+41,width,34) { info = i18n.tr("Ctrl+M  Choose imported songs to remove.") }
+	if inside(v.x, footer + 41, width, 34) { info = i18n.tr("Ctrl+O  Choose a file or drop it into the window.") }
+	if inside(v.x + stride, footer + 41, width, 34) { info = i18n.tr("Ctrl+L  Choose songs to download.") }
+	if inside(v.x + 660 - width, footer + 41, width, 34) { info = i18n.tr("Ctrl+M  Choose imported songs to remove.") }
 	if tag_error { info = i18n.tr("Could not save favorites and tags.") }
 	if !headless && library.failed() { info = i18n.tr("Import failed. Check the iReal Pro HTML file.") }
-	center_label(v.x+125,footer+5,535,30,15,quiet,fit_label(info,531,15))
-	review_button(v.x,footer+41,width,private_server ? i18n.tr("Import iReal…") : i18n.tr("Import iReal HTML…"),.Pick)
-	review_button(v.x+stride,footer+41,width,i18n.tr("Online catalog"),.Online)
-	if private_server { review_button(v.x+2*stride,footer+41,width,i18n.tr("Personal server"),.Private) }
-	review_button(v.x+660-width,footer+41,width,i18n.tr("Manage imports"),.Manage)
+	center_label(v.x + 125, footer + 5, 535, 30, 15, quiet, fit_label(info, 531, 15))
+	review_button(v.x, footer + 41, width, private_server ?i18n.tr("Import iReal…"): i18n.tr("Import iReal HTML…"), .Pick)
+	review_button(v.x + stride, footer + 41, width, i18n.tr("Online catalog"), .Online)
+	if private_server { review_button(v.x + 2 * stride, footer + 41, width, i18n.tr("Personal server"), .Private) }
+	review_button(v.x + 660 - width, footer + 41, width, i18n.tr("Manage imports"), .Manage)
 	if facets != {} || category_choice != .All {
-		review_button(x+242,y+17,160,i18n.tr("Clear filters"),.Reset)
+		review_button(x + 242, y + 17, 160, i18n.tr("Clear filters"), .Reset)
 	}
-	if library.signed_in() { review_button(x+418,y+17,165,i18n.tr("Sign out"),.Sign_Out) }
+	if library.signed_in() { review_button(x + 418, y + 17, 165, i18n.tr("Sign out"), .Sign_Out) }
 }

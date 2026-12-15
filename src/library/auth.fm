@@ -17,7 +17,7 @@ REGISTRY :: "https://songbook.froment.software"
 
 @(private)
 Download_Session :: struct {
-	token: string,
+	token:  string,
 	paired: bool,
 }
 
@@ -60,7 +60,7 @@ session_path :: proc() -> string {
 @(private)
 read_session :: proc(path: string, allocator: Allocator) -> (string, Problem) {
 	if path == "" do return "", .Storage
-	dir := filepath.parent(path)
+	dir        := filepath.parent(path)
 	_, dir_err := os.lstat(dir, context.temp_allocator)
 	if dir_err == .Not_Found do return "", .None
 	if dir_err != .None || !fsx.private_dir(dir) do return "", .Storage
@@ -95,7 +95,7 @@ replace_session :: proc(path, previous, token: string) -> Problem {
 	if previous != current do return .Busy
 	if token == "" {
 		if current != "" && os.remove(path) != .None do return .Storage
-	} else if !fsx.write_atomic(path, transmute([]u8)token, {private = true, flush = true}) {
+	} else if !fsx.write_atomic(path, transmute([]u8) token, { private = true, flush = true }) {
 		return .Storage
 	}
 	connected.store(token != "", .Release)
@@ -116,7 +116,7 @@ registry_request :: proc(method, path, token: string, limit: int, allocator: All
 	options := request_options(limit)
 	headers: [1]http.Header
 	if token != "" {
-		headers[0] = {"Authorization", fmt.temp("Bearer {}", token)}
+		headers[0]      = {"Authorization", fmt.temp("Bearer {}", token)}
 		options.headers = headers[:]
 	}
 	response, err := http.request(method, fmt.temp("{}/{}", REGISTRY, path), options, allocator)
@@ -128,33 +128,38 @@ registry_request :: proc(method, path, token: string, limit: int, allocator: All
 parse_device :: proc(body: string) -> (string, string, bool) {
 	secret, code, found := strings.cut_byte(body, '\t')
 	if !found || !valid_id(secret) || len(code) != 8 do return "", "", false
+
 	for c in code {
 		if !(c >= '0' && c <= '9' || c >= 'A' && c <= 'Z' || c >= 'a' && c <= 'z') do return "", "", false
 	}
+
 	return secret, code, true
 }
 
 @(private)
 pair_device :: proc(session: ^Download_Session, allocator: Allocator) -> Problem {
 	if interrupted() do return .Busy
-	start := time.monotonic_now()
+	start      := time.monotonic_now()
 	code, body := registry_request("POST", "device/start", "", 1024, allocator)
 	if code != 200 do return .Network
 	secret, label, ok := parse_device(body)
 	if !ok do return .Authentication
 	if interrupted() do return .Busy
-	value, _ := bytes.get_u64(transmute([]u8)label, .Little)
+	value, _ := bytes.get_u64(transmute([]u8) label, .Little)
 	device.store(value, .Release)
 	defer device.store(0, .Release)
 	if !platform.open_url(fmt.temp("{}/activate?code={}", REGISTRY, label)) do return .Authentication
+
 	for {
 		next := time.monotonic_now()
-		for time.monotonic_since(next) < 3*time.Second {
+
+		for time.monotonic_since(next) < 3 * time.Second {
 			if interrupted() do return .Busy
-			threads.sleep(50*time.Millisecond)
+			threads.sleep(50 * time.Millisecond)
 		}
+
 		if interrupted() do return .Busy
-		if time.monotonic_since(start) >= 10*time.Minute do return .Authentication
+		if time.monotonic_since(start) >= 10 * time.Minute do return .Authentication
 		memory.free_all(context.temp_allocator)
 		result, token := registry_request("POST", "device/poll", secret, 1024, context.temp_allocator)
 		if interrupted() do return .Busy
@@ -186,7 +191,7 @@ start_download :: proc(session: ^Download_Session, allocator: Allocator) -> Prob
 public_chart :: proc(session: ^Download_Session, id: string, allocator: Allocator) -> (string, Problem) {
 	for {
 		if interrupted() do return "", .Busy
-		path := fmt.temp("charts/{}.ireal", id)
+		path      := fmt.temp("charts/{}.ireal", id)
 		code, raw := registry_request("GET", path, session.token, CHART_LIMIT, allocator)
 		if code == 200 do return raw, .None
 		if code != 401 do return "", .Network

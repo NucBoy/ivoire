@@ -15,8 +15,8 @@ libc :: #foreign "system:c"
 
 @(private)
 Pulse_Sample_Spec :: struct {
-	format: i32,
-	rate: u32,
+	format:   i32,
+	rate:     u32,
 	channels: u8,
 }
 
@@ -51,10 +51,10 @@ Pulse_Latency :: #type proc "c" (stream: rawptr, error: ^i32) -> u64
 @(private)
 Audio_Stream :: struct {
 	library: dynlib.Library,
-	handle: rawptr,
-	write: Pulse_Write,
-	flush: Pulse_Flush,
-	free: Pulse_Free,
+	handle:  rawptr,
+	write:   Pulse_Write,
+	flush:   Pulse_Flush,
+	free:    Pulse_Free,
 	latency: Pulse_Latency,
 }
 
@@ -69,7 +69,7 @@ start_worker :: proc() -> bool {
 
 @(private)
 worker_entry :: proc "c" (_: rawptr) -> rawptr {
-	push_context() {
+	push_context () {
 		_ = pthread_detach(pthread_self())
 		run_worker()
 	}
@@ -82,25 +82,25 @@ open_stream :: proc(stream: ^Audio_Stream) -> bool {
 	if !loaded do return false
 	stream.library = library
 	defer if stream.handle == nil do _ = dynlib.unload_library(library)
-	open_address, _ := dynlib.symbol_address(library, "pa_simple_new")
-	write_address, _ := dynlib.symbol_address(library, "pa_simple_write")
-	flush_address, _ := dynlib.symbol_address(library, "pa_simple_flush")
-	free_address, _ := dynlib.symbol_address(library, "pa_simple_free")
+	open_address, _    := dynlib.symbol_address(library, "pa_simple_new")
+	write_address, _   := dynlib.symbol_address(library, "pa_simple_write")
+	flush_address, _   := dynlib.symbol_address(library, "pa_simple_flush")
+	free_address, _    := dynlib.symbol_address(library, "pa_simple_free")
 	latency_address, _ := dynlib.symbol_address(library, "pa_simple_get_latency")
 	if open_address == nil || write_address == nil || flush_address == nil || free_address == nil do return false
-	open := transmute(Pulse_Open) open_address
+	open        := transmute(Pulse_Open) open_address
 	stream.write = transmute(Pulse_Write) write_address
 	stream.flush = transmute(Pulse_Flush) flush_address
-	stream.free = transmute(Pulse_Free) free_address
+	stream.free  = transmute(Pulse_Free) free_address
 	stream.latency = transmute(Pulse_Latency) latency_address
 
-	spec := Pulse_Sample_Spec{format = 5, rate = synth.SAMPLE_RATE, channels = 2} // PA_SAMPLE_FLOAT32LE
-	attributes := Pulse_Buffer_Attributes{
+	spec := Pulse_Sample_Spec {format = 5, rate = synth.SAMPLE_RATE, channels = 2} // PA_SAMPLE_FLOAT32LE
+	attributes := Pulse_Buffer_Attributes {
 		maxlength = 4 * PULSE_BLOCK_BYTES,
-		tlength = 4 * PULSE_BLOCK_BYTES,
-		prebuf = 2 * PULSE_BLOCK_BYTES,
-		minreq = PULSE_BLOCK_BYTES,
-		fragsize = 0xffffffff,
+		tlength   = 4 * PULSE_BLOCK_BYTES,
+		prebuf    = 2 * PULSE_BLOCK_BYTES,
+		minreq    = PULSE_BLOCK_BYTES,
+		fragsize  = 0xffffffff,
 	}
 	stream.handle = open(nil, "Ivoire", 1, nil, "Ivoire", &spec, nil, &attributes, nil) // PA_STREAM_PLAYBACK
 	return stream.handle != nil

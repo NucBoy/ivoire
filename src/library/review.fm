@@ -14,10 +14,10 @@ Review_Row :: struct {
 }
 
 Review :: struct {
-	stage: Stage,
-	source: Source,
-	problem: Problem,
+	stage:       Stage,
+	source:      Source,
+	problem:     Problem,
 	device_code: string,
-	pending: bool,
+	pending:     bool,
 	count, selected, duplicates, completed: int,
 }

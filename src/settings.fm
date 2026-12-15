@@ -23,8 +23,8 @@ AZERTY_PREF :: "piano.azerty"
 INSTRUMENT_PREF :: "piano.instrument"
 ZOOM_PREF :: "appearance.zoom"
 
-INSTRUMENTS :: [6]string{"Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"}
-PIANO_PREFS := [3]config.Def{
+INSTRUMENTS :: [6]string {"Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"}
+PIANO_PREFS := [3]config.Def {
 	{name = INSTRUMENT_PREF, title = "Instrument", kind = .String, default = {s = "Steinway B"},
 		choices = INSTRUMENTS[:], description = "Choose the sound of the keyboard."},
 	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
@@ -33,7 +33,7 @@ PIANO_PREFS := [3]config.Def{
 		description = "Use Q and Z instead of A and W."},
 }
 
-SETTINGS_PAGES := [9]prefs_page.Page_Info{
+SETTINGS_PAGES := [9]prefs_page.Page_Info {
 	{category = "piano", title = "Piano", icon = lucide.MUSIC},
 	{category = "general", title = "General", icon = lucide.SETTINGS,
 		names = {prefs_page.LANGUAGE_PREF, prefs_page.FILE_DIALOG_PREF}},
@@ -47,21 +47,21 @@ SETTINGS_PAGES := [9]prefs_page.Page_Info{
 }
 
 Settings :: struct {
-	state: ui.State,
-	window: ^platform.Window,
-	files: prefs_page.Program_Files,
-	prefs: config.Prefs,
-	writer: config.User_Writer,
-	page: prefs_page.Page,
-	standard: prefs_page.Standard_Watch,
-	pacer: render.Pacer,
-	scheme: u32,
-	placement: prefs_page.Placement_Keeper,
-	licence: prefs_page.Licence,
-	theme: ui.Theme,
-	themes: prefs_page.Themes_File,
-	shown: ui.Theme_Shown,
-	font_size: f32,
+	state:      ui.State,
+	window:     ^platform.Window,
+	files:      prefs_page.Program_Files,
+	prefs:      config.Prefs,
+	writer:     config.User_Writer,
+	page:       prefs_page.Page,
+	standard:   prefs_page.Standard_Watch,
+	pacer:      render.Pacer,
+	scheme:     u32,
+	placement:  prefs_page.Placement_Keeper,
+	licence:    prefs_page.Licence,
+	theme:      ui.Theme,
+	themes:     prefs_page.Themes_File,
+	shown:      ui.Theme_Shown,
+	font_size:  f32,
 	last_frame: int,
 	ready, show_licence, write_failed: bool,
 	events: []platform.Event,
@@ -70,8 +70,8 @@ Settings :: struct {
 settings: Settings
 
 settings_read :: proc(_: rawptr) {
-	s := &settings
-	s.files = prefs_page.program_files(support.PROGRAM, memory = headless)
+	s        := &settings
+	s.files   = prefs_page.program_files(support.PROGRAM, memory = headless)
 	defaults := prefs_page.STANDARD_DEFAULTS
 	defaults.app_name, defaults.theme = "Ivoire", "Champagne"
 	defaults.values = {{prefs_page.LANGUAGE_PREF, "en"}}
@@ -82,9 +82,10 @@ settings_read :: proc(_: rawptr) {
 	config.register(&s.prefs, PIANO_PREFS[:])
 	if s.files.prefs != "" {
 		_, problems := config.load_file(&s.prefs, s.files.prefs, .User)
+
 		for problem in collections.to_slice(&problems) { _ = os.write_standard_error(fmt.temp("{}\n", problem)) }
 	}
-	catalogs := [3]i18n.Catalog{
+	catalogs := [3]i18n.Catalog {
 		{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)},
 		{"fr", #load("lang/updates-fr.txt", string)},
 	}
@@ -99,6 +100,7 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 	}
 	if name == "" || name == AZERTY_PREF {
 		for i in 0..<2 { key(codes[i], false) }
+
 		p.azerty = config.bool_of(prefs, AZERTY_PREF)
 	}
 	if name == "" || name == VOLUME_PREF {
@@ -107,9 +109,12 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 	}
 	if name == "" || name == INSTRUMENT_PREF {
 		voice := config.string_of(prefs, INSTRUMENT_PREF)
+
 		for label, index in INSTRUMENTS {
 			if voice != label { continue }
+
 			for piano, i in pianos { if piano.instrument == index { p.piano_choice = i } }
+
 			select_instrument(index)
 		}
 	}
@@ -117,7 +122,7 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 		a := prefs_page.appearance_read(prefs)
 		defer prefs_page.appearance_destroy(&a)
 		s.font_size = a.font_size
-		s.scheme = platform.color_scheme_serial()
+		s.scheme    = platform.color_scheme_serial()
 		ui.theme_show(&s.theme, collections.to_slice(&s.themes.all), prefs_page.appearance_choice(a),
 			&s.shown, render.blend_space(&surface.renderer))
 	}
@@ -132,23 +137,25 @@ settings_loaded :: proc(_: rawptr, _: u64) {
 	}
 	prefs_page.standard_watch(&s.standard, &s.prefs, &s.state,
 		{renderer = &surface.renderer, fonts = &surface.fonts, window = s.window, pacer = &s.pacer})
-	options := prefs_page.Licence_Options{
+	options := prefs_page.Licence_Options {
 		store = {product = product.LICENCE, program = support.PROGRAM}, owner = s.window,
 		name = "Ivoire", vendor = "Froment Software", logo = #load("../web/ivoire.png"),
 	}
 	if headless {
 		s.licence.options = options
-		s.licence.read = true
+		s.licence.read    = true
 	} else {
 		config.user_writer_start(&s.writer, &s.prefs, s.files.prefs)
 		prefs_page.placement_restore(&s.placement, &s.prefs, s.window)
 		prefs_page.licence_init(&s.licence, &s.state, options)
+
 		for path in os.args[1:] {
 			if licence.is_licence_file(product.LICENCE, path) {
 				prefs_page.licence_install_file(&s.licence, path)
 				s.show_licence = true
 			}
 		}
+
 		updates_init(s.window, &s.state, &s.prefs)
 	}
 	config.watch(&s.prefs, "", settings_apply, nil)
@@ -203,7 +210,7 @@ settings_poll :: proc() {
 	}
 	if s.show_licence && access != .Loading {
 		s.show_licence = false
-		p.licence = true
+		p.licence      = true
 		prefs_page.flush(&s.page)
 		memory.free(s.page.current, context.allocator)
 		s.page.current, _ = strings.clone(prefs_page.LICENCE_PAGE, context.allocator)
@@ -223,11 +230,11 @@ settings_boxes :: proc(s: ^Settings) {
 		prefs_page.flush(&s.page)
 		p.licence = false
 	}
-	ui.next({width = ui.fill(), height = ui.px(ui.font_size()*3)})
-	if ui.title_bar("###settings_title", {.Draw_Background}) {
+	ui.next({width = ui.fill(), height = ui.px(ui.font_size() * 3)})
+	if ui.title_bar("###settings_title", { .Draw_Background }) {
 		ui.space(ui.SPACE_2)
 		if !play_blocked() {
-			if ui.button("back", i18n.tr("Back"), lucide.ARROW_LEFT, {icon_font = ui.lucide_icons()}).clicked {
+			if ui.button("back", i18n.tr("Back"), lucide.ARROW_LEFT, { icon_font = ui.lucide_icons() }).clicked {
 				prefs_page.flush(&s.page)
 				p.licence = false
 			}
@@ -244,14 +251,14 @@ settings_boxes :: proc(s: ^Settings) {
 		}
 		ui.space(ui.ITEM_GAP)
 		if s.page.current == prefs_page.LICENCE_PAGE {
-			if ui.button("site", i18n.tr("Website"), lucide.EXTERNAL_LINK, {icon_font = ui.lucide_icons()}).clicked {
+			if ui.button("site", i18n.tr("Website"), lucide.EXTERNAL_LINK, { icon_font = ui.lucide_icons() }).clicked {
 				ui.open(product.SITE_URL, .Url)
 			}
 			ui.space(ui.ITEM_GAP)
 		}
 		ui.window_buttons()
 	}
-	o := prefs_page.Page_Options{
+	o := prefs_page.Page_Options {
 		pages = SETTINGS_PAGES[:], file = s.files.prefs,
 		themes = collections.to_slice(&s.themes.all), themes_light = s.shown.light, themes_file = &s.themes,
 		icon_font = ui.lucide_icons(), search_icon = lucide.SEARCH, reset_icon = lucide.ROTATE_CCW,
@@ -263,20 +270,20 @@ settings_boxes :: proc(s: ^Settings) {
 }
 
 paint_settings :: proc(pixels: [2]int) {
-	s := &settings
+	s        := &settings
 	hit_count = 0
-	dpi := s.window != nil ? s.window.dpi_scale : f32(1)
-	before := ui.zoom(&s.state)
-	now := now_ms()
-	dt := clamp(f32(now-s.last_frame)/1000, 0, 0.1)
+	dpi      := s.window != nil ?s.window.dpi_scale: f32(1)
+	before   := ui.zoom(&s.state)
+	now      := now_ms()
+	dt       := clamp(f32(now - s.last_frame) / 1000, 0, 0.1)
 	s.last_frame = now
 	ui.build_frame(&s.state, {
-		window_size = {f32(pixels.x), f32(pixels.y)}, window = s.window,
-		events = s.events, dt = dt, dpi_scale = dpi, time_ms = f64(now),
-		base = {font = surface.face, font_size = s.font_size, text_pad = 4},
-		clipboard_set = ui.window_clipboard_set, animations = !headless && platform.os_animations_enabled(),
-		inactive = s.window != nil && !s.window.focused,
-	}, s, settings_boxes)
+			window_size = {f32(pixels.x), f32(pixels.y)}, window = s.window,
+			events = s.events, dt = dt, dpi_scale = dpi, time_ms = f64(now),
+			base = {font = surface.face, font_size = s.font_size, text_pad = 4},
+			clipboard_set = ui.window_clipboard_set, animations = !headless && platform.os_animations_enabled(),
+			inactive = s.window != nil && !s.window.focused,
+		}, s, settings_boxes)
 	if before != ui.zoom(&s.state) { config.set_float(&s.prefs, ZOOM_PREF, f64(ui.zoom(&s.state))) }
 	ui.draw_tree(&s.state, &surface.drawing)
 }
@@ -310,12 +317,14 @@ test_settings :: proc() -> bool {
 }
 
 test_settings_reopen :: proc() -> bool {
-	s := &settings
+	s       := &settings
 	partial := ui.partial_redraw(&s.state)
 	defer ui.set_partial_redraw(&s.state, partial)
 	ui.set_partial_redraw(&s.state, true)
 	layout := layout_for(WINDOW_SIZE, 1, ui.zoom(&s.state))
+
 	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+
 	expected := render.read_pixels(&surface.renderer)
 	defer memory.free(expected, context.allocator)
 	s.events = {{kind = .Key_Press, key = .Escape}}
@@ -327,12 +336,14 @@ test_settings_reopen :: proc() -> bool {
 	render_piano(WINDOW_SIZE, layout, false)
 	actual := render.read_pixels(&surface.renderer)
 	defer memory.free(actual, context.allocator)
-	if len(expected) != WINDOW_SIZE.x*WINDOW_SIZE.y*4 || len(actual) != len(expected) { return false }
+	if len(expected) != WINDOW_SIZE.x * WINDOW_SIZE.y * 4 || len(actual) != len(expected) { return false }
+
 	for b, i in expected {
 		if actual[i] != b {
-			_ = os.write_standard_error(fmt.temp("Reopened settings differ at pixel {}, {}.\n", i/4%WINDOW_SIZE.x, i/4/WINDOW_SIZE.x))
+			_ = os.write_standard_error(fmt.temp("Reopened settings differ at pixel {}, {}.\n", i / 4 % WINDOW_SIZE.x, i / 4 / WINDOW_SIZE.x))
 			return false
 		}
 	}
+
 	return true
 }

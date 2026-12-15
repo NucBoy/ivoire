@@ -13,28 +13,28 @@ State :: enum u32 { Loading, Ready, Failed }
 @(private)
 Query :: struct {
 	revision: u64,
-	bytes: [512]u8,
-	length: int,
+	bytes:    [512]u8,
+	length:   int,
 	category: Category,
-	facets: Facets,
+	facets:   Facets,
 	playlist: int,
 }
 
 @(private)
 Results :: struct {
 	revision: u64,
-	ids: []int,
-	count: int,
+	ids:      []int,
+	count:    int,
 }
 
 // Each side owns one slot and exchanges it with the middle slot. The dirty
 // bit marks a value that the reader has not adopted. Neither side waits.
 @(private)
 Mailbox :: struct ($Value: typeid) {
-	slots: [3]Value,
-	front: int,
+	slots:  [3]Value,
+	front:  int,
 	middle: Atomic(u32),
-	back: int,
+	back:   int,
 }
 
 @(private)
@@ -86,7 +86,7 @@ selected_category: Category
 
 start :: proc() {
 	if worker != nil do return
-	revision = 0
+	revision   = 0
 	unfiltered = true
 	selected_category = .All
 	tag_phase.store(.Idle, .Relaxed)
@@ -105,7 +105,7 @@ stop :: proc() {
 	worker = nil
 	reset_review()
 	launch_entries = nil
-	songs = nil
+	songs      = nil
 	categories = nil
 	state.store(.Loading, .Release)
 }
@@ -141,12 +141,12 @@ count :: proc(id: int) -> int {
 chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	if step < 0 || step >= count(id) do return {}
 	voicings := songs[id].steps[step].voicings
-	if voicings == nil do return {symbol = "N.C."}
+	if voicings == nil do return { symbol = "N.C." }
 	result := voicings[pitch_class(transpose)]
-	cell := songs[id].steps[step]
+	cell   := songs[id].steps[step]
 	if cell.response {
-		shift := response_shift(transpose)
-		result.notes = {(cell.anticipation > 0 ? 57 : 58)+shift, (cell.anticipation > 0 ? 60 : 62)+shift, 65+shift, 0}
+		shift       := response_shift(transpose)
+		result.notes = {(cell.anticipation > 0 ?57: 58) + shift, (cell.anticipation > 0 ?60: 62) + shift, 65 + shift, 0}
 	}
 	return result
 }
@@ -209,15 +209,15 @@ meter_denominator_at :: proc(id: int, step: int) -> int {
 
 search :: proc(query: string, category: Category = .All, facets: Facets = {}) {
 	if worker == nil do return
-	trimmed := strings.trim_space(query)
+	trimmed   := strings.trim_space(query)
 	unfiltered = trimmed == "" && facets == {}
 	selected_category = category
-	request := &requests.slots[requests.back]
-	revision += 1
+	request         := &requests.slots[requests.back]
+	revision        += 1
 	request.revision = revision
-	request.length = -1
+	request.length   = -1
 	request.category = category
-	request.facets = facets
+	request.facets   = facets
 	if unfiltered {
 		request.length = 0
 	} else if len(query) <= len(request.bytes) {
@@ -237,7 +237,7 @@ results :: proc() -> int {
 	}
 	count, _ := scope(selected_category)
 	if unfiltered || count == 0 do return count
-	_ = adopt(&matches)
+	_        = adopt(&matches)
 	current := &matches.slots[matches.front]
 	results_pending = current.revision != revision
 	if results_pending do return 0
@@ -252,7 +252,7 @@ result :: proc(index: int) -> int {
 	if index < 0 || !ready() do return -1
 	count, ids := scope(selected_category)
 	if index >= count do return -1
-	if unfiltered do return selected_category == .All ? index : ids[index]
+	if unfiltered do return selected_category == .All ?index: ids[index]
 	current := &matches.slots[matches.front]
 	if current.revision != revision || index >= current.count do return -1
 	return current.ids[index]
@@ -271,7 +271,8 @@ scope :: proc(category: Category) -> (int, []int) {
 launch_path :: proc(allocator: Allocator) -> (string, bool) {
 	arguments, err := os.command_line_arguments(allocator)
 	if err != .None do return "", false
-	suffixes := [2]string{".html", ".htm"}
+	suffixes := [2]string {".html", ".htm"}
+
 	for path in arguments[min(1, len(arguments)):] {
 		for suffix in suffixes {
 			if len(path) >= len(suffix) && strings.ascii_equal_fold(path[len(path) - len(suffix):], suffix) {
@@ -279,9 +280,10 @@ launch_path :: proc(allocator: Allocator) -> (string, bool) {
 			}
 		}
 	}
+
 	home, home_err := os.user_home_dir(allocator)
 	if home_err != .None do return "", true
-	path, path_err := strings.concatenate([]string{home, "/Music/Ivoire/Songbook.html"}, allocator)
+	path, path_err := strings.concatenate([]string {home, "/Music/Ivoire/Songbook.html"}, allocator)
 	if path_err != .None do return "", false
 	_, stat_err := os.stat(path, allocator)
 	if stat_err == .Not_Found do return "", true
@@ -306,7 +308,7 @@ import_worker :: proc() {
 	defer memory.growing_arena_destroy(&launch_arena)
 	defer destroy_snapshots()
 	if !load_launch(memory.growing_arena_allocator(&launch_arena), context.temp_allocator) ||
-		!load_snapshot() {
+	!load_snapshot() {
 		state.store(.Failed, .Release)
 		return
 	}
@@ -317,6 +319,7 @@ import_worker :: proc() {
 	scratch := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&scratch)
 	temporary := memory.growing_arena_allocator(&scratch)
+
 	search_loop: for !stopping.load(.Acquire) {
 		if process_tags() do continue
 		if process_review() do continue
@@ -326,22 +329,23 @@ import_worker :: proc() {
 		}
 		request := &requests.slots[requests.front]
 		if request.length == 0 && request.facets == {} do continue
-		current := &matches.slots[matches.back]
+		current         := &matches.slots[matches.back]
 		current.revision = request.revision
-		current.count = 0
+		current.count    = 0
 		if request.length >= 0 {
 			needle, err := search_key(string(request.bytes[:request.length]), temporary)
 			if err == .None {
 				count, ids := scope(request.category)
+
 				for index in 0..<count {
 					// Limit the scan work left behind by a newer request.
 					if index % 32 == 0 && (has_update(&requests) || stopping.load(.Acquire)) {
 						memory.growing_arena_clear(&scratch)
 						continue search_loop
 					}
-					id := request.category == .All ? index : ids[index]
+					id := request.category == .All ?index: ids[index]
 					if (needle == "" || strings.contains(songs[id].search_text, needle)) &&
-						matches_facets(id+jazz.LESSON_COUNT, request.facets) {
+					matches_facets(id + jazz.LESSON_COUNT, request.facets) {
 						current.ids[current.count] = id
 						current.count += 1
 					}
@@ -351,6 +355,7 @@ import_worker :: proc() {
 		}
 		publish(&matches)
 	}
+
 	// A close event can follow a favorite click before the worker wakes.
 	_ = process_tags()
 }

@@ -14,7 +14,7 @@ State :: enum u32 { Idle, Saving, Saved, Failed }
 
 @(private)
 Job :: struct {
-	events: []EventNote,
+	events:   []EventNote,
 	duration: int,
 }
 
@@ -74,6 +74,7 @@ save_worker :: proc() {
 		if saved_path != "" do memory.free(saved_path, os.heap_allocator())
 		saved_path = ""
 	}
+
 	for {
 		done := stopping.load(.Acquire)
 		if state.load(.Acquire) == .Saving {
@@ -93,7 +94,7 @@ save_worker :: proc() {
 write_take :: proc(take: Job) -> string {
 	scratch := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&scratch)
-	push_context(temp_allocator = memory.growing_arena_allocator(&scratch)) {
+	push_context (temp_allocator = memory.growing_arena_allocator(&scratch)) {
 		return write_take_with_scratch(take)
 	}
 }
@@ -108,15 +109,16 @@ write_take_with_scratch :: proc(take: Job) -> string {
 	if os.make_directory_all(directory) != .None do return ""
 
 	stamp := temporal.instant_to_unix_nanoseconds(temporal.instant_now())
-	pid := os.pid()
+	pid   := os.pid()
+
 	for suffix in 0..<256 {
-		candidate := format.temp("{}/Ivoire-{}-{}-{}.mid", directory, stamp, pid, suffix)
+		candidate      := format.temp("{}/Ivoire-{}-{}-{}.mid", directory, stamp, pid, suffix)
 		file, open_err := os.open(candidate, {.Write, .Create, .Excl})
 		if open_err == .Already_Exists do continue
 		if open_err != .None do return ""
 
 		written := write_midi(file, midi)
-		closed := os.close(file) == .None
+		closed  := os.close(file) == .None
 		if written && closed {
 			result, err := strings.clone(candidate, os.heap_allocator())
 			if err == .None do return result
@@ -124,6 +126,7 @@ write_take_with_scratch :: proc(take: Job) -> string {
 		_ = os.remove(candidate)
 		return ""
 	}
+
 	return ""
 }
 
@@ -134,5 +137,6 @@ write_midi :: proc(file: os.File, midi: []u8) -> bool {
 		if err != .None || count <= 0 do return false
 		offset += count
 	}
+
 	return true
 }

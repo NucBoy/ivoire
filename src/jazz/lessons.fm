@@ -20,10 +20,10 @@ Quality :: enum {
 
 @(private)
 Step :: struct {
-	root: Pitch_Class,
-	quality: Quality,
+	root:     Pitch_Class,
+	quality:  Quality,
 	function: string,
-	tip: string,
+	tip:      string,
 }
 
 @(private)
@@ -32,11 +32,11 @@ LESSON_STEPS :: 8
 @(private)
 Lesson :: struct {
 	category: Category,
-	title: string,
-	tempo: int,
-	count: int,
-	steps: [LESSON_STEPS]Step,
-	beats: [LESSON_STEPS]int,
+	title:    string,
+	tempo:    int,
+	count:    int,
+	steps:    [LESSON_STEPS]Step,
+	beats:    [LESSON_STEPS]int,
 }
 
 @(private)
@@ -45,12 +45,12 @@ LESSONS :: Lesson.[
 			{.D, .Minor7, "ii7 · predominant", "The minor ii chord sets up the dominant."},
 			{.G, .Dominant7, "V7 · dominant", "The third rises to the tonic. The seventh falls to the third of the next chord."},
 			{.C, .Major7, "Imaj7 · tonic", "The tension resolves on the major tonic."},
-		}, {4,4,8}},
+		}, {4, 4, 8}},
 	{.Studies, "Minor ii–V–i", 76, 3, {
 			{.D, .Half_Diminished, "iiø7 · predominant", "The diminished fifth gives the progression a minor sound from the start."},
 			{.G, .Dominant7, "V7 · dominant", "The dominant’s major third rises a half step to the tonic."},
 			{.C, .Minor7, "i7 · tonic", "The minor third confirms the minor key."},
-		}, {4,4,8}},
+		}, {4, 4, 8}},
 	{.Jazz, "Autumn Leaves — opening, bars 1–8", 124, 7, {
 			{.C, .Minor7, "ii7 · relative major", "The phrase opens with a ii–V–I in the relative major key."},
 			{.F, .Dominant7, "V7 · relative major", "The seventh of the dominant chord falls to the third of the next chord."},
@@ -59,20 +59,20 @@ LESSONS :: Lesson.[
 			{.A, .Half_Diminished, "iiø7 · minor key", "The half-diminished chord starts the minor ii–V–i."},
 			{.D, .Dominant7, "V7 · minor key", "The third of the dominant rises a half step to the minor tonic."},
 			{.G, .Minor7, "i7 · minor tonic", "Compare this minor resolution with the major resolution at the start."},
-		}, {4,4,4,4,4,4,8}},
+		}, {4, 4, 4, 4, 4, 4, 8}},
 	{.Jazz, "Blue Bossa — opening, bars 1–8", 132, 5, {
 			{.C, .Minor7, "i7 · tonic", "This chord establishes the minor key over two bars."},
 			{.F, .Minor7, "iv7 · subdominant", "The minor iv chord moves the phrase away from the tonic."},
 			{.D, .Half_Diminished, "iiø7 · predominant", "The half-diminished chord shares three notes with the previous chord."},
 			{.G, .Dominant7, "V7 · dominant", "The dominant’s major third pulls toward the minor tonic."},
 			{.C, .Minor7, "i7 · tonic", "The tonic returns for two bars."},
-		}, {8,8,4,4,8}},
+		}, {8, 8, 4, 4, 8}},
 	{.Jazz, "All of Me — opening, bars 1–8", 142, 4, {
 			{.C, .Major7, "Imaj7 · tonic", "The first two bars establish the major key."},
 			{.E, .Dominant7, "V7/vi · secondary dominant", "This dominant leads to another dominant on the sixth scale degree."},
 			{.A, .Dominant7, "V7/ii · secondary dominant", "The third rises to the root of the ii chord."},
 			{.D, .Minor7, "ii7 · predominant", "The progression resolves to the minor ii chord, which sets up the next phrase."},
-		}, {8,8,8,8}},
+		}, {8, 8, 8, 8}},
 	{.Jazz, "Satin Doll — opening, bars 1–4", 116, 8, {
 			{.D, .Minor7, "ii7 · home key", "Listen for the first chord of the ii–V pattern."},
 			{.G, .Dominant7, "V7 · home key", "The dominant points to the tonic, but the pattern starts again."},
@@ -82,20 +82,20 @@ LESSONS :: Lesson.[
 			{.A, .Dominant7, "V7 · up a whole step", "This dominant never resolves in the excerpt."},
 			{.E, .Minor7, "ii7 · up a whole step", "The transposed pattern returns a second time."},
 			{.A, .Dominant7, "V7 · up a whole step", "Compare this ii–V with the first one: each root is a whole step higher."},
-		}, {2,2,2,2,2,2,2,2}},
+		}, {2, 2, 2, 2, 2, 2, 2, 2}},
 	{.Jazz, "Take the A Train — opening, bars 1–8", 164, 5, {
 			{.C, .Sixth, "I6 · tonic", "The added sixth colors the major tonic."},
 			{.D, .Dominant_Sharp11, "II7(#11) · unresolved dominant", "Play the sharp eleventh in place of the fifth. The next chord keeps the same root."},
 			{.D, .Minor7, "ii7 · predominant", "The major third falls a half step to become a minor third."},
 			{.G, .Dominant7, "V7 · dominant", "This time the ii–V leads to the tonic."},
 			{.C, .Sixth, "I6 · tonic", "Listen for the sound of the added sixth again."},
-		}, {8,8,4,4,8}},
+		}, {8, 8, 4, 4, 8}},
 	{.Pop, "Four-chord loop", 104, 4, {
 			{.C, .Major, "I · home", "Play the three notes together. Count to four."},
 			{.G, .Major, "V · dominant", "Keep the common note and move the other two."},
 			{.A, .Minor, "vi · relative minor", "Move each voice up one scale step."},
 			{.F, .Major, "IV · return", "Keep two notes in place as the loop turns."},
-		}, {4,4,4,4}},
+		}, {4, 4, 4, 4}},
 	{.Classical, "Pachelbel — Canon in D", 64, 8, {
 			{.D, .Major, "I · tonic", "Follow the bass pattern through eight chords."},
 			{.A, .Major, "V · dominant", "Listen for the first descending fifth."},
@@ -105,7 +105,7 @@ LESSONS :: Lesson.[
 			{.D, .Major, "I · tonic", "Listen for the third descending fifth."},
 			{.G, .Major, "IV · subdominant", "Prepare the last step up to the dominant."},
 			{.A, .Major, "V · dominant", "Let the leading tone rise into the next cycle."},
-		}, {4,4,4,4,4,4,4,4}},
+		}, {4, 4, 4, 4, 4, 4, 4, 4}},
 ]
 
 tempo :: proc(lesson: int) -> int {
@@ -113,7 +113,7 @@ tempo :: proc(lesson: int) -> int {
 	return LESSONS[lesson].tempo
 }
 
-beats :: proc(lesson,step: int) -> int {
+beats :: proc(lesson, step: int) -> int {
 	if step < 0 || step >= count(lesson) { return 4 }
 	return LESSONS[lesson].beats[step]
 }

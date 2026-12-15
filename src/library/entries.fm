@@ -8,13 +8,15 @@
 
 entry_id :: proc(raw: string, allocator: Allocator) -> string {
 	digits :: "0123456789abcdef"
-	digest := sha256.hash(raw)
+	digest    := sha256.hash(raw)
 	text, err := memory.allocate_bytes_non_zeroed(2 * len(digest), 1, allocator)
 	if err != .None do return ""
+
 	for byte, index in digest {
-		text[2 * index] = digits[byte >> 4]
+		text[2 * index]     = digits[byte >> 4]
 		text[2 * index + 1] = digits[byte & 15]
 	}
+
 	return string(text)
 }
 
@@ -27,10 +29,10 @@ entry_from_raw :: proc(raw, playlist: string, allocator, scratch: Allocator) -> 
 	_, _, playable := parse_chart(music, export.meter, nil, scratch, scratch)
 	if !playable do return {}, false
 
-	saved, raw_err := strings.clone(raw, allocator)
-	title, title_err := strings.clone(export.title, allocator)
+	saved, raw_err         := strings.clone(raw, allocator)
+	title, title_err       := strings.clone(export.title, allocator)
 	composer, composer_err := strings.clone(export.composer, allocator)
-	group, group_err := strings.clone(playlist, allocator)
+	group, group_err       := strings.clone(playlist, allocator)
 	if raw_err != .None || title_err != .None || composer_err != .None || group_err != .None do return {}, false
 	id := entry_id(saved, allocator)
 	return {id, title, composer, group, saved}, id != ""
@@ -49,17 +51,19 @@ next_record :: proc(reader: ^Export_Reader, scratch: Allocator) -> (string, bool
 		reader.remaining, reader.playlist, found = next_export(reader.html, &reader.cursor, scratch)
 		if !found do return "", false
 	}
-	raw, rest, _ := strings.cut(reader.remaining, "===")
+
+	raw, rest, _    := strings.cut(reader.remaining, "===")
 	reader.remaining = rest
 	return raw, true
 }
 
 entries_from_html :: proc(html: string, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil) -> ([]Entry, bool) {
-	entries := collections.array_make(Entry, allocator = allocator)
-	reader := Export_Reader{html = html}
+	entries     := collections.array_make(Entry, allocator = allocator)
+	reader      := Export_Reader {html = html}
 	chart_arena := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&chart_arena)
 	chart_scratch := memory.growing_arena_allocator(&chart_arena)
+
 	for {
 		if cancel != nil && cancel.load(.Acquire) do return nil, false
 		raw, found := next_record(&reader, scratch)
@@ -69,19 +73,22 @@ entries_from_html :: proc(html: string, allocator, scratch: Allocator, cancel: ^
 		if !ok do continue
 		if collections.append(&entries, entry) != .None do return nil, false
 	}
+
 	return entries.data[:entries.count], true
 }
 
 @(private)
 import_html :: proc(html: string, allocator, scratch: Allocator) -> ([]Song, []Category_Info, bool) {
-	reader := Export_Reader{html = html}
+	reader  := Export_Reader {html = html}
 	records := collections.array_make(Entry, allocator = scratch)
+
 	for {
 		raw, found := next_record(&reader, scratch)
 		if !found do break
-		record := Entry{raw = raw, playlist = reader.playlist}
+		record := Entry {raw = raw, playlist = reader.playlist}
 		if collections.append(&records, record) != .None do return nil, nil, false
 	}
+
 	return songs_from_entries(records.data[:records.count], allocator, scratch)
 }
 
@@ -89,14 +96,17 @@ songs_from_entries :: proc(
 	entries: []Entry, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil,
 ) -> ([]Song, []Category_Info, bool) {
 	catalog := collections.array_make(Song, allocator = allocator)
-	cache := collections.map_make(string, ^Voicings, allocator = scratch)
-	names := collections.map_make(string, Category, allocator = scratch)
-	groups := collections.array_make(Category_Info, allocator = allocator)
+	cache   := collections.map_make(string, ^Voicings, allocator = scratch)
+	names   := collections.map_make(string, Category, allocator = scratch)
+	groups  := collections.array_make(Category_Info, allocator = allocator)
+
 	for _ in 0..=int(Category.Uncategorized) {
-		if collections.append(&groups, Category_Info{}) != .None do return nil, nil, false
+		if collections.append(&groups, Category_Info {}) != .None do return nil, nil, false
 	}
+
 	chart_arena := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&chart_arena)
+
 	for entry in entries {
 		if cancel != nil && cancel.load(.Acquire) do return nil, nil, false
 		id := catalog.count
@@ -110,5 +120,6 @@ songs_from_entries :: proc(
 		catalog.data[id].category_position = group.count
 		if collections.append(group, id) != .None do return nil, nil, false
 	}
+
 	return catalog.data[:catalog.count], groups.data[:groups.count], true
 }

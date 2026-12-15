@@ -5,41 +5,48 @@
 #import "trame:platform"
 
 test_tag_filters :: proc() {
-	window := platform.open_window_offscreen("Tag check",MINIMUM_SIZE)
+	window := platform.open_window_offscreen("Tag check", MINIMUM_SIZE)
 	assert(window != nil)
 	defer platform.destroy_window(window)
 	wait_for_edit :: proc(window: ^platform.Window) {
-		deadline := now_ms()+3000
+		deadline := now_ms() + 3000
+
 		for library.tags_busy() && now_ms() < deadline {
 			poll_songbook(window)
 			threads.yield()
 		}
+
 		assert(!library.tags_busy() && !tag_error)
 	}
-	press :: proc(symbol: platform.Key,mods: platform.Modifiers = {}) {
-		assert(route_search({kind = .Key_Press,key = symbol,mods = mods},MINIMUM_SIZE))
+
+	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}) {
+		assert(route_search({kind = .Key_Press, key = symbol, mods = mods}, MINIMUM_SIZE))
 	}
-	activate(.Menu,0)
+	activate(.Menu, 0)
 	build_search(MINIMUM_SIZE)
-	for r in "minor" { assert(route_search({kind = .Text,text = r},MINIMUM_SIZE)) }
+
+	for r in "minor" { assert(route_search({ kind = .Text, text = r }, MINIMUM_SIZE)) }
+
 	assert(found() == 1)
-	press(.T,{.Ctrl})
+	press(.T, {.Ctrl})
 	assert(panel.editing && search_query() == "")
 	build_search(MINIMUM_SIZE)
-	for r in "Duo, Été" { assert(route_search({kind = .Text,text = r},MINIMUM_SIZE)) }
+
+	for r in "Duo, Été" { assert(route_search({ kind = .Text, text = r }, MINIMUM_SIZE)) }
+
 	press(.Return)
 	wait_for_edit(window)
 	assert(!panel.editing && search_query() == "minor" && library.tag_count() == 2)
-	press(.D,{.Ctrl})
+	press(.D, {.Ctrl})
 	wait_for_edit(window)
 	assert(library.personal(1).favorite)
 	select_side(5)
-	select_side(TAG_HEADER+1)
+	select_side(TAG_HEADER + 1)
 	assert(facets.favorite && facets.tag == 1 && found() == 1)
-	press(.T,{.Ctrl})
+	press(.T, {.Ctrl})
 	assert(search_query() == "Duo,Été")
 	press(.Escape)
 	assert(search_query() == "minor" && !panel.editing)
 	review_action(.Reset)
-	activate(.Close,0)
+	activate(.Close, 0)
 }

@@ -12,7 +12,7 @@ Demo_Position :: struct {
 	generation: u64,
 	step, beat, playing_melody: int,
 	active: bool,
-	notes: [128]bool,
+	notes:  [128]bool,
 }
 
 @(private)
@@ -24,10 +24,10 @@ Demo_Command :: struct {
 // Each side keeps one slot. The middle slot holds the newest unread value.
 @(private)
 Demo_Mailbox :: struct ($Value: typeid) {
-	slots: [3]Value,
-	front: int,
+	slots:  [3]Value,
+	front:  int,
 	middle: Atomic(u32),
-	back: int,
+	back:   int,
 }
 
 @(private)
@@ -70,5 +70,6 @@ demo_position :: proc(id: u64) -> (Demo_Position, bool) {
 // The library is immutable until shutdown. Wait only for a lookup already in progress.
 quiesce_demo :: proc() {
 	demo_closing.store(true, .Seq_Cst)
+
 	for demo_reading.load(.Seq_Cst) { threads.yield() }
 }

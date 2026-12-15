@@ -11,7 +11,7 @@ Song :: struct {
 	steps: []Step,
 	meter: Meter,
 	tempo, style_tempo: int,
-	swing: bool,
+	swing:    bool,
 	category: Category,
 	category_position: int,
 }
@@ -20,10 +20,10 @@ Song :: struct {
 Step :: struct {
 	voicings: ^Voicings,
 	beats, bar_offset: f64,
-	anticipation: f64,
+	anticipation:      f64,
 	response: bool,
-	call: int,
-	meter: Meter,
+	call:     int,
+	meter:    Meter,
 	cell, next_playable: int,
 }
 
@@ -40,13 +40,13 @@ Measure :: struct {
 
 @(private)
 Chart :: struct {
-	steps: collections.Array(Step),
+	steps:    collections.Array(Step),
 	measures: collections.Array(Measure),
 	meter, opening_meter: Meter,
-	first, cell_count: int,
+	first, cell_count:    int,
 	repeat_count, pending_repeat: int,
 	previous: Harmony,
-	ok: bool,
+	ok:       bool,
 }
 
 @(private)
@@ -54,20 +54,22 @@ save_measure :: proc(chart: ^Chart) {
 	steps := chart.steps.data[chart.first:chart.steps.count]
 	time_measure(steps, chart.cell_count, chart.meter)
 	if chart.opening_meter.numerator == 0 do chart.opening_meter = chart.meter
-	measure := Measure{chart.first, chart.steps.count, chart.cell_count, chart.previous}
-	chart.ok = collections.append(&chart.measures, measure) == .None
+	measure    := Measure {chart.first, chart.steps.count, chart.cell_count, chart.previous}
+	chart.ok    = collections.append(&chart.measures, measure) == .None
 	chart.first = chart.steps.count
 }
 
 @(private)
 copy_measure :: proc(chart: ^Chart, index: int) {
 	source := chart.measures.data[index]
+
 	for step in source.first..<source.end {
 		original := chart.steps.data[step]
-		chart.ok = collections.append(&chart.steps, original) == .None
+		chart.ok  = collections.append(&chart.steps, original) == .None
 		if !chart.ok do return
 	}
-	chart.previous = source.last
+
+	chart.previous   = source.last
 	chart.cell_count = source.width
 	save_measure(chart)
 }
@@ -107,7 +109,7 @@ mark_repeat :: proc(chart: ^Chart, count: int) {
 
 @(private)
 add_cell :: proc(chart: ^Chart, voicings: ^Voicings) {
-	chart.ok = collections.append(&chart.steps, Step{voicings = voicings, cell = chart.cell_count}) == .None
+	chart.ok = collections.append(&chart.steps, Step {voicings = voicings, cell = chart.cell_count}) == .None
 	chart.cell_count += 1
 }
 
@@ -117,7 +119,7 @@ hold_cell :: proc(chart: ^Chart, cache: ^collections.Map(string, ^Voicings), all
 		chart.cell_count += 1
 	} else if chart.previous.root != "" {
 		voicings := chord_voicings(chart.previous, cache, allocator, scratch)
-		chart.ok = voicings != nil
+		chart.ok  = voicings != nil
 		if chart.ok do add_cell(chart, voicings)
 	} else if chart.steps.count > 0 {
 		add_cell(chart, nil)
@@ -136,37 +138,41 @@ note_width :: proc "contextless" (text: string) -> int {
 }
 
 @(private)
-QUALITY_WORDS :: [8]string{"sus", "add", "alt", "min", "maj", "dim", "aug", "m"}
+QUALITY_WORDS :: [8]string {"sus", "add", "alt", "min", "maj", "dim", "aug", "m"}
 
 @(private)
 quality_width :: proc "contextless" (text: string) -> int {
 	if strings.contains_byte("+-^ho#b0123456789", text[0]) do return 1
+
 	for word in QUALITY_WORDS {
 		if strings.has_prefix(text, word) do return len(word)
 	}
+
 	return 0
 }
 
 @(private)
 read_harmony :: proc "contextless" (text: string, previous: Harmony) -> (Harmony, int) {
 	root_width := note_width(text)
-	root := text[:root_width]
-	end := root_width
+	root       := text[:root_width]
+	end        := root_width
+
 	for end < len(text) {
 		width := quality_width(text[end:])
 		if width == 0 do break
 		end += width
 	}
+
 	if strings.has_prefix(text[end:], "(add") {
 		close := strings.index_byte(text[end:], ')')
 		if close >= 0 do end += close + 1
 	}
 	quality := text[root_width:end]
-	bass := ""
+	bass    := ""
 	if end + 1 < len(text) && text[end] == '/' && is_root(text[end + 1]) {
 		bass_width := note_width(text[end + 1:])
-		bass = text[end + 1:end + 1 + bass_width]
-		end += 1 + bass_width
+		bass        = text[end + 1:end + 1 + bass_width]
+		end        += 1 + bass_width
 	}
 	if root == "W" {
 		root = previous.root
@@ -189,13 +195,14 @@ parse_chart :: proc(
 	body: string, meter: Meter, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator,
 ) -> ([]Step, Meter, bool) {
 	music := body
-	chart := Chart{
-		steps = collections.array_make(Step, allocator = scratch),
+	chart := Chart {
+		steps    = collections.array_make(Step, allocator = scratch),
 		measures = collections.array_make(Measure, allocator = scratch),
-		meter = meter,
+		meter    = meter,
 		pending_repeat = -1,
 		ok = true,
 	}
+
 	for len(music) > 0 && chart.ok {
 		// The modern export compresses runs of blank cells, including before barlines.
 		if strings.has_prefix(music, "XyQ") {
@@ -242,7 +249,7 @@ parse_chart :: proc(
 			if digits > 0 {
 				if chart.pending_repeat < 0 || chart.cell_count > 0 do end_measure(&chart)
 				chart.meter = next
-				width += digits
+				width      += digits
 			}
 		case '<': width = skip_annotation(music, '>')
 		case '(': width = skip_annotation(music, ')')
@@ -261,6 +268,7 @@ parse_chart :: proc(
 		}
 		music = music[width:]
 	}
+
 	finish_repeat(&chart)
 	end_measure(&chart)
 	if !chart.ok || cache == nil do return nil, {}, false
@@ -271,19 +279,23 @@ parse_chart :: proc(
 @(private)
 index_changes :: proc(steps: []Step) -> bool {
 	first_playable := -1
+
 	for step, index in steps {
 		if step.voicings != nil {
 			first_playable = index
 			break
 		}
 	}
+
 	// Rest-only charts have no play target and do not receive a practice ID.
 	if first_playable < 0 do return false
 	next := first_playable
+
 	for index := len(steps) - 1; index >= 0; index -= 1 {
 		if steps[index].voicings != nil do next = index
 		steps[index].next_playable = next
 	}
+
 	return true
 }
 
@@ -303,15 +315,15 @@ import_song :: proc(
 	steps = apply_arrangement(steps, &export, scratch)
 	if !index_changes(steps) do return
 
-	name, name_err := strings.clone(export.title, allocator)
+	name, name_err         := strings.clone(export.title, allocator)
 	composer, composer_err := strings.clone(export.composer, allocator)
-	text, join_err := strings.concatenate([]string{export.title, "\n", export.composer}, scratch)
+	text, join_err         := strings.concatenate([]string {export.title, "\n", export.composer}, scratch)
 	if composer_err != .None || join_err != .None do return
 	search_text, search_err := search_key(text, allocator)
-	saved_steps, steps_err := slice.clone(steps, allocator)
+	saved_steps, steps_err  := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
-	_ = collections.append(catalog, Song{
-		title = name, composer = composer, search_text = search_text, steps = saved_steps,
-		meter = opening_meter, tempo = export.tempo, style_tempo = export.style_tempo, swing = export.swing,
-	})
+	_ = collections.append(catalog, Song {
+			title = name, composer = composer, search_text = search_text, steps = saved_steps,
+			meter = opening_meter, tempo = export.tempo, style_tempo = export.style_tempo, swing = export.swing,
+		})
 }

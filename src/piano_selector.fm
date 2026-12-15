@@ -5,8 +5,8 @@
 #import "trame:i18n"
 
 Voice :: struct { instrument: int, name: string }
-pianos :: [4]Voice{{3, "Steinway B"}, {0, "Yamaha C5"}, {4, "Knight upright"}, {5, "Kawai grand"}}
-other_voices :: [2]Voice{{1, "Rhodes"}, {2, "Organ"}}
+pianos :: [4]Voice {{3, "Steinway B"}, {0, "Yamaha C5"}, {4, "Knight upright"}, {5, "Kawai grand"}}
+other_voices :: [2]Voice {{1, "Rhodes"}, {2, "Organ"}}
 
 REGISTER_X :: 47
 REGISTER_WIDTH :: 228
@@ -16,6 +16,7 @@ PIANO_ROW_HEIGHT :: 26
 PIANO_POPUP_HEIGHT :: PIANO_ROW_HEIGHT * len(pianos) + 2 * PIANO_POPUP_INSET
 
 piano_key_top :: proc() -> int { return key_top() - 64 }
+
 piano_popup_top :: proc() -> int { return piano_key_top() - PIANO_POPUP_HEIGHT }
 
 select_instrument :: proc(instrument: int) {
@@ -41,14 +42,14 @@ piano_selector_key :: proc(code: int) {
 }
 
 over_piano_popup :: proc() -> bool {
-	return inside(REGISTER_X-2, piano_popup_top(), REGISTER_WIDTH+4, PIANO_POPUP_HEIGHT)
+	return inside(REGISTER_X - 2, piano_popup_top(), REGISTER_WIDTH + 4, PIANO_POPUP_HEIGHT)
 }
 
 piano_selector_pointer :: proc(pressed: bool) -> bool {
 	if p.piano_cursor != nil {
 		y := piano_popup_top() + PIANO_POPUP_INSET
-		if inside(REGISTER_X, y, REGISTER_WIDTH, len(pianos)*PIANO_ROW_HEIGHT) {
-			choice := (hover_y-y) / PIANO_ROW_HEIGHT
+		if inside(REGISTER_X, y, REGISTER_WIDTH, len(pianos) * PIANO_ROW_HEIGHT) {
+			choice := (hover_y - y) / PIANO_ROW_HEIGHT
 			if pressed { select_piano(choice) }
 			else { p.piano_cursor = choice }
 		} else if pressed && !over_piano_popup() {
@@ -58,7 +59,7 @@ piano_selector_pointer :: proc(pressed: bool) -> bool {
 		return true
 	}
 	if pressed && !(p.menu || p.licence || p.ports) &&
-	inside(REGISTER_X,piano_key_top(),PIANO_KEY_WIDTH,34) {
+	inside(REGISTER_X, piano_key_top(), PIANO_KEY_WIDTH, 34) {
 		p.piano_cursor = p.piano_choice
 		return true
 	}
@@ -66,27 +67,28 @@ piano_selector_pointer :: proc(pressed: bool) -> bool {
 }
 
 paint_piano_selector :: proc(cursor: int) {
-	x, y := REGISTER_X-2, piano_popup_top()
-	w, h := REGISTER_WIDTH+4, PIANO_POPUP_HEIGHT
-	shadow(x+1, y+5, w-2, h, 5, 13, 0x210b03ca)
-	shadow(x, y+2, w, h-1, 4, 4, 0x120803cc)
+	x, y := REGISTER_X - 2, piano_popup_top()
+	w, h := REGISTER_WIDTH + 4, PIANO_POPUP_HEIGHT
+	shadow(x + 1, y + 5, w - 2, h, 5, 13, 0x210b03ca)
+	shadow(x, y + 2, w, h - 1, 4, 4, 0x120803cc)
 	shade(x, y, w, h, 4, 0x896137ff, 0x634226ff)
-	shade(x+1, y+1, w-2, h-2, 4, 0xf6dca5ff, 0xa57948ff)
-	shade(x+3, y+3, w-6, h-6, 2, 0x432919ff, 0x1b110dff)
+	shade(x + 1, y + 1, w - 2, h - 2, 4, 0xf6dca5ff, 0xa57948ff)
+	shade(x + 3, y + 3, w - 6, h - 6, 2, 0x432919ff, 0x1b110dff)
+
 	for piano, row in pianos {
-		top := y + PIANO_POPUP_INSET + row * PIANO_ROW_HEIGHT
-		left, width := x+5, w-10
-		current := row == p.piano_choice
-		focus := row == cursor
-		face := ivory_cap(left,top,width,PIANO_ROW_HEIGHT,focus,focus)
-		color: u32 = current || focus ? 0x67302c : ink
-		inscription(left+24,face+2,15,color,i18n.tr(piano.name),.Cut)
+		top         := y + PIANO_POPUP_INSET + row * PIANO_ROW_HEIGHT
+		left, width := x + 5, w - 10
+		current     := row == p.piano_choice
+		focus       := row == cursor
+		face        := ivory_cap(left, top, width, PIANO_ROW_HEIGHT, focus, focus)
+		color: u32   = current || focus ?0x67302c: ink
+		inscription(left + 24, face + 2, 15, color, i18n.tr(piano.name), .Cut)
 		if current {
 			// A brass pin marks the selected piano independently of the focus.
-			dc := &surface.drawing
-			a, b := f32(left+12), f32(face+10)
-			draw.triangle(dc, {a-4,b}, {a,b-4}, {a+4,b}, draw.hex(0x9a6540ff))
-			draw.triangle(dc, {a-4,b}, {a,b+4}, {a+4,b}, draw.hex(0x5c3025ff))
+			dc   := &surface.drawing
+			a, b := f32(left + 12), f32(face + 10)
+			draw.triangle(dc, {a - 4, b}, {a, b - 4}, {a + 4, b}, draw.hex(0x9a6540ff))
+			draw.triangle(dc, {a - 4, b}, {a, b + 4}, {a + 4, b}, draw.hex(0x5c3025ff))
 		}
 	}
 }

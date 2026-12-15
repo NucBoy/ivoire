@@ -69,15 +69,17 @@ open_banks :: proc() -> bool {
 
 @(private)
 register_bank :: proc(file: os.File, vcsl: bool) -> bool {
-	count := vcsl ? 3 : 1
+	count := vcsl ?3: 1
 	storage: [INDEX_START + 3 * INDEX_SIZE]u8
 	header := storage[:INDEX_START + count * INDEX_SIZE]
+
 	for at := 0; at < len(header); {
 		n, read_error := os.read(file, header[at:])
 		if read_error != .None || n == 0 do return false
 		at += n
 	}
-	if string(header[:4]) != (vcsl ? "IVP4" : "IVP3") do return false
+
+	if string(header[:4]) != (vcsl ?"IVP4": "IVP3") do return false
 	size, size_error := os.file_size(file)
 	if size_error != .None || size < i64(len(header)) do return false
 
@@ -86,19 +88,20 @@ register_bank :: proc(file: os.File, vcsl: bool) -> bool {
 			for layer in 0..<20 {
 				if key + 21 > 88 && layer >= 16 && layer < 19 do continue
 				if vcsl && layer == 19 do continue
-				at := INDEX_START + instrument * INDEX_SIZE + key * KEY_SIZE + layer * ENTRY_SIZE
-				entry := transmute(^[6]i32) &header[at]
+				at    := INDEX_START + instrument * INDEX_SIZE + key * KEY_SIZE + layer * ENTRY_SIZE
+				entry := transmute(^[6]i32) & header[at]
 				start, frames := int(entry[0]), int(entry[1])
-				rate, cents := int(entry[2]), int(entry[3])
-				level, decay := int(entry[4]), int(entry[5])
+				rate, cents   := int(entry[2]), int(entry[3])
+				level, decay  := int(entry[4]), int(entry[5])
 				if start < len(header) || start % 4 != 0 || frames < 4 ||
-					rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(level) > 6000 || decay <= 0 do return false
+				rate < 30000 || rate > 64000 || abs(cents) > 400 || abs(level) > 6000 || decay <= 0 do return false
 				id := ivoire_bank_register(os.fd(file), u64(size), u64(start), u32(frames))
 				if id == 0 do return false
-				recordings[instrument + (vcsl ? 1 : 0)][key][layer] = {id, frames, rate, cents, level, decay}
+				recordings[instrument + (vcsl ?1:0)][key][layer] = {id, frames, rate, cents, level, decay}
 			}
 		}
 	}
+
 	return true
 }
 
@@ -108,7 +111,7 @@ recording :: proc "contextless" (instrument, key, layer: int) -> Recording {
 }
 
 acquire :: proc(id: u32, frame: int, wait: bool, loan: ^u32) -> [^]i16 {
-	return ivoire_bank_acquire(id, u32(frame), wait ? 1 : 0, loan)
+	return ivoire_bank_acquire(id, u32(frame), wait ?1: 0, loan)
 }
 
 release :: proc(loan: u32) {
@@ -128,7 +131,7 @@ open_bank :: proc(variable, name: string) -> (os.File, bool) {
 	defer memory.free(executable)
 	separator := strings.last_index_any(executable, EXECUTABLE_SEPARATORS)
 	if separator < 0 do return {}, false
-	bank_path, path_error := strings.join([]string{executable[:separator + 1], name}, "")
+	bank_path, path_error := strings.join([]string {executable[:separator + 1], name}, "")
 	if path_error != .None do return {}, false
 	defer memory.free(bank_path)
 	return open_file(bank_path)

@@ -22,30 +22,36 @@ read_export :: proc(path: string, allocator: Allocator) -> (string, bool) {
 	data, alloc_err := memory.allocate_bytes_non_zeroed(int(info.size), 1, allocator)
 	if alloc_err != .None do return "", false
 	done := 0
+
 	for done < len(data) {
 		n, read_err := os.read(file, data[done:])
-		done += n
+		done        += n
 		if read_err == .EOF do break
 		if read_err != .None || n == 0 do return "", false
 	}
+
 	return string(data[:done]), true
 }
 
 @(private)
 skip_space :: proc "contextless" (html: string, start: int) -> int {
 	at := start
+
 	for at < len(html) && strings.is_ascii_space(html[at]) {
 		at += 1
 	}
+
 	return at
 }
 
 @(private)
 tag_name_end :: proc "contextless" (html: string, start: int) -> int {
 	at := start
+
 	for at < len(html) && !strings.is_ascii_space(html[at]) && html[at] != '=' && html[at] != '>' && html[at] != '/' {
 		at += 1
 	}
+
 	return at
 }
 
@@ -59,16 +65,19 @@ attribute_value :: proc "contextless" (html: string, start: int) -> (value: stri
 		return html[start + 1:start + 1 + end], start + 2 + end
 	}
 	end := start
+
 	for end < len(html) && !strings.is_ascii_space(html[end]) && html[end] != '>' {
 		end += 1
 	}
+
 	return html[start:end], end
 }
 
 @(private)
 read_tag :: proc "contextless" (html: string, start: int) -> (name, href: string, next: int) {
-	at := tag_name_end(html, start)
+	at  := tag_name_end(html, start)
 	name = html[start:at]
+
 	for at < len(html) {
 		at = skip_space(html, at)
 		if at == len(html) do break
@@ -79,18 +88,20 @@ read_tag :: proc "contextless" (html: string, start: int) -> (name, href: string
 			continue
 		}
 		key := html[at:key_end]
-		at = skip_space(html, key_end)
+		at   = skip_space(html, key_end)
 		if at == len(html) || html[at] != '=' do continue
 		value: string
 		value, at = attribute_value(html, skip_space(html, at + 1))
 		if href == "" && strings.ascii_equal_fold(key, "href") do href = value
 	}
+
 	return "", "", len(html)
 }
 
 @(private)
 skip_raw_text :: proc "contextless" (html, name: string, start: int) -> int {
 	at := start
+
 	for at + len(name) + 2 < len(html) {
 		if html[at] == '<' && html[at + 1] == '/' &&
 		strings.ascii_equal_fold(html[at + 2:at + 2 + len(name)], name) {
@@ -99,6 +110,7 @@ skip_raw_text :: proc "contextless" (html, name: string, start: int) -> int {
 		}
 		at += 1
 	}
+
 	return len(html)
 }
 
@@ -113,10 +125,10 @@ html_entity :: proc "contextless" (name: string) -> (rune, bool) {
 	}
 	if !strings.has_prefix(name, "#") do return 0, false
 	digits := name[1:]
-	base := 10
+	base   := 10
 	if strings.has_prefix(digits, "x") || strings.has_prefix(digits, "X") {
 		digits = digits[1:]
-		base = 16
+		base   = 16
 	}
 	code, ok := strconv.parse_int(digits, base)
 	if !ok || code <= 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff) do return 0, false
@@ -129,31 +141,34 @@ decode_html_attribute :: proc(value: string, allocator: Allocator) -> string {
 	buffer, err := memory.allocate_bytes_non_zeroed(len(value), 1, allocator)
 	if err != .None do return ""
 	written := 0
-	at := 0
+	at      := 0
+
 	for at < len(value) {
 		if value[at] == '&' {
 			entity := value[at + 1:min(at + 12, len(value))]
-			end := strings.index_byte(entity, ';')
+			end    := strings.index_byte(entity, ';')
 			if end >= 0 {
 				code, ok := html_entity(entity[:end])
 				if ok {
 					width, _ := utf8.encode_rune_into(buffer[written:], u32(code))
-					written += width
-					at += end + 2
+					written  += width
+					at       += end + 2
 					continue
 				}
 			}
 		}
 		buffer[written] = value[at]
-		written += 1
+		written        += 1
 		at += 1
 	}
+
 	return string(buffer[:written])
 }
 
 @(private)
 next_export :: proc(html: string, cursor: ^int, scratch: Allocator) -> (string, string, bool) {
 	at := cursor^
+
 	for at < len(html) {
 		tag := strings.index_byte(html[at:], '<')
 		if tag < 0 do break
@@ -181,6 +196,7 @@ next_export :: proc(html: string, cursor: ^int, scratch: Allocator) -> (string, 
 			return decoded[:end], strings.trim_space(decoded[end + 3:]), true
 		}
 	}
+
 	return "", "", false
 }
 
@@ -189,27 +205,30 @@ Song_Export :: struct {
 	title, composer, music: string,
 	meter: Meter,
 	tempo, style_tempo: int,
-	scrambled, swing: bool,
+	scrambled, swing:   bool,
 }
 
 @(private)
 split_song :: proc(text: string) -> Song_Export {
 	fields: [16]string
 	part, rest, more := strings.cut_byte(text, '=')
-	field_count := 0
+	field_count      := 0
+
 	for field_count < len(fields) {
 		fields[field_count] = part
-		field_count += 1
+		field_count        += 1
 		if !more do break
 		part, rest, more = strings.cut_byte(rest, '=')
 	}
+
 	title := strings.trim_space(fields[0])
 	if title == "" || field_count < 6 do return {}
-	export := Song_Export{title = title, composer = strings.trim_space(fields[1]), meter = {4, 4}}
+	export := Song_Export {title = title, composer = strings.trim_space(fields[1]), meter = {4, 4}}
+
 	for index in 4..<field_count {
 		field := fields[index]
 		if strings.has_prefix(field, MUSIC_PREFIX) {
-			export.music = field[len(MUSIC_PREFIX):]
+			export.music     = field[len(MUSIC_PREFIX):]
 			export.scrambled = true
 			// Playback tempo precedes the final repeat count. The backing style can be empty or absent.
 			if field_count - index >= 3 {
@@ -230,13 +249,14 @@ split_song :: proc(text: string) -> Song_Export {
 			return export
 		}
 	}
+
 	if field_count == 6 {
 		meter_field := strings.trim_space(fields[4])
 		numeric, ok := strconv.parse_int(meter_field, 10)
 		if meter_field == "n" || (ok && numeric > 0) {
-			export.music = fields[5]
+			export.music       = fields[5]
 			export.style_tempo = suggested_tempo(fields[2])
-			export.swing = swing_style(fields[2])
+			export.swing       = swing_style(fields[2])
 			if meter, width := read_meter(meter_field); width > 0 && width == len(meter_field) do export.meter = meter
 			return export
 		}
@@ -257,33 +277,38 @@ unscramble :: proc(music: string, allocator: Allocator) -> string {
 	if len(music) < 52 do return music
 	raw, err := memory.allocate_bytes_non_zeroed(len(music), 1, allocator)
 	if err != .None do return ""
-	at := 0
+	at      := 0
 	written := 0
+
 	// Chart positions count UTF-8 characters, but the result keeps their bytes.
 	for len(music) - at >= 52 {
 		start := at
 		offsets: [51]int
+
 		for i in 0..<50 {
 			offsets[i] = at
-			_, width := utf8.decode_rune(music[at:])
-			at += width
+			_, width  := utf8.decode_rune(music[at:])
+			at        += width
 			if at >= len(music) do break
 		}
+
 		if at >= len(music) {
 			at = start
 			break
 		}
-		offsets[50] = at
+		offsets[50]    = at
 		_, next_width := utf8.decode_rune(music[at:])
 		if at + next_width == len(music) {
 			at = start
 			break
 		}
+
 		for i in 0..<50 {
-			from := mirror_position(i)
+			from    := mirror_position(i)
 			written += copy(raw[written:], music[offsets[from]:offsets[from + 1]])
 		}
 	}
+
 	_ = copy(raw[written:], music[at:])
 	return string(raw)
 }

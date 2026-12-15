@@ -11,7 +11,7 @@ open_file :: proc(path: string) -> (os.File, bool) {
 	file, open_error := os.open(path, {.Read, .Non_Blocking})
 	if open_error != .None do return {}, false
 
-	info, stat_error := os.fstat(file, Allocator{})
+	info, stat_error := os.fstat(file, Allocator {})
 	if stat_error == .None && info.type == .Regular && info.size > 0 do return file, true
 	_ = os.close(file)
 	return {}, false

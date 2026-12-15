@@ -10,14 +10,14 @@ PORT_TYPE :: u32((1 << 1) | (1 << 20))
 ADDRESS_UNKNOWN :: 253
 ADDRESS_SUBSCRIBERS :: 254
 DIRECT_QUEUE :: 253
-SUBSCRIBERS :: Address{ADDRESS_SUBSCRIBERS, ADDRESS_UNKNOWN}
+SUBSCRIBERS :: Address {ADDRESS_SUBSCRIBERS, ADDRESS_UNKNOWN}
 SUSTAIN :: 64
 ALL_SOUND_OFF :: 120
 ALL_NOTES_OFF :: 123
 
 Kind :: enum u8 {
-	Note_On = 6,
-	Note_Off = 7,
+	Note_On    = 6,
+	Note_Off   = 7,
 	Controller = 10,
 	Port_Unsubscribed = 67,
 }
@@ -32,9 +32,9 @@ Packet :: struct {
 	time: [2]u32,
 	source, destination: Address,
 	// The first four bytes also hold the channel and note data for note events.
-	bytes: [4]u8,
+	bytes:     [4]u8,
 	parameter: u32,
-	value: i32,
+	value:     i32,
 }
 
 #assert(size_of(Packet) == 28)
@@ -50,36 +50,36 @@ Output :: #type proc "c" (rawptr, ^Packet) -> i32
 Descriptors :: #type proc "c" (rawptr, ^linux.Poll_Fd, u32, i16) -> i32
 
 Sequencer :: struct {
-	library: dynlib.Library,
-	handle: rawptr,
-	close: Close,
+	library:     dynlib.Library,
+	handle:      rawptr,
+	close:       Close,
 	create_port: Port,
-	input: Input,
-	output: Output,
-	poll: [1]linux.Poll_Fd,
-	client: u8,
+	input:       Input,
+	output:      Output,
+	poll:        [1]linux.Poll_Fd,
+	client:      u8,
 }
 
 open :: proc(name: cstring) -> (seq: Sequencer, ok: bool) {
 	library, loaded := dynlib.load_library("libasound.so.2")
 	if !loaded do return {}, false
 	defer if !ok do _ = dynlib.unload_library(library)
-	open_address, _ := dynlib.symbol_address(library, "snd_seq_open")
-	close_address, _ := dynlib.symbol_address(library, "snd_seq_close")
-	name_address, _ := dynlib.symbol_address(library, "snd_seq_set_client_name")
-	id_address, _ := dynlib.symbol_address(library, "snd_seq_client_id")
-	port_address, _ := dynlib.symbol_address(library, "snd_seq_create_simple_port")
-	input_address, _ := dynlib.symbol_address(library, "snd_seq_event_input")
+	open_address, _   := dynlib.symbol_address(library, "snd_seq_open")
+	close_address, _  := dynlib.symbol_address(library, "snd_seq_close")
+	name_address, _   := dynlib.symbol_address(library, "snd_seq_set_client_name")
+	id_address, _     := dynlib.symbol_address(library, "snd_seq_client_id")
+	port_address, _   := dynlib.symbol_address(library, "snd_seq_create_simple_port")
+	input_address, _  := dynlib.symbol_address(library, "snd_seq_event_input")
 	output_address, _ := dynlib.symbol_address(library, "snd_seq_event_output_direct")
-	poll_address, _ := dynlib.symbol_address(library, "snd_seq_poll_descriptors")
+	poll_address, _   := dynlib.symbol_address(library, "snd_seq_poll_descriptors")
 	if open_address == nil || close_address == nil || name_address == nil || id_address == nil ||
 	port_address == nil || input_address == nil || output_address == nil || poll_address == nil {
 		return {}, false
 	}
-	open_handle := transmute(Open) open_address
+	open_handle  := transmute(Open) open_address
 	close_handle := transmute(Close) close_address
-	set_name := transmute(Name) name_address
-	get_id := transmute(Client_ID) id_address
+	set_name     := transmute(Name) name_address
+	get_id       := transmute(Client_ID) id_address
 	poll_descriptors := transmute(Descriptors) poll_address
 	handle: rawptr
 	duplex :: 3
@@ -89,22 +89,22 @@ open :: proc(name: cstring) -> (seq: Sequencer, ok: bool) {
 	if set_name(handle, name) < 0 do return {}, false
 	client := get_id(handle)
 	if client < 0 || client > 255 do return {}, false
-	result := Sequencer{
-		library = library,
-		handle = handle,
-		close = close_handle,
+	result := Sequencer {
+		library     = library,
+		handle      = handle,
+		close       = close_handle,
 		create_port = transmute(Port) port_address,
-		input = transmute(Input) input_address,
-		output = transmute(Output) output_address,
-		client = u8(client),
+		input       = transmute(Input) input_address,
+		output      = transmute(Output) output_address,
+		client      = u8(client),
 	}
 	if poll_descriptors(handle, &result.poll[0], 1, linux.POLLIN) != 1 do return {}, false
 	return result, true
 }
 
 close :: proc(seq: ^Sequencer) {
-	_ = seq.close(seq.handle)
-	_ = dynlib.unload_library(seq.library)
+	_    = seq.close(seq.handle)
+	_    = dynlib.unload_library(seq.library)
 	seq^ = {}
 }
 
@@ -130,7 +130,7 @@ decode :: proc(packet: ^Packet) -> (event: internal.Event, ok: bool) {
 	if channel >= 16 do return {}, false
 	switch packet.kind {
 	case .Note_On, .Note_Off:
-		note := int(packet.bytes[1])
+		note     := int(packet.bytes[1])
 		velocity := int(packet.bytes[2]) if packet.kind == .Note_On else 0
 		if note >= 128 || velocity >= 128 do return {}, false
 		return {channel, note, velocity}, true

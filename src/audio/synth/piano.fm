@@ -12,18 +12,18 @@ KAWAI :: 5
 Piano_Playback :: struct {
 	recording: u32,
 	position, step, gain: f64,
-	frames, decay: int,
+	frames, decay:        int,
 }
 
 @(private)
 Piano_Reader :: struct {
-	data: [^]i16,
-	loan: u32,
+	data:       [^]i16,
+	loan:       u32,
 	start, end: int,
 }
 
 @(private)
-STRIKES :: [16]int{26,32,37,42,47,52,58,64,71,79,87,95,103,111,119,127}
+STRIKES :: [16]int {26, 32, 37, 42, 47, 52, 58, 64, 71, 79, 87, 95, 103, 111, 119, 127}
 
 open_piano :: proc() -> bool {
 	return bank.open()
@@ -33,8 +33,8 @@ open_piano :: proc() -> bool {
 // The recording rate encodes part of the tuning, even at the root key.
 @(private)
 take :: proc(instrument, note, layer: int) -> Piano_Playback {
-	key := clamp(note, 21, 108)
-	index := instrument == YAMAHA ? 0 : instrument - STEINWAY + 1
+	key       := clamp(note, 21, 108)
+	index     := instrument == YAMAHA ?0: instrument - STEINWAY + 1
 	recording := bank.recording(index, key, layer)
 	if recording.id == 0 do return {}
 	pitch := f64(note - key) / 12 + f64(recording.cents) / 1200
@@ -49,28 +49,29 @@ strike :: proc(instrument, note, velocity: int) -> Piano_Playback {
 	for ceiling, layer in STRIKES {
 		if velocity <= ceiling do return take(instrument, note, layer)
 	}
+
 	return {}
 }
 
 @(private)
 cubic :: proc(data: [^]i16, at: int, t: f32) -> f32 {
-	a,b,c,d := f32(data[at-2]),f32(data[at]),f32(data[at+2]),f32(data[at+4])
-	return b + 0.5*t*((c-a)+t*((2*a-5*b+4*c-d)+t*(3*(b-c)+d-a)))
+	a, b, c, d := f32(data[at - 2]), f32(data[at]), f32(data[at + 2]), f32(data[at + 4])
+	return b + 0.5 * t * ((c - a) + t * ((2 * a - 5 * b + 4 * c - d) + t * (3 * (b - c) + d - a)))
 }
 
 @(private)
 read_piano :: proc(p: ^Piano_Playback, reader: ^Piano_Reader, wait: bool) -> Stereo_Frame {
-	if p.position >= f64(p.frames-2) do return {}
+	if p.position >= f64(p.frames - 2) do return {}
 	index := int(p.position)
-	t := f32(p.position-f64(index))
-	scale := f32(min(1.0,(f64(p.frames-2)-p.position)/192)) / 32768
+	t     := f32(p.position - f64(index))
+	scale := f32(min(1.0, (f64(p.frames - 2) - p.position) / 192)) / 32768
 	p.position += p.step
-	leftmost := index - 1
+	leftmost   := index - 1
 	if leftmost >= reader.end {
 		bank.release(reader.loan)
-		reader.data = bank.acquire(p.recording, leftmost, wait, &reader.loan)
+		reader.data  = bank.acquire(p.recording, leftmost, wait, &reader.loan)
 		reader.start = leftmost / bank.PAGE_FRAMES * bank.PAGE_FRAMES
-		reader.end = reader.start + bank.PAGE_FRAMES
+		reader.end   = reader.start + bank.PAGE_FRAMES
 	}
 	if reader.data == nil do return {}
 	at := (index - reader.start) * 2
@@ -85,30 +86,32 @@ close_reader :: proc(reader: Piano_Reader) {
 @(private)
 Release :: struct {
 	sound: Piano_Playback,
-	gain: f32,
+	gain:  f32,
 }
 
 @(private)
 start_release :: proc(voice: ^Voice, layer: int) -> Release {
-	sound := take(voice.instrument,voice.note,layer)
+	sound   := take(voice.instrument, voice.note, layer)
 	seconds := voice.piano.position / (voice.piano.step * SAMPLE_RATE)
-	level := sound.gain * voice.level * math.pow_f64(10,-seconds*f64(sound.decay)/20)
-	return {sound,f32(level)}
+	level   := sound.gain * voice.level * math.pow_f64(10, -seconds * f64(sound.decay) / 20)
+	return {sound, f32(level)}
 }
 
 @(private)
 mix_release :: proc(release: ^Release, output: []Stereo_Frame, wait: bool) {
 	if release.gain < SILENT_GAIN do return
 	reader: Piano_Reader
+
 	for &frame in output {
-		if release.sound.position >= f64(release.sound.frames-2) {
+		if release.sound.position >= f64(release.sound.frames - 2) {
 			release.gain = 0
 			break
 		}
-		fade := min(1.0,f32(release.sound.position-1)/96)
-		wave := read_piano(&release.sound, &reader, wait)
-		frame.left += wave.left * release.gain * fade
+		fade        := min(1.0, f32(release.sound.position - 1) / 96)
+		wave        := read_piano(&release.sound, &reader, wait)
+		frame.left  += wave.left * release.gain * fade
 		frame.right += wave.right * release.gain * fade
 	}
+
 	close_reader(reader)
 }

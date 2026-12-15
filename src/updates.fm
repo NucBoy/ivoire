@@ -14,25 +14,25 @@
 #import "product"
 
 updates: struct {
-	updater: ^update.Updater,
-	window: ^platform.Window,
-	prefs: ^config.Prefs,
+	updater:   ^update.Updater,
+	window:    ^platform.Window,
+	prefs:     ^config.Prefs,
 	automatic: bool,
-	serial: int,
-	restart: string,
+	serial:    int,
+	restart:   string,
 }
 
 updates_defaults :: proc(d: ^prefs_page.Standard_Defaults) {
-	d.update_auto = false
+	d.update_auto     = false
 	d.update_base_url = product.UPDATE_FOLDER
 }
 
 updates_register :: proc(prefs: ^config.Prefs) {
 	// Portable archives have no setup manifest. Only the check can run unattended.
-	def := &config.entry(prefs, config.ref_of(prefs, prefs_page.UPDATE_AUTO_PREF)).def
+	def      := &config.entry(prefs, config.ref_of(prefs, prefs_page.UPDATE_AUTO_PREF)).def
 	def.title = i18n.later("Check for updates automatically")
 	def.description = i18n.later("Check the stable channel daily. You choose when to install an update.")
-	def.program = ""
+	def.program     = ""
 }
 
 updates_status :: proc(user: rawptr, name: string) -> string {
@@ -44,7 +44,7 @@ updates_status :: proc(user: rawptr, name: string) -> string {
 
 updates_options :: proc(o: ^prefs_page.Page_Options) {
 	o.version = "Ivoire " + product.VERSION
-	o.status = updates_status
+	o.status  = updates_status
 	o.updater = updates.updater
 	if o.updater == nil { return }
 	o.restart = proc(user: rawptr) {
@@ -60,11 +60,11 @@ updates_init :: proc(window: ^platform.Window, state: ^ui.State, prefs: ^config.
 	folder, _ := prefs_page.update_source(prefs)
 	updates.window, updates.prefs = window, prefs
 	updates.updater = update.updater_start({
-		product = product.UPDATE, current = product.VERSION, channel = product.UPDATE_CHANNEL,
-		folder = folder != "" ? folder : product.UPDATE_FOLDER,
-		user_agent = "ivoire/" + product.VERSION,
-		news = proc(user: rawptr) { platform.wake((^platform.Window)(user)) }, user = window,
-	})
+			product = product.UPDATE, current = product.VERSION, channel = product.UPDATE_CHANNEL,
+			folder     = folder != "" ?folder: product.UPDATE_FOLDER,
+			user_agent = "ivoire/" + product.VERSION,
+			news = proc(user: rawptr) { platform.wake((^platform.Window)(user)) }, user = window,
+		})
 	_ = updates_poll()
 }
 
@@ -73,7 +73,7 @@ updates_poll :: proc() -> bool {
 	automatic := config.bool_of(updates.prefs, prefs_page.UPDATE_AUTO_PREF)
 	if automatic != updates.automatic {
 		updates.automatic = automatic
-		update.set_auto(updates.updater, automatic ? .Check : .Off)
+		update.set_auto(updates.updater, automatic ? .Check: .Off)
 	}
 	serial := update.status(updates.updater).serial
 	if serial == updates.serial { return false }
@@ -97,32 +97,32 @@ updates_restart :: proc() {
 }
 
 #if #config(TEST, false) {
-@(test)
-updates_managed :: proc(t: ^testing.T) {
-	prefs := config.prefs_make()
-	defer config.prefs_destroy(&prefs)
-	defaults := prefs_page.STANDARD_DEFAULTS
-	updates_defaults(&defaults)
-	prefs_page.standard_register(&prefs, {.Update}, defaults, context.temp_allocator)
-	updates_register(&prefs)
-	testing.expect(t, !config.bool_of(&prefs, prefs_page.UPDATE_AUTO_PREF))
-	testing.expect(t, config.set_from_string(&prefs, prefs_page.UPDATE_AUTO_PREF, "true", .User) == .None)
-	if product.DEVELOPMENT || product.UPDATE.public_key == "" {
-		updates_init(nil, nil, &prefs)
-		testing.expect(t, updates.updater == nil && updates_status(nil, prefs_page.UPDATE_AUTO_PREF) != "")
-		updates_destroy()
+	@(test)
+	updates_managed :: proc(t: ^testing.T) {
+		prefs := config.prefs_make()
+		defer config.prefs_destroy(&prefs)
+		defaults := prefs_page.STANDARD_DEFAULTS
+		updates_defaults(&defaults)
+		prefs_page.standard_register(&prefs, {.Update}, defaults, context.temp_allocator)
+		updates_register(&prefs)
+		testing.expect(t, !config.bool_of(&prefs, prefs_page.UPDATE_AUTO_PREF))
+		testing.expect(t, config.set_from_string(&prefs, prefs_page.UPDATE_AUTO_PREF, "true", .User) == .None)
+		if product.DEVELOPMENT || product.UPDATE.public_key == "" {
+			updates_init(nil, nil, &prefs)
+			testing.expect(t, updates.updater == nil && updates_status(nil, prefs_page.UPDATE_AUTO_PREF) != "")
+			updates_destroy()
+		}
+		updates.prefs   = &prefs
+		updates.updater = update.updater_start({product = product.UPDATE, exe = "/nix/store/test/bin/ivoire"})
+		defer updates_destroy()
+		_ = updates_poll()
+		testing.expect(t, updates.updater.auto == .Check)
+		update.check_now(updates.updater)
+		update.install_now(updates.updater)
+		testing.expect(t, updates_poll() && !updates_poll())
+		testing.expect(t, update.status(updates.updater).phase == .Managed)
+		testing.expect(t, config.set_from_string(&prefs, prefs_page.UPDATE_AUTO_PREF, "false", .User) == .None)
+		_ = updates_poll()
+		testing.expect(t, updates.updater.auto == .Off)
 	}
-	updates.prefs = &prefs
-	updates.updater = update.updater_start({product = product.UPDATE, exe = "/nix/store/test/bin/ivoire"})
-	defer updates_destroy()
-	_ = updates_poll()
-	testing.expect(t, updates.updater.auto == .Check)
-	update.check_now(updates.updater)
-	update.install_now(updates.updater)
-	testing.expect(t, updates_poll() && !updates_poll())
-	testing.expect(t, update.status(updates.updater).phase == .Managed)
-	testing.expect(t, config.set_from_string(&prefs, prefs_page.UPDATE_AUTO_PREF, "false", .User) == .None)
-	_ = updates_poll()
-	testing.expect(t, updates.updater.auto == .Off)
-}
 }

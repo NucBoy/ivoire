@@ -75,6 +75,7 @@ start :: proc() {
 stop :: proc() {
 	set_metronome(0)
 	silence()
+
 	for {
 		state := lifecycle.load(.Acquire)
 		if state == .Idle || state == .Stopping do return
@@ -115,10 +116,10 @@ send_note :: proc(note, velocity: int) {
 	if note < 0 || note >= synth.MIDI_NOTES do return
 	state := lifecycle.load(.Acquire)
 	if state != .Starting && state != .Running && state != .Restarting do return
-	command := Command{
+	command := Command {
 		generation = demo_generation.load(.Relaxed),
-		note = u8(note),
-		velocity = u8(velocity),
+		note       = u8(note),
+		velocity   = u8(velocity),
 		instrument = u8(current_instrument.load(.Acquire)),
 	}
 	if !sync.spsc_try_push(&commands, command) {
@@ -134,6 +135,7 @@ apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_genera
 		synth.clear_voices(mixer)
 		last_generation^ = active_generation
 	}
+
 	for _ in 0..<sync.spsc_count(&commands) {
 		command, received := sync.spsc_try_pop(&commands)
 		if !received do break
@@ -149,6 +151,7 @@ apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_genera
 			synth.start_voice(mixer, int(command.note), int(command.velocity), int(command.instrument))
 		}
 	}
+
 	return cleared
 }
 
@@ -162,9 +165,10 @@ run_worker :: proc() {
 				close_stream(&stream)
 			}
 		}
+
 		for {
 			state := lifecycle.load(.Acquire)
-			next := Lifecycle.Idle
+			next  := Lifecycle.Idle
 			if state == .Restarting do next = .Starting
 			_, changed := lifecycle.compare_exchange(state, next, .Acq_Rel, .Acquire)
 			if !changed do continue
@@ -187,21 +191,22 @@ play_stream :: proc(stream: ^Audio_Stream) {
 	demonstration: Demo_Render
 	defer if demonstration.state.request.midi_output { midi.cancel_demo(demonstration.midi_generation) }
 	last_generation := demo_generation.load(.Acquire)
+
 	for lifecycle.load(.Acquire) == .Running {
 		if !wait_stream(stream) || lifecycle.load(.Acquire) != .Running do return
 		cleared := apply_commands(&mixer, &last_generation, demo_generation.load(.Acquire))
 		update_demo(&demonstration, last_generation)
 		request := metronome_request.load(.Acquire)
-		run := request >> 25
-		bpm := int(request & 0xfff)
+		run     := request >> 25
+		bpm     := int(request & 0xfff)
 		enabled := request & (1 << 24) != 0
 		// During practice, keep the queued frames so a chord change cannot drop part of a beat.
 		if cleared && (!enabled || demonstration.cancelled) && !flush_stream(stream) do return
 		if run != last_run || demonstration.cancelled {
-			clock = {}
+			clock    = {}
 			last_run = run
 		}
-		volume := int(current_volume.load(.Relaxed))
+		volume     := int(current_volume.load(.Relaxed))
 		mixer.pedal = pedal_down.load(.Acquire)
 		if demonstration.state.active {
 			render_demo(&demonstration, &mixer, &clock, &click, samples[:], bpm, volume, enabled)

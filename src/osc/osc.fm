@@ -19,7 +19,7 @@ CHECK_INTERVAL :: 20 * temporal.Millisecond
 @(private)
 Queued_Event :: struct {
 	request: u64,
-	event: Event,
+	event:   Event,
 }
 
 @(private)
@@ -60,7 +60,7 @@ start :: proc() {
 	overflow.store(false, .Relaxed)
 	observed_request = 0
 	observed_failure = false
-	queue, _ = sync.spsc_make(storage[:])
+	queue, _         = sync.spsc_make(storage[:])
 	worker = threads.create_and_start(receive_worker, name = "ivoire-osc")
 }
 
@@ -89,7 +89,7 @@ failed :: proc() -> bool {
 read :: proc() -> (event: Event, ok: bool) {
 	current := request.load(.Acquire)
 	failure := failed()
-	reset := (current >= 2 && current != observed_request) || (failure && !observed_failure)
+	reset   := (current >= 2 && current != observed_request) || (failure && !observed_failure)
 	observed_request = current
 	observed_failure = failure
 
@@ -99,6 +99,7 @@ read :: proc() -> (event: Event, ok: bool) {
 			_, received := sync.spsc_try_pop(&queue)
 			if !received do break
 		}
+
 		overflow.store(false, .Release)
 		reset = true
 	}
@@ -109,12 +110,14 @@ read :: proc() -> (event: Event, ok: bool) {
 		if !received do break
 		if queued.request == current && available() do return queued.event, true
 	}
+
 	return {}, false
 }
 
 @(private)
 receive_worker :: proc() {
 	handled: u64
+
 	for !stopping.load(.Acquire) {
 		current := request.load(.Acquire)
 		if current & 1 != 0 && current != handled {
@@ -142,6 +145,7 @@ receive :: proc(current: u64) {
 
 	// Fit every IPv4 UDP payload so truncation cannot hide trailing bytes.
 	data: [65507]u8
+
 	for !stopping.load(.Acquire) && request.load(.Acquire) == current {
 		length, _, receive_error := socket.udp_recv_from(listener, data[:])
 		if receive_error == .Timed_Out || receive_error == .Would_Block do continue

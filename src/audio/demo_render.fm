@@ -10,51 +10,51 @@
 
 @(private)
 Demo_Mark :: struct {
-	frame: int,
-	events: demo.Events,
+	frame:    int,
+	events:   demo.Events,
 	position: Demo_Position,
 }
 
 @(private)
 Demo_Timed_Position :: struct {
-	at: i64,
+	at:       i64,
 	position: Demo_Position,
 }
 
 @(private)
 Demo_Render :: struct {
 	state: demo.State,
-	id, midi_generation: u64,
+	id, midi_generation:     u64,
 	click_frame, click_beat: int,
-	marks: [BLOCK_FRAMES]Demo_Mark,
-	mark_count: int,
-	pending: [256]Demo_Timed_Position,
+	marks:       [BLOCK_FRAMES]Demo_Mark,
+	mark_count:  int,
+	pending:     [256]Demo_Timed_Position,
 	read, write: int,
-	audible: Demo_Position,
-	cancelled: bool,
+	audible:     Demo_Position,
+	cancelled:   bool,
 }
 
 @(private)
 update_demo :: proc(playback: ^Demo_Render, active: u64) {
 	command := get_demo(&demo_commands)
 	playback.mark_count = 0
-	playback.cancelled = false
+	playback.cancelled  = false
 	if playback.id == active do return
-	playback.cancelled = playback.state.active || playback.audible.active
+	playback.cancelled    = playback.state.active || playback.audible.active
 	playback.state.active = false
-	playback.read = playback.write
-	playback.audible = {}
+	playback.read         = playback.write
+	playback.audible      = {}
 	if command.generation == active && command.request.count > 0 {
 		playback.id = active
 		playback.midi_generation = command.midi_generation
-		playback.click_frame = metronome.CLICK_FRAMES
+		playback.click_frame     = metronome.CLICK_FRAMES
 		demo.start(&playback.state, command.request)
 	}
 }
 
 @(private)
 render_demo :: proc(playback: ^Demo_Render, mixer: ^synth.Synth, practice_clock: ^metronome.Clock, click: ^metronome.Wood_Click,
-		samples: []synth.Stereo_Frame, bpm, volume: int, enabled: bool) {
+	samples: []synth.Stereo_Frame, bpm, volume: int, enabled: bool) {
 	state := &playback.state
 	// Acquire a short read section independently of device I/O.
 	demo_reading.store(true, .Seq_Cst)
@@ -64,14 +64,16 @@ render_demo :: proc(playback: ^Demo_Render, mixer: ^synth.Synth, practice_clock:
 		return
 	}
 	if !enabled { playback.click_frame = metronome.CLICK_FRAMES }
+
 	for frame := 0; frame < len(samples); {
 		step, active := state.step, state.active
 		events, span := demo.advance(state, bpm, len(samples) - frame)
 		if events.click > 0 && enabled {
 			playback.click_frame = 0
-			playback.click_beat = events.click
+			playback.click_beat  = events.click
 		}
 		instrument := int(current_instrument.load(.Acquire))
+
 		for event in events.notes[:events.count] {
 			if event.velocity == 0 {
 				synth.release_voice(mixer, event.pitch)
@@ -79,11 +81,12 @@ render_demo :: proc(playback: ^Demo_Render, mixer: ^synth.Synth, practice_clock:
 				synth.start_voice(mixer, event.pitch, event.velocity, instrument)
 			}
 		}
+
 		if events.count > 0 || events.click != 0 || step != state.step || active != state.active {
 			playback.marks[playback.mark_count] = {frame, events, {
-				generation = playback.id, step = state.step, beat = state.beat,
-				playing_melody = state.playing_melody, active = state.active, notes = state.notes,
-			}}
+					generation = playback.id, step = state.step, beat = state.beat,
+					playing_melody = state.playing_melody, active = state.active, notes = state.notes,
+				}}
 			playback.mark_count += 1
 		}
 		part := samples[frame:frame + span]
@@ -107,11 +110,12 @@ submit_demo :: proc(playback: ^Demo_Render, stream: ^Audio_Stream) {
 	now := i64(temporal.monotonic_now())
 	if playback.mark_count != 0 {
 		first := now + delay - block_offset_ns(BLOCK_FRAMES)
+
 		for mark in playback.marks[:playback.mark_count] {
 			at := max(now, first + block_offset_ns(mark.frame))
 			if playback.read != playback.write {
 				last := (playback.write + len(playback.pending) - 1) % len(playback.pending)
-				at = max(at, playback.pending[last].at)
+				at    = max(at, playback.pending[last].at)
 			}
 			if playback.state.request.midi_output {
 				for event in mark.events.notes[:mark.events.count] {
@@ -125,11 +129,13 @@ submit_demo :: proc(playback: ^Demo_Render, stream: ^Audio_Stream) {
 		}
 	}
 	updated := false
+
 	for playback.read != playback.write && playback.pending[playback.read].at <= now {
 		playback.audible = playback.pending[playback.read].position
-		playback.read = (playback.read + 1) % len(playback.pending)
+		playback.read    = (playback.read + 1) % len(playback.pending)
 		updated = true
 	}
+
 	if updated { put_demo(&demo_positions, playback.audible) }
 }
 

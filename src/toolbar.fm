@@ -9,148 +9,148 @@ DIAL_WIDTH :: 110
 FEEDBACK_WIDTH :: 116
 
 toolbar :: proc(w: int) {
-	y := key_top()-92
-	span := w-40
-	draw.image(&surface.drawing,walnut,box(20,y,span,77),box(8,215,1008,76))
-	shade(20,y,span,77,0,0x2313084a,0x210e0763)
-	shade(20,y,span,9,0,0x1007029e,0x10070200)
-	shade(20,y+67,span,10,0,0x180b0400,0x180b0499)
-	shade(20,y,12,76,0,0x110702a6,0x11070200,true)
-	shade(w-32,y,12,76,0,0x11070200,0x110702a6,true)
+	y    := key_top() - 92
+	span := w - 40
+	draw.image(&surface.drawing, walnut, box(20, y, span, 77), box(8, 215, 1008, 76))
+	shade(20, y, span, 77, 0, 0x2313084a, 0x210e0763)
+	shade(20, y, span, 9, 0, 0x1007029e, 0x10070200)
+	shade(20, y + 67, span, 10, 0, 0x180b0400, 0x180b0499)
+	shade(20, y, 12, 76, 0, 0x110702a6, 0x11070200, true)
+	shade(w - 32, y, 12, 76, 0, 0x11070200, 0x110702a6, true)
 	margin :: 31
 	register_width :: 260
 	right_width :: 294
-	left := margin+register_width
-	right := w-margin-right_width
-	switch_plate(margin,y+8,register_width,i18n.tr("REGISTER"))
-	voice_register(y+14)
+	left  := margin + register_width
+	right := w - margin - right_width
+	switch_plate(margin, y + 8, register_width, i18n.tr("REGISTER"))
+	voice_register(y + 14)
 	// Distribute spare space around the three columns, not between individual labels.
-	mid := (left+right)/2
-	gap := (right-left-2*DIAL_WIDTH-FEEDBACK_WIDTH)/4
-	offset := min(204,(DIAL_WIDTH+FEEDBACK_WIDTH)/2+gap)
-	if p.free { offset = max(121,offset) }
-	dial(mid-offset,y,.Volume)
-	dial(mid+offset,y,.Tempo)
+	mid    := (left + right) / 2
+	gap    := (right - left - 2 * DIAL_WIDTH - FEEDBACK_WIDTH) / 4
+	offset := min(204, (DIAL_WIDTH + FEEDBACK_WIDTH) / 2 + gap)
+	if p.free { offset = max(121, offset) }
+	dial(mid - offset, y, .Volume)
+	dial(mid + offset, y, .Tempo)
 	if p.free {
-		switch_plate(right,y+11,right_width)
-		adjust(mid-83,y+22,166,fmt.temp("Octave {}",p.octave),.Octave,1)
-		sustain_switch(right+80,y+16)
+		switch_plate(right, y + 11, right_width)
+		adjust(mid - 83, y + 22, 166, fmt.temp("Octave {}", p.octave), .Octave, 1)
+		sustain_switch(right + 80, y + 16)
 	} else {
-		feedback_panel(mid,y+12)
-		switch_plate(right,y+8,right_width,p.in_french ? "MAINS" : "HANDS")
-		hand_selection(right+13,y+28)
+		feedback_panel(mid, y + 12)
+		switch_plate(right, y + 8, right_width, p.in_french ?"MAINS": "HANDS")
+		hand_selection(right + 13, y + 28)
 	}
 }
 
-switch_plate :: proc(x,y,w:int,title:string = "") {
-	h := title == "" ? 54 : 60
-	shadow(x+1,y+3,w,h,4,5,0x16080399)
-	shade(x,y,w,h,4,0x130c07ff,0xbf905aff)
-	shade(x+1,y+1,w-2,h-3,3,0xb69b70ff,0x5b4127ff)
-	brushed(x+2,y+2,w-4,h-5,0xede9e5ff)
-	shade(x+4,y+3,w-8,3,1,0x05030299,0x05030200)
-	slotted_pin(x+8,y+h/2)
-	slotted_pin(x+w-8,y+h/2)
-	if title != "" { cap_label(x,y+1,w,20,12,0xe3af5e,title,.Brass) }
+switch_plate :: proc(x, y, w: int, title: string = "") {
+	h := title == "" ?54: 60
+	shadow(x + 1, y + 3, w, h, 4, 5, 0x16080399)
+	shade(x, y, w, h, 4, 0x130c07ff, 0xbf905aff)
+	shade(x + 1, y + 1, w - 2, h - 3, 3, 0xb69b70ff, 0x5b4127ff)
+	brushed(x + 2, y + 2, w - 4, h - 5, 0xede9e5ff)
+	shade(x + 4, y + 3, w - 8, 3, 1, 0x05030299, 0x05030200)
+	slotted_pin(x + 8, y + h / 2)
+	slotted_pin(x + w - 8, y + h / 2)
+	if title != "" { cap_label(x, y + 1, w, 20, 12, 0xe3af5e, title, .Brass) }
 }
 
-dial :: proc(x,y:int,action:Action) {
+dial :: proc(x, y: int, action: Action) {
 	volume := action == .Volume
-	hot := !dial_blocked() && inside(x-31,y,62,63)
-	held := false
-	if drag,ok := dial_drag.?; ok { held = drag.action == action }
-	axis := bezel_center(x,y+30)
-	draw.image(&surface.drawing,rotor,{axis-32,axis+32})
+	hot    := !dial_blocked() && inside(x - 31, y, 62, 63)
+	held   := false
+	if drag, ok := dial_drag.?; ok { held = drag.action == action }
+	axis := bezel_center(x, y + 30)
+	draw.image(&surface.drawing, rotor, {axis - 32, axis + 32})
 	// Reserve most of the sweep for everyday tempos.
-	t := f32(p.volume)/100
+	t := f32(p.volume) / 100
 	if !volume {
-		t = p.tempo <= 240 ? f32(p.tempo)/300 : 0.8+f32(p.tempo-240)/3795
+		t = p.tempo <= 240 ?f32(p.tempo) / 300: 0.8 + f32(p.tempo - 240) / 3795
 	}
-	angle := (t-0.5)*4.712389
-	dir := [2]f32{math.sin(angle),-math.cos(angle)}
-	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,3.8,draw.hex(0x0b0703e8))
-	draw.line(&surface.drawing,axis+dir*6,axis+dir*17,2,draw.hex(held || hot ? 0xfffbe7ff : 0xf2c57eff))
-	value := volume ? fmt.temp("VOLUME  {}%",p.volume) : fmt.temp(p.suggested_tempo ? "TEMPO  ≈{} bpm" : "TEMPO  {} bpm",p.tempo)
-	cap_label(x-DIAL_WIDTH/2,y+56,DIAL_WIDTH,18,12,hot || held ? paper : 0xeab967,value,.Brass)
-	region(x-31,y,62,63,action)
+	angle := (t - 0.5) * 4.712389
+	dir   := [2]f32 {math.sin(angle), -math.cos(angle)}
+	draw.line(&surface.drawing, axis + dir * 6, axis + dir * 17, 3.8, draw.hex(0x0b0703e8))
+	draw.line(&surface.drawing, axis + dir * 6, axis + dir * 17, 2, draw.hex(held || hot ?0xfffbe7ff: 0xf2c57eff))
+	value := volume ?fmt.temp("VOLUME  {}%", p.volume): fmt.temp(p.suggested_tempo ?"TEMPO  ≈{} bpm": "TEMPO  {} bpm", p.tempo)
+	cap_label(x - DIAL_WIDTH / 2, y + 56, DIAL_WIDTH, 18, 12, hot || held ?paper: 0xeab967, value, .Brass)
+	region(x - 31, y, 62, 63, action)
 }
 
 rail_divider :: proc(x, y: int) {
-	rect(x, y+7, 1, 32, 0, 0x16110e)
-	rect(x+1, y+7, 1, 32, 0, 0x4a3f34)
+	rect(x, y + 7, 1, 32, 0, 0x16110e)
+	rect(x + 1, y + 7, 1, 32, 0, 0x4a3f34)
 }
 
 rail_mark :: proc(x, y: int, text: string) {
-	inscription(x,y-1,12,0xe3af5e,text,.Brass)
+	inscription(x, y - 1, 12, 0xe3af5e, text, .Brass)
 }
 
 voice_register :: proc(y: int) {
 	x :: REGISTER_X
 	width :: REGISTER_WIDTH
 	other_width :: (width - PIANO_KEY_WIDTH) / 2
-	rect(x-2,y+13,width+4,36,4,0x130c07)
+	rect(x - 2, y + 13, width + 4, 36, 4, 0x130c07)
 	piano := pianos[p.piano_choice]
 	paint_voice_stop(x, y, PIANO_KEY_WIDTH, i18n.tr(piano.name),
 		p.instrument == piano.instrument, selector = true)
+
 	for voice, index in other_voices {
 		left := x + PIANO_KEY_WIDTH + index * other_width
 		paint_voice_stop(left, y, other_width, i18n.tr(voice.name), p.instrument == voice.instrument)
-		region(left,y+14,other_width,34,.Voice,voice.instrument)
+		region(left, y + 14, other_width, 34, .Voice, voice.instrument)
 	}
 }
 
 paint_voice_stop :: proc(left, y, width: int, name: string, selected: bool, selector: bool = false) {
-	open := selector && p.piano_cursor != nil
-	hover := !dial_blocked() && inside(left,y+14,width,34)
-	top := ivory_cap(left+1,y+15,width-2,32,selected || open,hover)
-	color: u32 = selected || open ? 0x562b26 : ink
+	open      := selector && p.piano_cursor != nil
+	hover     := !dial_blocked() && inside(left, y + 14, width, 34)
+	top       := ivory_cap(left + 1, y + 15, width - 2, 32, selected || open, hover)
+	color: u32 = selected || open ?0x562b26: ink
 	if !selector {
-		cap_label(left,top,width,26,13,color,name,.Cut)
+		cap_label(left, top, width, 26, 13, color, name, .Cut)
 		return
 	}
-	inscription(left+8,top+5,13,color,name,.Cut)
-	a, b := f32(left+width-12), f32(top+13)
-	direction: f32 = open ? 1 : -1
-	draw.triangle(&surface.drawing, {a-3,b+2*direction}, {a+3,b+2*direction}, {a,b-2*direction},
+	inscription(left + 8, top + 5, 13, color, name, .Cut)
+	a, b := f32(left + width - 12), f32(top + 13)
+	direction: f32 = open ?1: -1
+	draw.triangle(&surface.drawing, {a - 3, b + 2 * direction}, {a + 3, b + 2 * direction}, {a, b - 2 * direction},
 		draw.hex((color << 8) | 255))
 }
 
-
 sustain_switch :: proc(x, y: int) {
-	rail_mark(x, y+2, i18n.tr("SUSTAIN"))
-	hover := !(p.menu || p.licence || p.ports) && inside(x-3, y+1, 142, 41)
-	shade(x, y+15, 54, 25, 8, 0x9f8056ff, 0x58422dff)
-	shade(x+1, y+16, 52, 23, 7, 0x130c0aff, 0x2d1f17ff)
-	rect(x+6, y+22, 42, 10, 5, 0x130b09)
+	rail_mark(x, y + 2, i18n.tr("SUSTAIN"))
+	hover := !(p.menu || p.licence || p.ports) && inside(x - 3, y + 1, 142, 41)
+	shade(x, y + 15, 54, 25, 8, 0x9f8056ff, 0x58422dff)
+	shade(x + 1, y + 16, 52, 23, 7, 0x130c0aff, 0x2d1f17ff)
+	rect(x + 6, y + 22, 42, 10, 5, 0x130b09)
 
 	// The handle pivots around the same pin in both latch positions.
-	pin := x+27
-	tip := pin + (p.pedal ? 12 : -12)
-	dc := &surface.drawing
-	draw.line(dc, {f32(pin+1), f32(y+31)}, {f32(tip+1), f32(y+25)}, 7, draw.hex(0x0e0807ff))
-	draw.line(dc, {f32(pin), f32(y+30)}, {f32(tip), f32(y+24)}, 5, draw.hex(0x997d54ff))
-	rect(pin-4, y+27, 8, 8, 4, 0x322319)
-	shade(pin-3, y+27, 6, 6, 3, 0x9c835eff, 0x5c4832ff)
-	rect(tip-7, y+19, 14, 12, 4, 0x2c1c14)
-	shade(tip-6, y+18, 12, 11, 3, hover ? 0xe7d2abff : 0xcbb58fff, 0xa1845eff)
-	rect(tip-4, y+20, 8, 1, 0, 0xead8b4)
-	rect(x+64, y+18, 49, 19, 3, 0x614d39)
-	rect(x+65, y+19, 47, 17, 2, 0x241d19)
-	cap_label(x+64,y+18,49,19,12,0xe9b86a,i18n.tr("Space"),.Brass)
-	lamp(x+129, y+27, amber, p.pedal || p.pedals != 0)
-	region(x-3, y+1, 142, 41, .Pedal)
+	pin := x + 27
+	tip := pin + (p.pedal ?12: -12)
+	dc  := &surface.drawing
+	draw.line(dc, {f32(pin + 1), f32(y + 31)}, {f32(tip + 1), f32(y + 25)}, 7, draw.hex(0x0e0807ff))
+	draw.line(dc, {f32(pin), f32(y + 30)}, {f32(tip), f32(y + 24)}, 5, draw.hex(0x997d54ff))
+	rect(pin - 4, y + 27, 8, 8, 4, 0x322319)
+	shade(pin - 3, y + 27, 6, 6, 3, 0x9c835eff, 0x5c4832ff)
+	rect(tip - 7, y + 19, 14, 12, 4, 0x2c1c14)
+	shade(tip - 6, y + 18, 12, 11, 3, hover ?0xe7d2abff: 0xcbb58fff, 0xa1845eff)
+	rect(tip - 4, y + 20, 8, 1, 0, 0xead8b4)
+	rect(x + 64, y + 18, 49, 19, 3, 0x614d39)
+	rect(x + 65, y + 19, 47, 17, 2, 0x241d19)
+	cap_label(x + 64, y + 18, 49, 19, 12, 0xe9b86a, i18n.tr("Space"), .Brass)
+	lamp(x + 129, y + 27, amber, p.pedal || p.pedals != 0)
+	region(x - 3, y + 1, 142, 41, .Pedal)
 }
 
-feedback_panel :: proc(center,y:int) {
-	x := center-FEEDBACK_WIDTH/2
-	shade(x,y,FEEDBACK_WIDTH,52,5,0x120904ff,0xa67e4bff)
-	brushed(x+1,y+1,FEEDBACK_WIDTH-2,50,0xaaa19aff,4)
-	shade(x+2,y+1,FEEDBACK_WIDTH-4,6,3,0x080502b8,0x08050200)
-	wrong := p.outside > 0
+feedback_panel :: proc(center, y: int) {
+	x := center - FEEDBACK_WIDTH / 2
+	shade(x, y, FEEDBACK_WIDTH, 52, 5, 0x120904ff, 0xa67e4bff)
+	brushed(x + 1, y + 1, FEEDBACK_WIDTH - 2, 50, 0xaaa19aff, 4)
+	shade(x + 2, y + 1, FEEDBACK_WIDTH - 4, 6, 3, 0x080502b8, 0x08050200)
+	wrong   := p.outside > 0
 	correct := p.matched && !wrong
-	text := wrong ? i18n.tr("Wrong note") : correct ? i18n.tr("Correct") : i18n.tr("Target")
-	cap_label(x,y+3,FEEDBACK_WIDTH,19,14,0xe7b56c,text,.Brass)
-	lamp(center-34,y+35,amber,!wrong && !correct)
-	lamp(center,y+35,sapphire,correct)
-	lamp(center+34,y+35,ruby,wrong)
+	text    := wrong ?i18n.tr("Wrong note"): correct ?i18n.tr("Correct"): i18n.tr("Target")
+	cap_label(x, y + 3, FEEDBACK_WIDTH, 19, 14, 0xe7b56c, text, .Brass)
+	lamp(center - 34, y + 35, amber, !wrong && !correct)
+	lamp(center, y + 35, sapphire, correct)
+	lamp(center + 34, y + 35, ruby, wrong)
 }

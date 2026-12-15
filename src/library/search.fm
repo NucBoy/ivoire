@@ -6,36 +6,39 @@
 
 // Keep one source boundary per output byte only for visible labels.
 search_key :: proc(text: string, allocator: Allocator, boundaries: []int = nil) -> (string, memory.Allocator_Error) {
-	data, err := memory.allocate_bytes_non_zeroed(len(text)*2, 1, allocator)
+	data, err := memory.allocate_bytes_non_zeroed(len(text) * 2, 1, allocator)
 	if err != .None { return "", err }
 	size := 0
+
 	for value, offset in text {
 		c := unicode.to_lower(value)
 		if c >= 0x300 && c <= 0x36f { continue }
 		switch c {
-		case 'à','á','â','ã','ä','å','ā','ă','ą': c = 'a'
-		case 'ç','ć','č': c = 'c'
-		case 'è','é','ê','ë','ē','ė','ę','ě': c = 'e'
-		case 'ì','í','î','ï','ī': c = 'i'
+		case 'à', 'á', 'â', 'ã', 'ä', 'å', 'ā', 'ă', 'ą': c = 'a'
+		case 'ç', 'ć', 'č': c = 'c'
+		case 'è', 'é', 'ê', 'ë', 'ē', 'ė', 'ę', 'ě': c = 'e'
+		case 'ì', 'í', 'î', 'ï', 'ī': c = 'i'
 		case 'ł': c = 'l'
-		case 'ñ','ń','ň': c = 'n'
-		case 'ò','ó','ô','õ','ö','ø','ō','ő': c = 'o'
+		case 'ñ', 'ń', 'ň': c = 'n'
+		case 'ò', 'ó', 'ô', 'õ', 'ö', 'ø', 'ō', 'ő': c = 'o'
 		case 'ř': c = 'r'
-		case 'ś','š','ş': c = 's'
-		case 'ù','ú','û','ü','ū','ů','ű': c = 'u'
-		case 'ý','ÿ': c = 'y'
-		case 'ź','ž','ż': c = 'z'
-		case '’','‘','ʼ','`',0x27: continue
-		case '-','–','—','‑',0xa0: c = ' '
+		case 'ś', 'š', 'ş': c = 's'
+		case 'ù', 'ú', 'û', 'ü', 'ū', 'ů', 'ű': c = 'u'
+		case 'ý', 'ÿ': c = 'y'
+		case 'ź', 'ž', 'ż': c = 'z'
+		case '’', '‘', 'ʼ', '`', 0x27: continue
+		case '-', '–', '—', '‑', 0xa0: c = ' '
 		}
-		if c == ' ' && size > 0 && data[size-1] == ' ' { continue }
+		if c == ' ' && size > 0 && data[size - 1] == ' ' { continue }
 		bytes, count := utf8.encode_rune(c)
+
 		for i in 0..<count {
 			if len(boundaries) != 0 { boundaries[size] = offset }
 			data[size] = bytes[i]
-			size += 1
+			size      += 1
 		}
 	}
+
 	if len(boundaries) != 0 { boundaries[size] = len(text) }
 	return string(data[:size]), .None
 }

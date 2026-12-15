@@ -16,6 +16,7 @@ test_device_response :: proc(t: ^testing.T) {
 		TEST_TOKEN + "\t1234567", TEST_TOKEN + "\tAB12\t345",
 		"A123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\tAB12cd34",
 	]
+
 	for body in invalid {
 		_, _, accepted := parse_device(body)
 		testing.expect(t, !accepted, "reject malformed credentials before opening the browser")

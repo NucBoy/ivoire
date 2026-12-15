@@ -5,47 +5,49 @@
 #import "std:memory"
 
 Facet :: enum int { Any, Slow, Moderate, Fast, Triple, Common, Compound, Other, Swing, Favorite }
-FACET_COUNT :: int(Facet.Favorite)+1
+FACET_COUNT :: int(Facet.Favorite) + 1
 
 Facets :: struct {
-	tempo, meter: Facet,
+	tempo, meter:    Facet,
 	swing, favorite: bool,
 	tag: int,
 }
 
 Group :: struct {
-	name: string,
+	name:  string,
 	count: int,
 }
 
 category_size :: proc(category: Category) -> int {
 	n := 0
 	if ready() { n, _ = scope(category) }
+
 	for id in 0..<jazz.LESSON_COUNT {
 		if category == .All || jazz.category(id) == category do n += 1
 	}
+
 	return n
 }
 
 @(private)
 music :: proc(id: int, charts: []Song) -> (int, int, int, bool) {
 	if id < jazz.LESSON_COUNT do return jazz.tempo(id), 4, 4, false
-	chart := &charts[id-jazz.LESSON_COUNT]
+	chart := &charts[id - jazz.LESSON_COUNT]
 	speed := chart.tempo
 	if speed == 0 do speed = chart.style_tempo
-	return speed > 0 ? min(speed,999) : 90, chart.meter.numerator, chart.meter.denominator, chart.swing
+	return speed > 0 ?min(speed, 999): 90, chart.meter.numerator, chart.meter.denominator, chart.swing
 }
 
 song_details :: proc(id: int) -> (int, int, int, bool) {
-	if id < 0 || id >= jazz.LESSON_COUNT+total() do return 0,0,0,false
-	if id < jazz.LESSON_COUNT do return music(id,nil)
-	return music(id,songs)
+	if id < 0 || id >= jazz.LESSON_COUNT + total() do return 0, 0, 0, false
+	if id < jazz.LESSON_COUNT do return music(id, nil)
+	return music(id, songs)
 }
 
 @(private)
 classify_music :: proc(id: int, charts: []Song) -> (Facet, Facet, bool) {
 	speed, beats, unit, swung := music(id, charts)
-	pace: Facet = speed < 90 ? .Slow : speed < 140 ? .Moderate : .Fast
+	pace: Facet      = speed < 90 ? .Slow: speed < 140 ? .Moderate: .Fast
 	signature: Facet = .Other
 	if beats == 3 && unit == 4 do signature = .Triple
 	if beats == 4 && unit == 4 do signature = .Common
@@ -55,24 +57,26 @@ classify_music :: proc(id: int, charts: []Song) -> (Facet, Facet, bool) {
 
 @(private)
 prepare_facets :: proc(book: ^Snapshot, entries: []Entry, allocator: Allocator) -> bool {
-	ids, err := memory.make_slice(string, jazz.LESSON_COUNT+len(entries), allocator)
+	ids, err := memory.make_slice(string, jazz.LESSON_COUNT + len(entries), allocator)
 	if err != .None do return false
+
 	for &digest, id in ids {
 		if id < jazz.LESSON_COUNT {
 			digest = entry_id(jazz.title(id), allocator)
 		} else {
-			digest = entries[id-jazz.LESSON_COUNT].id
+			digest = entries[id - jazz.LESSON_COUNT].id
 		}
 		if digest == "" do return false
-		pace, signature, swung := classify_music(id,book.songs)
-		book.facet_counts[pace] += 1
+		pace, signature, swung       := classify_music(id, book.songs)
+		book.facet_counts[pace]      += 1
 		book.facet_counts[signature] += 1
 		if swung do book.facet_counts[Facet.Swing] += 1
 	}
+
 	book.digests = ids
 	// A damaged personal file must not prevent playing the charts.
-	index := &book.personal[0]
-	index.valid = load_tags(index,ids)
+	index      := &book.personal[0]
+	index.valid = load_tags(index, ids)
 	return true
 }
 
@@ -82,10 +86,12 @@ facet_size :: proc(facet: Facet) -> int {
 		return snapshots[active].facet_counts[facet]
 	}
 	n := 0
+
 	for id in 0..<jazz.LESSON_COUNT {
-		pace, signature, _ := classify_music(id,nil)
+		pace, signature, _ := classify_music(id, nil)
 		if facet == pace || facet == signature do n += 1
 	}
+
 	return n
 }
 
@@ -93,9 +99,9 @@ matches_facets :: proc(id: int, facets: Facets) -> bool {
 	if facets == {} do return true
 	charts: []Song
 	if id >= jazz.LESSON_COUNT { charts = songs }
-	pace, signature, swung := classify_music(id,charts)
+	pace, signature, swung := classify_music(id, charts)
 	if facets.tempo != .Any && facets.tempo != pace || facets.meter != .Any && facets.meter != signature ||
-		facets.swing && !swung do return false
+	facets.swing && !swung do return false
 	if !facets.favorite && facets.tag == 0 do return true
 	tags := personal(id)
 	if facets.favorite && !tags.favorite do return false
@@ -109,18 +115,20 @@ playlists: []Group
 
 @(private)
 index_playlists :: proc(allocator: Allocator) -> bool {
-	groups := collections.array_make(Group,allocator = allocator)
-	names := collections.map_make(string,int,allocator = context.temp_allocator)
+	groups := collections.array_make(Group, allocator = allocator)
+	names  := collections.map_make(string, int, allocator = context.temp_allocator)
+
 	for row in sheet.rows {
-		name := row.entry.playlist
-		i, exists := collections.get(&names,name)
+		name      := row.entry.playlist
+		i, exists := collections.get(&names, name)
 		if !exists {
 			i = groups.count
-			if collections.set(&names,name,i) != .None ||
-				collections.append(&groups,Group{name = name}) != .None do return false
+			if collections.set(&names, name, i) != .None ||
+			collections.append(&groups, Group {name = name}) != .None do return false
 		}
 		groups.data[i].count += 1
 	}
+
 	playlists = groups.data[:groups.count]
 	return true
 }
@@ -131,9 +139,9 @@ playlist_count :: proc() -> int {
 }
 
 playlist :: proc(id: int) -> Group {
-	if id == 0 && status.stage == .Review do return {count = len(sheet.rows)}
+	if id == 0 && status.stage == .Review do return { count = len(sheet.rows) }
 	if id < 1 || id > playlist_count() do return {}
-	return playlists[id-1]
+	return playlists[id - 1]
 }
 
 choose_playlist :: proc(id: int, query: string) {
@@ -144,5 +152,5 @@ choose_playlist :: proc(id: int, query: string) {
 
 @(private)
 playlist_matches :: proc(query: ^Query, name: string) -> bool {
-	return query.playlist == 0 || (query.playlist <= len(playlists) && playlists[query.playlist-1].name == name)
+	return query.playlist == 0 || (query.playlist <= len(playlists) && playlists[query.playlist - 1].name == name)
 }

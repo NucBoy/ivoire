@@ -4,10 +4,10 @@
 #import "library"
 
 practice_step :: proc() -> int {
-	id := p.lesson-jazz.lesson_count()
+	id := p.lesson - jazz.lesson_count()
 	if id < 0 { return p.step }
-	if p.hand != .Left && library.has_call(id,p.step) { return p.step }
-	return library.next_playable(id,p.step)
+	if p.hand != .Left && library.has_call(id, p.step) { return p.step }
+	return library.next_playable(id, p.step)
 }
 
 practice :: proc(note: int, down: bool) {
@@ -25,8 +25,10 @@ practice :: proc(note: int, down: bool) {
 		practice_melody(chord, note, down)
 	}
 	if !p.matched || down { return }
+
 	for held in p.held { if held { return } }
-	p.matched = false
+
+	p.matched     = false
 	p.melody_step = 0
 	advance(1)
 	next = practice_step()
@@ -37,7 +39,7 @@ practice :: proc(note: int, down: bool) {
 mark_rejected :: proc(note: int, rejected: bool) {
 	if p.rejected[note] == rejected { return }
 	p.rejected[note] = rejected
-	p.outside += rejected ? 1 : -1
+	p.outside       += rejected ?1: -1
 }
 
 practice_melody :: proc(chord: jazz.Chord, note: int, down: bool) {
@@ -46,26 +48,26 @@ practice_melody :: proc(chord: jazz.Chord, note: int, down: bool) {
 	if !solo && note < jazz.MELODY_LOW && note != line[0] {
 		mark_rejected(note, down && !jazz.contains(chord, note))
 		if (!p.matched || down) && !held_harmony(chord) {
-			p.matched = false
+			p.matched     = false
 			p.melody_step = 0
 		}
 		return
 	}
-	p.melody_held += down ? 1 : -1
+	p.melody_held += down ?1: -1
 	if !down {
 		mark_rejected(note, false)
 		return
 	}
 
 	if line[0] == 0 || p.outside != 0 || p.melody_held != 1 || p.melody_step == len(line) ||
-		note != line[p.melody_step] || (!solo && !held_harmony(chord)) {
-		p.matched = false
+	note != line[p.melody_step] || (!solo && !held_harmony(chord)) {
+		p.matched     = false
 		p.melody_step = 0
 		mark_rejected(note, true)
 		return
 	}
 	p.melody_step += 1
-	p.matched = p.melody_step == len(line) || line[p.melody_step] == 0
+	p.matched      = p.melody_step == len(line) || line[p.melody_step] == 0
 }
 
 held_harmony :: proc(chord: jazz.Chord) -> bool {

@@ -17,32 +17,34 @@ CHART_LIMIT :: 256 * 1024
 catalogue_url :: proc() -> string {
 	dir := platform.user_dir(.Config, "ivoire", context.temp_allocator)
 	if dir == "" do return ""
-	path := fsx.path_join(dir, "catalogue-url")
+	path      := fsx.path_join(dir, "catalogue-url")
 	info, err := os.lstat(path, context.temp_allocator)
 	if err != .None || info.type != .Regular || info.size > 2048 do return ""
 	data, ok := fsx.read_all(path, context.temp_allocator, 2048)
 	if !ok || !utf8.is_valid(data) do return ""
 	url := strings.trim_space(string(data))
-	if len(url) <= 8 || !strings.has_prefix(url,"https://") || url[8] == '/' do return ""
+	if len(url) <= 8 || !strings.has_prefix(url, "https://") || url[8] == '/' do return ""
+
 	for c in url {
 		if c <= ' ' || c == '?' || c == '#' || c == '@' || c == '\\' do return ""
 	}
-	if url[len(url)-1] == '/' do return url[:len(url)-1]
+
+	if url[len(url) - 1] == '/' do return url[:len(url) - 1]
 	return url
 }
 
 @(private)
 request_options :: proc(limit: int) -> http.Request {
 	return {
-		max_bytes = limit, timeout = 6*time.Second, connect_timeout = 3*time.Second,
+		max_bytes = limit, timeout = 6 * time.Second, connect_timeout = 3 * time.Second,
 		no_redirects = true,
 	}
 }
 
 @(private)
 catalogue_get :: proc(private_url, path: string, limit: int, allocator: Allocator) -> (string, Problem) {
-	url := private_url == "" ? REGISTRY : private_url
-	code, data, err := http.get(fmt.temp("{}/{}",url,path), request_options(limit), allocator)
+	url := private_url == "" ?REGISTRY: private_url
+	code, data, err := http.get(fmt.temp("{}/{}", url, path), request_options(limit), allocator)
 	if err != .None || code != 200 do return "", .Network
 	return string(data), .None
 }
@@ -50,17 +52,21 @@ catalogue_get :: proc(private_url, path: string, limit: int, allocator: Allocato
 @(private)
 valid_id :: proc(id: string) -> bool {
 	if len(id) != 64 do return false
+
 	for c in id {
 		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') do return false
 	}
+
 	return true
 }
 
 valid_field :: proc(field: string) -> bool {
 	if len(field) > 1024 do return false
+
 	for c in field {
 		if c < ' ' || c == 127 do return false
 	}
+
 	return true
 }
 
@@ -69,28 +75,30 @@ parse_index :: proc(text: string, allocator: Allocator) -> ([]Entry, Problem) {
 	rows := collections.array_make(Entry, allocator = allocator)
 	seen := collections.map_make(string, bool, allocator = context.temp_allocator)
 	rest := text
+
 	for rest != "" {
 		line, tail, _ := strings.cut_byte(rest, '\n')
 		rest = tail
-		id, fields, a := strings.cut_byte(line, '\t')
-		title, metadata, b := strings.cut_byte(fields, '\t')
+		id, fields, a         := strings.cut_byte(line, '\t')
+		title, metadata, b    := strings.cut_byte(fields, '\t')
 		composer, playlist, c := strings.cut_byte(metadata, '\t')
 		if !a || !b || !c || !valid_id(id) || title == "" || !valid_field(title) ||
-			!valid_field(composer) || !valid_field(playlist) do return nil, .Network
-		if _, exists := collections.get(&seen,id); exists do return nil, .Network
-		row := Entry{id=id,title=title,composer=composer,playlist=playlist}
-		if collections.set(&seen,id,true) != .None || collections.append(&rows,row) != .None do return nil, .Storage
+		!valid_field(composer) || !valid_field(playlist) do return nil, .Network
+		if _, exists := collections.get(&seen, id); exists do return nil, .Network
+		row := Entry {id = id, title = title, composer = composer, playlist = playlist}
+		if collections.set(&seen, id, true) != .None || collections.append(&rows, row) != .None do return nil, .Storage
 	}
+
 	if rows.count == 0 do return nil, .Empty
 	return rows.data[:rows.count], .None
 }
 
 @(private)
 catalogue_entries :: proc(private_url: string, allocator: Allocator) -> ([]Entry, Problem) {
-	text, problem := catalogue_get(private_url,"index.tsv",INDEX_LIMIT,allocator)
+	text, problem := catalogue_get(private_url, "index.tsv", INDEX_LIMIT, allocator)
 	if problem != .None do return nil, problem
-	if !utf8.is_valid(transmute([]u8)text) do return nil, .Network
-	return parse_index(text,allocator)
+	if !utf8.is_valid(transmute([]u8) text) do return nil, .Network
+	return parse_index(text, allocator)
 }
 
 @(private)
@@ -99,13 +107,13 @@ download_entry :: proc(entry: Entry, private_url: string, session: ^Download_Ses
 	raw: string
 	problem: Problem
 	if private_url != "" {
-		raw, problem = catalogue_get(private_url, fmt.temp("charts/{}.ireal",entry.id), CHART_LIMIT, allocator)
+		raw, problem = catalogue_get(private_url, fmt.temp("charts/{}.ireal", entry.id), CHART_LIMIT, allocator)
 	} else {
 		raw, problem = public_chart(session, entry.id, allocator)
 	}
 	if problem != .None do return "", problem
-	if !utf8.is_valid(transmute([]u8)raw) do return "", .Network
-	if entry_id(raw,context.temp_allocator) != entry.id do return "", .Network
+	if !utf8.is_valid(transmute([]u8) raw) do return "", .Network
+	if entry_id(raw, context.temp_allocator) != entry.id do return "", .Network
 	song := split_song(raw)
 	if song.title != entry.title || song.composer != entry.composer || song.music == "" do return "", .Network
 	return raw, .None

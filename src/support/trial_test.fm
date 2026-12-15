@@ -9,82 +9,89 @@ time :: #import "std:temporal"
 
 #if #config(TEST, false) {
 
-@(test)
-trial_boundaries :: proc(t: ^testing.T) {
-	clock: Trial_Clock
-	first :: 1_800_000_000_000
-	tick :: time.Monotonic_Instant(0)
-	testing.expect(t, advance(&clock, first, tick).days == 30)
-	testing.expect(t, advance(&clock, first + DAY - 1, tick).days == 30)
-	testing.expect(t, advance(&clock, first + DAY, tick).days == 29)
-	testing.expect(t, advance(&clock, first + PERIOD - 1, tick).days == 1)
-	testing.expect(t, advance(&clock, first + PERIOD, tick).state == .Expired)
-	clock = {}
-	_ = advance(&clock, first, tick)
-	testing.expect(t, advance(&clock, first - 1, tick).state == .Invalid)
-	testing.expect(t, advance(&clock, first, time.monotonic_advance(tick, 720 * time.Hour)).state == .Expired)
-}
-
-@(test)
-trial_storage :: proc(t: ^testing.T) {
-	dir, err := os.make_directory_temp("", "ivoire-trial-*", context.temp_allocator)
-	if !testing.expect(t, err == .None) { return }
-	defer _ = os.remove_all(dir)
-	paths := [2]string{fmt.temp("{}/a", dir), fmt.temp("{}/b", dir)}
-	first :: 1_800_000_000_000
-	clock: Trial_Clock
-	testing.expect(t, update_records(&clock, paths, first, 0).days == 30)
-	for path, i in paths {
-		testing.expect(t, fsx.delete_file(path))
+	@(test)
+	trial_boundaries :: proc(t: ^testing.T) {
+		clock: Trial_Clock
+		first :: 1_800_000_000_000
+		tick :: time.Monotonic_Instant(0)
+		testing.expect(t, advance(&clock, first, tick).days == 30)
+		testing.expect(t, advance(&clock, first + DAY - 1, tick).days == 30)
+		testing.expect(t, advance(&clock, first + DAY, tick).days == 29)
+		testing.expect(t, advance(&clock, first + PERIOD - 1, tick).days == 1)
+		testing.expect(t, advance(&clock, first + PERIOD, tick).state == .Expired)
 		clock = {}
-		testing.expect(t, update_records(&clock, paths, first + i64(i + 1) * DAY, 0).days == u8(29 - i))
+		_     = advance(&clock, first, tick)
+		testing.expect(t, advance(&clock, first - 1, tick).state == .Invalid)
+		testing.expect(t, advance(&clock, first, time.monotonic_advance(tick, 720 * time.Hour)).state == .Expired)
 	}
-	clock = {}
-	testing.expect(t, update_records(&clock, paths, first + DAY, 0).state == .Invalid)
-	clock = {}
-	testing.expect(t, update_records(&clock, paths, first + PERIOD, 0).state == .Expired)
-	data, ok := fsx.read_all(paths[0], context.temp_allocator)
-	if !testing.expect(t, ok && len(data) > 0) { return }
-	data[0] += 1
-	testing.expect(t, fsx.write_atomic(paths[0], data))
-	clock = {}
-	testing.expect(t, update_records(&clock, paths, first + PERIOD, 0).state == .Invalid)
-	_, valid := read_record(paths[0])
-	testing.expect(t, !valid, "never replace damaged data")
-	testing.expect(t, initial_status({registered = true}).state == .Licensed)
-}
 
-@(test)
-trial_worker :: proc(t: ^testing.T) {
-	dir, err := os.make_directory_temp("", "ivoire-worker-*", context.temp_allocator)
-	if !testing.expect(t, err == .None) { return }
-	defer _ = os.remove_all(dir)
-	names := [5]string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "APPDATA", "LOCALAPPDATA", "IVOIRE_TRIAL_DAYS_LEFT"}
-	previous: [5]string
-	found: [5]bool
-	for name, i in names { previous[i], found[i] = os.lookup_env(name, context.temp_allocator) }
-	defer {
-		for name, i in names {
-			if found[i] { _ = os.set_env(name, previous[i]) }
-			else { _ = os.unset_env(name) }
+	@(test)
+	trial_storage :: proc(t: ^testing.T) {
+		dir, err := os.make_directory_temp("", "ivoire-trial-*", context.temp_allocator)
+		if !testing.expect(t, err == .None) { return }
+		defer _ = os.remove_all(dir)
+		paths := [2]string {fmt.temp("{}/a", dir), fmt.temp("{}/b", dir)}
+		first :: 1_800_000_000_000
+		clock: Trial_Clock
+		testing.expect(t, update_records(&clock, paths, first, 0).days == 30)
+
+		for path, i in paths {
+			testing.expect(t, fsx.delete_file(path))
+			clock = {}
+			testing.expect(t, update_records(&clock, paths, first + i64(i + 1) * DAY, 0).days == u8(29 - i))
+		}
+
+		clock = {}
+		testing.expect(t, update_records(&clock, paths, first + DAY, 0).state == .Invalid)
+		clock = {}
+		testing.expect(t, update_records(&clock, paths, first + PERIOD, 0).state == .Expired)
+		data, ok := fsx.read_all(paths[0], context.temp_allocator)
+		if !testing.expect(t, ok && len(data) > 0) { return }
+		data[0] += 1
+		testing.expect(t, fsx.write_atomic(paths[0], data))
+		clock = {}
+		testing.expect(t, update_records(&clock, paths, first + PERIOD, 0).state == .Invalid)
+		_, valid := read_record(paths[0])
+		testing.expect(t, !valid, "never replace damaged data")
+		testing.expect(t, initial_status({registered = true}).state == .Licensed)
+	}
+
+	@(test)
+	trial_worker :: proc(t: ^testing.T) {
+		dir, err := os.make_directory_temp("", "ivoire-worker-*", context.temp_allocator)
+		if !testing.expect(t, err == .None) { return }
+		defer _ = os.remove_all(dir)
+		names := [5]string {"XDG_CONFIG_HOME", "XDG_STATE_HOME", "APPDATA", "LOCALAPPDATA", "IVOIRE_TRIAL_DAYS_LEFT"}
+		previous: [5]string
+		found: [5]bool
+
+		for name, i in names { previous[i], found[i] = os.lookup_env(name, context.temp_allocator) }
+
+		defer {
+			for name, i in names {
+				if found[i] { _ = os.set_env(name, previous[i]) }
+				else { _ = os.unset_env(name) }
+			}
+		}
+
+		for name in names[:4] {
+			if !testing.expect(t, os.set_env(name, dir) == .None) { return }
+		}
+
+		values := []string {"0", "7", "31"}
+
+		for value, i in values {
+			if !testing.expect(t, os.set_env(names[4], value) == .None) { return }
+			start()
+			stop()
+			expected := 30
+			#if product.DEVELOPMENT {
+				if i == 0 { expected = 0 }
+				if i == 1 { expected = 7 }
+			}
+			testing.expect(t, state() == (expected == 0 ?State.Expired: State.Trial))
+			testing.expect(t, days_left() == expected && !registered())
 		}
 	}
-	for name in names[:4] {
-		if !testing.expect(t, os.set_env(name, dir) == .None) { return }
-	}
-	values := []string{"0", "7", "31"}
-	for value, i in values {
-		if !testing.expect(t, os.set_env(names[4], value) == .None) { return }
-		start()
-		stop()
-		expected := 30
-		#if product.DEVELOPMENT {
-			if i == 0 { expected = 0 }
-			if i == 1 { expected = 7 }
-		}
-		testing.expect(t, state() == (expected == 0 ? State.Expired : State.Trial))
-		testing.expect(t, days_left() == expected && !registered())
-	}
-}
 
 }
