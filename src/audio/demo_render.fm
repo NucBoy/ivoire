@@ -72,7 +72,9 @@ render_demo :: proc(playback: ^Demo_Render, mixer: ^synth.Synth, practice_clock:
 			playback.click_frame = 0
 			playback.click_beat  = events.click
 		}
-		instrument := int(current_instrument.load(.Acquire))
+		instrument      := int(current_instrument.load(.Acquire))
+		mixer.instrument = instrument
+		mixer.pedal      = pedal_down.load(.Acquire) || (events.pedal && synth.is_acoustic(instrument))
 
 		for event in events.notes[:events.count] {
 			if event.velocity == 0 {

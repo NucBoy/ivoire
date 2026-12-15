@@ -1,0 +1,103 @@
+#module synth
+
+@(private)
+PEDAL_RECORDINGS := [4][]i16 {
+	#load("../../assets/pedalU1.pcm", []i16),
+	#load("../../assets/pedalU2.pcm", []i16),
+	#load("../../assets/pedalD1.pcm", []i16),
+	#load("../../assets/pedalD2.pcm", []i16),
+}
+
+@(private)
+Pedal_Clip :: struct {
+	remaining, fade: int,
+	last, overlap:   Stereo_Frame,
+}
+
+@(private)
+Pedal_Noise :: struct {
+	down:   bool,
+	second: [2]bool,
+	clips:  [len(PEDAL_RECORDINGS)]Pedal_Clip,
+}
+
+is_acoustic :: proc(instrument: int) -> bool {
+	return instrument == YAMAHA || (instrument >= STEINWAY && instrument <= KAWAI)
+}
+
+@(private)
+pedal_noise_mix :: proc(state: ^Pedal_Noise, output: []Stereo_Frame, down: bool, instrument: int) {
+	if down != state.down {
+		state.down = down
+		if is_acoustic(instrument) {
+			direction := int(down)
+			index     := 2 * direction + int(state.second[direction])
+			state.second[direction] = !state.second[direction]
+			clip := &state.clips[index]
+			// A fast repedal can replace a take before its recorded fade ends.
+			clip.overlap   = clip.last
+			clip.fade      = STEAL_FADE_FRAMES
+			clip.remaining = len(PEDAL_RECORDINGS[index]) / 2
+		}
+	}
+
+	for &clip, index in state.clips {
+		recording := PEDAL_RECORDINGS[index]
+
+		for &frame in output {
+			if clip.remaining == 0 do break
+			at := len(recording) - 2 * clip.remaining
+			scale :: 0.066 / 32768
+			clip.last = {f32(recording[at]) * scale, f32(recording[at + 1]) * scale}
+			if clip.fade > 0 {
+				gain := f32(clip.fade) / STEAL_FADE_FRAMES
+				clip.last.left  += clip.overlap.left * gain
+				clip.last.right += clip.overlap.right * gain
+				clip.fade       -= 1
+			}
+			frame.left     += clip.last.left
+			frame.right    += clip.last.right
+			clip.remaining -= 1
+		}
+	}
+}
+
+@(private)
+Hammer :: struct {
+	seed:      u32,
+	remaining: int,
+	length_inverse, gain, filter, pan: f32,
+	felt, head, bass: f32,
+}
+
+@(private)
+hammer_start :: proc(note: int, force: f32, seed: u32) -> Hammer {
+	register := f32(clamp(note, 21, 108) - 21) / 87
+	length   := int(f32(SAMPLE_RATE) * (0.030 - 0.013 * register))
+	return {
+		seed      = seed,
+		remaining = length,
+		length_inverse = 1.0 / f32(length),
+		gain   = (0.23 - 0.075 * register) * force * (0.25 + 0.75 * force),
+		filter = 0.053 + 0.135 * register + 0.065 * force,
+		pan    = 0.36 + 0.28 * register,
+	}
+}
+
+@(private)
+hammer_read :: proc(hammer: ^Hammer) -> Stereo_Frame {
+	// Contact with felt removes high frequencies. The slow pole removes the subsonic thump.
+	hammer.seed ~= hammer.seed << 13
+	hammer.seed ~= hammer.seed >> 17
+	hammer.seed ~= hammer.seed << 5
+	noise       := f32(hammer.seed >> 8) * (1.0 / 8388608.0) - 1
+	hammer.felt += hammer.filter * (noise - hammer.felt)
+	hammer.head += hammer.filter * (hammer.felt - hammer.head)
+	hammer.bass += 0.008 * (hammer.head - hammer.bass)
+	tail        := f32(hammer.remaining) * hammer.length_inverse
+	attack      := min(1.0, (1 - tail) * 13)
+	gain        := hammer.gain * attack * attack * tail * tail
+	wave        := (hammer.head - hammer.bass) * gain
+	hammer.remaining -= 1
+	return {(1 - hammer.pan) * wave, hammer.pan * wave}
+}

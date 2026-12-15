@@ -38,6 +38,20 @@ Timing :: struct {
 	onset, release, velocity: [3]int,
 }
 
+Accompaniment_Attack :: struct {
+	onset, release: int,
+	voices:         u8,
+	accent:         int,
+}
+
+Accompaniment :: [4]Accompaniment_Attack
+
+@(private)
+BASS :: 0b0001
+
+@(private)
+UPPER_VOICES :: 0b1110
+
 // Positions run from zero to 240 in a measure, including rests and short gates.
 @(private)
 RHYTHMS :: [Rhythm]Timing {
@@ -202,11 +216,65 @@ written_phrase :: proc(lesson, step, shift: int) -> Phrase {
 	bar    := PIECES[lesson - len(LESSONS)].bars[step]
 	timing := RHYTHMS[bar.rhythm]
 	line   := bar.notes
+	lift   := piece_lift(lesson, step)
 	signed_shift := (shift % OCTAVE + OCTAVE + 6) % OCTAVE - 6
 
-	for &note in line {
-		if note != 0 { note += signed_shift }
+	for &note, i in line {
+		if note == 0 { continue }
+		timing.velocity[i] += lift
+		if i > 0 { timing.velocity[i] += clamp((bar.notes[i] - bar.notes[i - 1]) / 2, -3, 3) }
+		note += signed_shift
 	}
 
 	return {line, timing.onset, timing.release, timing.velocity}
+}
+
+@(private)
+piece_lift :: proc(lesson, step: int) -> int {
+	section := step / 8
+	shape   := ([4]int {-2, 0, 3, -3})[step % 4]
+	switch category(lesson) {
+	case .Bossa_Nova: return shape + ([4]int {0, 1, -3, 0})[section]
+	case .Pop: return shape + ([4]int {-4, 0, 5, -2})[section]
+	case .Waltz: return shape + ([4]int {0, 1, -3, 0})[section]
+	case: return shape
+	}
+}
+
+piece_expression :: proc(lesson, step: int) -> (harmony: [4]int, pedal: [2]int, accompaniment: Accompaniment) {
+	bar := PIECES[lesson - len(LESSONS)].bars[step]
+	switch category(lesson) {
+	case .Bossa_Nova:
+		harmony = {74, 62, 65, 66}
+		accompaniment = {{0, 70, BASS, 0}, {90, 113, UPPER_VOICES, 2},
+			{120, 157, BASS, -5}, {165, 190, UPPER_VOICES, -4}}
+		// Brief pulses follow the offbeat rather than the bass attack.
+		pedal = bar.rhythm == .Bossa_Bridge ? [2]int {166, 199}: [2]int {92, 123}
+	case .Pop:
+		harmony = {77, 66, 70, 71}
+		pedal   = {8, 226}
+		accompaniment = {{0, 48, BASS, 0}, {48, 90, 0b0010, -2},
+			{90, 174, 0b0100, 1}, {174, 218, UPPER_VOICES, 0}}
+		if bar.rhythm == .Pop_Chorus {
+			accompaniment = {{0, 82, BASS | UPPER_VOICES, 1}, {90, 136, UPPER_VOICES, -4},
+				{150, 218, BASS | UPPER_VOICES, -1}}
+		}
+	case .Waltz:
+		harmony = {80, 61, 64, 65}
+		// Leave the last beat free before the next downbeat.
+		pedal = {10, 151}
+		accompaniment = {{0, 68, BASS, 0}, {80, 139, UPPER_VOICES, 0},
+			{160, 210, UPPER_VOICES, -5}}
+	case:
+		return
+	}
+	lift := piece_lift(lesson, step)
+	if bar.rhythm == .Final {
+		lift         += 5
+		accompaniment = {}
+	}
+
+	for &velocity in harmony { velocity += lift }
+
+	return
 }

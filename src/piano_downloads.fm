@@ -9,18 +9,18 @@ fmt :: #import "std:format"
 Piano_Downloads :: struct {
 	cursor:  int,
 	changes: [len(library.TIMBRES)]library.Timbre_Status,
-	result:  library.Timbre_Status,
+	results: [len(library.TIMBRES)]library.Timbre_Status,
 }
 downloads: Piano_Downloads
 
 poll_pianos :: proc() {
-	index, status := library.poll_timbre()
-	#partial switch status {
-	case .Idle, .Downloading, .Removing: return
-	case .Installed, .Removed: downloads.changes[index] = status
+	for index in 0..<len(library.TIMBRES) {
+		status := library.poll_timbre(index)
+		if status == .Idle { continue }
+		if status == .Installed || status == .Removed { downloads.changes[index] = status }
+		downloads.results[index] = status
+		hit_count = 0
 	}
-	downloads.result = status
-	hit_count        = 0
 }
 
 piano_installed :: proc(index: int) -> bool {
@@ -37,14 +37,15 @@ can_change_piano :: proc(index: int) -> bool {
 }
 
 change_piano :: proc(index: int) {
-	if !panel.pianos || !can_change_piano(index) { return }
-	active, status, _ := library.timbre_progress()
+	if !panel.pianos { return }
+	downloads.cursor = index
+	status, _       := library.timbre_progress(index)
 	if status != .Idle {
-		if active == index && status == .Downloading { library.cancel_timbre() }
+		if status == .Downloading { library.cancel_timbre(index) }
 		return
 	}
-	downloads.cursor = index
-	downloads.result = .Idle
+	if !can_change_piano(index) { return }
+	downloads.results[index] = .Idle
 	library.start_timbre(index, piano_installed(index))
 }
 
@@ -59,23 +60,22 @@ piano_download_key :: proc(key: platform.Key) {
 paint_pianos :: proc(x, y, height: int) {
 	engrave(x + 24, y + 16, 30, ink, i18n.tr("Piano sounds"))
 	label(x + 26, y + 75, 17, quiet, i18n.tr("Steinway B is included. Download other pianos for offline use."))
-	active, status, received := library.timbre_progress()
 	top     := y + height / 2 - 132
 	restart := false
 
 	for item, index in library.TIMBRES {
 		row       := top + index * 82
 		installed := piano_installed(index)
-		restart    = restart || installed != audio.instrument_available(item.instrument)
+		status, received := library.timbre_progress(index)
+		restart = restart || installed != audio.instrument_available(item.instrument)
 		if downloads.cursor == index { rect(x + 24, row, 656, 72, 4, 0xead5b1) }
 		label(x + 44, row + 22, 21, ink, i18n.tr(INSTRUMENTS[item.instrument]))
 		action  := Review_Action(int(Review_Action.Yamaha) + index)
 		button  := installed ?i18n.tr("Remove"): i18n.tr("Download")
 		detail  := installed ?i18n.tr("Installed"): fmt.temp(i18n.tr("{} MB"), (item.size + 500000) / 1000000)
 		enabled := status == .Idle && can_change_piano(index)
-		if active == index && status == .Downloading {
-			enabled = true
-			action  = .Cancel_Transfer
+		if status == .Downloading || status == .Cancelling || status == .Publishing {
+			enabled = status == .Downloading
 			button  = i18n.tr("Cancel")
 			detail  = fmt.temp("{} %", received * 100 / item.size)
 			rect(x + 281, row + 52, 164, 3, 1, 0xbca989)
@@ -83,14 +83,17 @@ paint_pianos :: proc(x, y, height: int) {
 		}
 		center_label(x + 260, row, 206, 72, 16, quiet, detail)
 		if !installed || can_change_piano(index) { review_button(x + 480, row + 19, 178, button, action, enabled) }
+
+		message := ""
+		#partial switch downloads.results[index] {
+		case .Network: message = i18n.tr("Download failed. Check your connection and try again.")
+		case .Storage: message = i18n.tr("Cannot change the piano files. Check permissions and disk space.")
+		case .Invalid: message = i18n.tr("The download failed verification. Try again.")
+		}
+		if message != "" { label(x + 44, row + 53, 14, wine, message) }
 	}
 
 	message := restart ?i18n.tr("Restart Ivoire to update the piano list."): ""
-	#partial switch downloads.result {
-	case .Network: message = i18n.tr("Download failed. Check your connection and try again.")
-	case .Storage: message = i18n.tr("Cannot change the piano files. Check permissions and disk space.")
-	case .Invalid: message = i18n.tr("The download failed verification. Try again.")
-	}
 	center_label(x + 24, y + height - 108, 656, 32, 16, wine, message)
-	review_button(x + 242, y + height - 60, 220, i18n.tr("Back to Songbook"), .Back)
+	review_button(x + 242, y + height - 60, 220, panel.from_register ?i18n.tr("Close"): i18n.tr("Back to Songbook"), .Back)
 }

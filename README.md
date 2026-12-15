@@ -23,12 +23,16 @@ Select **Free Play**. Use the mouse or the letters on the keys.
 Open **Steinway B** in the register to choose a piano. You can switch during a loop.
 Only installed pianos appear in the register and settings.
 Open **Songbook → Piano sounds** (**Ctrl+P**) to download or remove a Yamaha C5, Knight upright or Kawai grand.
+You can also select **Piano sounds** at the bottom of the piano menu.
+Start several downloads at once. Each piano has its own progress indicator and cancel button.
 Restart Ivoire after a change. Downloads work offline once installed.
 Use **↑** and **↓** to highlight a piano. Press **Enter** to select it or **Esc** to cancel.
 Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
 On QWERTY, play the white keys with **A S D F G H J K L M**.
 On AZERTY, play the white keys with **Q S D F G H J K L M**.
 Press **Space** or click **Sustain** to toggle the pedal. A blue line marks each sustained key after release.
+On acoustic pianos, the pedal movement, felt hammers and soundboard contribute to the sound.
+During playback, Ivoire phrases the accompaniment and lifts the pedal between harmonies. Holding the pedal overrides these lifts.
 Press **Escape** to stop all sound and release the pedal.
 Click lower on a key to play louder.
 
@@ -96,7 +100,8 @@ On swing charts, the right hand delays offbeat eighth notes.
 The right hand plays a study based on the chord changes. The export contains no original melody.
 For Bobby Timmons’ **Moanin’**, choose **Both hands** and start **Loop** at the first **Call**.
 The matching swing chart includes a piano exercise with an opening pickup, four calls and syncopated responses.
-It uses the trio’s approximate pulse of 143 bpm when the export has no tempo.
+The responses rise from G to A flat over B flat and F minor.
+If the export has no tempo, Ivoire starts at 141 bpm. The trio varies its tempo during the performance.
 See [import limits](src/library/README.md) for repeats and chord reductions.
 
 ## MIDI and OSC

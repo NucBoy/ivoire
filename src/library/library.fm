@@ -86,6 +86,7 @@ selected_category: Category
 
 start :: proc() {
 	if worker != nil do return
+	start_timbres()
 	revision   = 0
 	unfiltered = true
 	selected_category = .All
@@ -99,11 +100,9 @@ start :: proc() {
 }
 
 stop :: proc() {
-	cancel_timbre()
-	threads.destroy(transfer_worker)
-	transfer_worker = nil
 	stopping.store(true, .Release)
 	cancelled.store(true, .Release)
+	stop_timbres()
 	threads.destroy(worker)
 	worker = nil
 	reset_review()
@@ -149,7 +148,7 @@ chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	cell   := songs[id].steps[step]
 	if cell.response {
 		shift       := response_shift(transpose)
-		result.notes = {(cell.anticipation > 0 ?57: 58) + shift, (cell.anticipation > 0 ?60: 62) + shift, 65 + shift, 0}
+		result.notes = {(cell.anticipation > 0 ?56: 58) + shift, (cell.anticipation > 0 ?60: 62) + shift, 65 + shift, 0}
 	}
 	return result
 }

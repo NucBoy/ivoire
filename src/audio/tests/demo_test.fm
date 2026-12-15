@@ -101,3 +101,53 @@ test_demo_tempo_change_preserves_note_and_click_phase :: proc(t: ^testing.T) {
 	testing.expect_value(t, state.active, false)
 	testing.expect_value(t, demo.end_click_phase(&state), 60 * 48_000)
 }
+
+@(private)
+pedal_step :: proc(_: ^demo.Request, step: int) -> (cell: demo.Step) {
+	cell = {quarters = 1, bar_offset = f64(step), beats = 3, beat_unit = 4, pedal = {30, 210}}
+	switch step {
+	case 0:
+		cell.harmony = {60, 67}
+		cell.harmony_velocity = {77, 65}
+	case 2:
+		cell.phrase = {{79, 81}, {60, 120}, {90, 180}, {82, 88}}
+	}
+	return
+}
+
+@(test)
+test_demo_pedal_splits_blocks_and_leaves_rests_dry :: proc(t: ^testing.T) {
+	expected := [4]int {3_000, 21_000, 54_000, 66_000}
+
+	for block in ([2]int { 197, 100_000 }) {
+		state: demo.State
+		demo.start(&state, {count = 3, loop = true, lookup = pedal_step, hand = .Both})
+		transition, clicks: int
+		pedal := false
+		end   := 72_001
+
+		for frame := 0; frame < end; {
+			events, span := demo.advance(&state, 120, min(block, end - frame))
+			if events.pedal != pedal {
+				if !testing.expect(t, transition < len(expected), "one pedal window per sounding step") do return
+				testing.expect_value(t, frame, expected[transition])
+				pedal       = events.pedal
+				transition += 1
+			}
+			if events.click > 0 {
+				testing.expect_value(t, frame, clicks * 24_000)
+				testing.expect_value(t, events.click, clicks % 3 + 1)
+				clicks += 1
+			}
+			if frame == 0 {
+				testing.expect_value(t, events.count, 2)
+				testing.expect_value(t, events.notes[0], demo.Note {60, 77})
+				testing.expect_value(t, events.notes[1], demo.Note {67, 65})
+			}
+			frame += span
+		}
+
+		testing.expect_value(t, transition, len(expected))
+		testing.expect_value(t, clicks, 4)
+	}
+}

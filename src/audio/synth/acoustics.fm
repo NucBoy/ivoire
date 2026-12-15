@@ -49,6 +49,9 @@ ROOM_STORAGE :: 149 + 211 + 263 + 293 + 337 + 419 + 463 + 521
 REFLECTION_STORAGE :: 256
 
 @(private)
+BOARD_MODES :: 6
+
+@(private)
 String_Mode :: struct {
 	key: int,
 	cosine, sine, open_decay, closed_decay, coupling, pan: f32,
@@ -65,6 +68,7 @@ Acoustic_Signal :: struct {
 	input: [ACOUSTIC_FIR_LENGTH]Stereo_Frame,
 	bass, wet_from, wet_to: Stereo_Frame,
 	strings:     [ACOUSTIC_MODE_COUNT]String_Motion,
+	board:       [BOARD_MODES]String_Motion,
 	reflections: [REFLECTION_STORAGE]Stereo_Frame,
 	reflection_index: int,
 	room:       [ROOM_STORAGE]f32,
@@ -118,6 +122,52 @@ acoustic_modes :: proc() -> [ACOUSTIC_MODE_COUNT]String_Mode {
 
 @(private)
 STRING_MODES :: #run acoustic_modes()
+
+@(private)
+Board_Mode :: struct {
+	cosine, sine, coupling, pan: f32,
+}
+
+@(private)
+board_modes :: proc() -> [BOARD_MODES]Board_Mode {
+	frequencies := [BOARD_MODES]f64 {94, 146, 207, 268, 351, 443}
+	bandwidths  := [BOARD_MODES]f64 {30, 42, 48, 65, 77, 97}
+	levels      := [BOARD_MODES]f64 {0.12, 0.13, 0.10, 0.075, 0.058, 0.044}
+	pans        := [BOARD_MODES]f32 {0.36, 0.57, 0.43, 0.62, 0.41, 0.56}
+	modes: [BOARD_MODES]Board_Mode
+
+	for &mode, index in modes {
+		sine, cosine := math.sincos_f64(6.283185307179586 * frequencies[index] / ACOUSTIC_RATE)
+		decay        := math.exp_f64(-3.141592653589793 * bandwidths[index] / ACOUSTIC_RATE)
+		mode = {
+			f32(cosine * decay), f32(sine * decay),
+			f32(2 * levels[index] * (1 - decay)), pans[index],
+		}
+	}
+
+	return modes
+}
+
+@(private)
+SOUNDBOARD :: #run board_modes()
+
+@(private)
+board_resonance :: proc(signal: ^Acoustic_Signal, drive: f32) -> Stereo_Frame {
+	wet: Stereo_Frame
+
+	// Broad, fast modes color the direct sound without adding a room tail.
+	for mode, index in SOUNDBOARD {
+		motion := &signal.board[index]
+		real   := motion.real * mode.cosine - motion.imaginary * mode.sine
+		motion.imaginary = motion.imaginary * mode.cosine + motion.real * mode.sine
+		motion.real      = real + drive * mode.coupling
+		if abs(motion.real) + abs(motion.imaginary) < ACOUSTIC_FLOOR do motion^ = {}
+		wet.left  += real * (1 - mode.pan)
+		wet.right += real * mode.pan
+	}
+
+	return wet
+}
 
 @(private)
 acoustic_room_decay :: proc() -> [len(ROOM_DELAYS)]f32 {
@@ -276,8 +326,9 @@ acoustic_tick :: proc(state: ^Acoustics, pedal: bool) -> Stereo_Frame {
 	if abs(input.right) < ACOUSTIC_FLOOR do input.right = 0
 	drive := 0.5 * (input.left + input.right)
 	ring  := string_resonance(state, drive, pedal)
+	body  := board_resonance(signal, drive)
 	room  := room_response(state, input)
-	return {ring.left + room.left, ring.right + room.right}
+	return {ring.left + body.left + room.left, ring.right + body.right + room.right}
 }
 
 acoustics_mix :: proc(state: ^Acoustics, frames: []Stereo_Frame, pedal: bool) {

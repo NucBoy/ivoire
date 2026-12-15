@@ -1,6 +1,7 @@
 #module main
 
 #import "audio"
+fmt :: #import "std:format"
 #import "trame:config"
 #import "trame:draw"
 #import "trame:i18n"
@@ -15,13 +16,24 @@ piano_choice_storage: [len(pianos)]int
 REGISTER_X :: 47
 REGISTER_WIDTH :: 228
 PIANO_KEY_WIDTH :: 118
+PIANO_KEY_HEIGHT :: 34
+PIANO_POPUP_WIDTH :: 156
+PIANO_POPUP_MARGIN :: 6
 PIANO_POPUP_INSET :: 5
 PIANO_ROW_HEIGHT :: 26
+PIANO_ACTION_GAP :: 6
 piano_key_top :: proc() -> int { return key_top() - 64 }
 
-piano_popup_height :: proc() -> int { return PIANO_ROW_HEIGHT * len(piano_choices) + 2 * PIANO_POPUP_INSET }
+piano_popup_top :: proc() -> int { return piano_key_top() + PIANO_KEY_HEIGHT + PIANO_POPUP_MARGIN }
 
-piano_popup_top :: proc() -> int { return piano_key_top() - piano_popup_height() }
+piano_popup_row_top :: proc(row: int) -> int {
+	gap := row == len(piano_choices) ?PIANO_ACTION_GAP: 0
+	return piano_popup_top() + PIANO_POPUP_INSET + row * PIANO_ROW_HEIGHT + gap
+}
+
+piano_popup_height :: proc() -> int {
+	return (len(piano_choices) + 1) * PIANO_ROW_HEIGHT + PIANO_ACTION_GAP + 2 * PIANO_POPUP_INSET
+}
 
 select_instrument :: proc(instrument: int) {
 	if !audio.instrument_available(instrument) { return }
@@ -42,40 +54,43 @@ choose_instrument :: proc(instrument: int) {
 	}
 }
 
-select_piano :: proc(row: int) {
+activate_piano_row :: proc(row: int) {
 	p.piano_cursor = nil
-	choose_instrument(pianos[piano_choices[row]].instrument)
+	if row == len(piano_choices) { open_piano_downloads() }
+	else { choose_instrument(pianos[piano_choices[row]].instrument) }
 }
 
 piano_selector_key :: proc(code: int) {
 	cursor := p.piano_cursor.?
+	count  := len(piano_choices) + 1
 	#partial switch code {
 	case 1: p.piano_cursor = nil
-	case 28: select_piano(cursor)
-	case 103: p.piano_cursor = (cursor + len(piano_choices) - 1) % len(piano_choices)
-	case 108: p.piano_cursor = (cursor + 1) % len(piano_choices)
+	case 28: activate_piano_row(cursor)
+	case 103: p.piano_cursor = (cursor + count - 1) % count
+	case 108: p.piano_cursor = (cursor + 1) % count
 	}
 }
 
 over_piano_popup :: proc() -> bool {
-	return inside(REGISTER_X - 2, piano_popup_top(), REGISTER_WIDTH + 4, piano_popup_height())
+	return inside(REGISTER_X, piano_popup_top(), PIANO_POPUP_WIDTH, piano_popup_height())
 }
 
 piano_selector_pointer :: proc(pressed: bool) -> bool {
 	if p.piano_cursor != nil {
-		y := piano_popup_top() + PIANO_POPUP_INSET
-		if inside(REGISTER_X, y, REGISTER_WIDTH, len(piano_choices) * PIANO_ROW_HEIGHT) {
-			choice := (hover_y - y) / PIANO_ROW_HEIGHT
-			if pressed { select_piano(choice) }
-			else { p.piano_cursor = choice }
-		} else if pressed && !over_piano_popup() {
-			p.piano_cursor = nil
+		for row in 0..=len(piano_choices) {
+			if !inside(REGISTER_X + PIANO_POPUP_INSET, piano_popup_row_top(row),
+				PIANO_POPUP_WIDTH - 2 * PIANO_POPUP_INSET, PIANO_ROW_HEIGHT) {continue}
+			if pressed { activate_piano_row(row) }
+			else { p.piano_cursor = row }
+			return true
 		}
+
 		// The popup owns the press, including the press that dismisses it.
+		if pressed && !over_piano_popup() { p.piano_cursor = nil }
 		return true
 	}
 	if pressed && len(piano_choices) != 0 && !(p.menu || p.licence || p.ports) &&
-	inside(REGISTER_X, piano_key_top(), PIANO_KEY_WIDTH, 34) {
+	inside(REGISTER_X, piano_key_top(), PIANO_KEY_WIDTH, PIANO_KEY_HEIGHT) {
 		for choice, row in piano_choices {
 			if choice == p.piano_choice { p.piano_cursor = row; break }
 		}
@@ -86,8 +101,9 @@ piano_selector_pointer :: proc(pressed: bool) -> bool {
 }
 
 paint_piano_selector :: proc(cursor: int) {
-	x, y := REGISTER_X - 2, piano_popup_top()
-	w, h := REGISTER_WIDTH + 4, piano_popup_height()
+	x, y        := REGISTER_X, piano_popup_top()
+	w, h        := PIANO_POPUP_WIDTH, piano_popup_height()
+	left, width := x + PIANO_POPUP_INSET, w - 2 * PIANO_POPUP_INSET
 	shadow(x + 1, y + 5, w - 2, h, 5, 13, 0x210b03ca)
 	shadow(x, y + 2, w, h - 1, 4, 4, 0x120803cc)
 	shade(x, y, w, h, 4, 0x896137ff, 0x634226ff)
@@ -95,13 +111,12 @@ paint_piano_selector :: proc(cursor: int) {
 	shade(x + 3, y + 3, w - 6, h - 6, 2, 0x432919ff, 0x1b110dff)
 
 	for choice, row in piano_choices {
-		piano       := pianos[choice]
-		top         := y + PIANO_POPUP_INSET + row * PIANO_ROW_HEIGHT
-		left, width := x + 5, w - 10
-		current     := choice == p.piano_choice
-		focus       := row == cursor
-		face        := ivory_cap(left, top, width, PIANO_ROW_HEIGHT, focus, focus)
-		color: u32   = current || focus ?0x67302c: ink
+		piano     := pianos[choice]
+		top       := piano_popup_row_top(row)
+		current   := choice == p.piano_choice
+		focus     := row == cursor
+		face      := ivory_cap(left, top, width, PIANO_ROW_HEIGHT, focus, focus)
+		color: u32 = current || focus ?0x67302c: ink
 		inscription(left + 24, face + 2, 15, color, i18n.tr(piano.name), .Cut)
 		if current {
 			// A brass pin marks the selected piano independently of the focus.
@@ -111,4 +126,12 @@ paint_piano_selector :: proc(cursor: int) {
 			draw.triangle(dc, {a - 4, b}, {a, b + 4}, {a + 4, b}, draw.hex(0x5c3025ff))
 		}
 	}
+
+	action := len(piano_choices)
+	top    := piano_popup_row_top(action)
+	focus  := action == cursor
+	rect(left + 3, top - PIANO_ACTION_GAP / 2, width - 6, 1, 0, 0x926b41)
+	if focus { shade(left, top, width, PIANO_ROW_HEIGHT, 3, 0x70462dff, 0x54301dff) }
+	cap_label(left, top, width, PIANO_ROW_HEIGHT, 15, focus ?paper: 0xe6b464,
+		fmt.temp("{}…", i18n.tr("Piano sounds")), .Brass)
 }

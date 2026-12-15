@@ -342,10 +342,11 @@ overlay :: proc(w, h: int) {
 	hit_count = 0
 	x        := (w - 704) / 2
 	height   := p.menu ?book_height(h): 554
-	y        := (h - height) / 2
+	if panel.pianos { height = 520 }
+	y := (h - height) / 2
 	shade(0, 0, w, h, 0, 0x00000066, 0x00000088)
 	width := 704
-	if p.menu {
+	if p.menu && !panel.pianos {
 		at   := book_origin({w, h})
 		x, y  = at.x, at.y
 		width = BOOK_WIDTH
@@ -354,6 +355,7 @@ overlay :: proc(w, h: int) {
 	shadow(left - 5, y, width + 10, height + 10, 10, 14, 0x000000cc)
 	shade(left - 4, y - 4, width + 8, height + 8, 10, 0xecd29aff, 0x74512aff)
 	paper_sheet(left, y, width, height, 7)
+	if panel.pianos { paint_pianos(left, y, height); return }
 	if p.menu && paint_review(x, y, height) { return }
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }

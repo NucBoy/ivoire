@@ -322,7 +322,7 @@ check_jazz_export :: proc(t: ^testing.T) {
 
 	expected_counts := [241]int {
 		60 = 274, 72 = 1, 80 = 57, 88 = 2, 100 = 13, 104 = 37, 108 = 92, 112 = 7,
-		120 = 547, 132 = 71, 143 = 1, 144 = 1, 160 = 139, 168 = 5, 240 = 153,
+		120 = 547, 132 = 71, 141 = 1, 144 = 1, 160 = 139, 168 = 5, 240 = 153,
 	}
 	testing.expect_value(t, tempo_counts, expected_counts)
 	library.search("Moanin", .Jazz)
@@ -332,13 +332,13 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.category_position(.Jazz, id), id)
 	testing.expect_value(t, library.title(id), "Moanin'")
 	testing.expect_value(t, library.composer(id), "Timmons Bobby")
-	testing.expect_value(t, library.style_tempo(id), 143)
+	testing.expect_value(t, library.style_tempo(id), 141)
 	testing.expect(t, library.has_call(id, 0), "the opening piano call survives import")
 	step := library.next_playable(id, 0)
 	testing.expect_value(t, library.chord(id, step, 0).symbol, "Bb")
-	testing.expect_value(t, library.chord(id, step + 1, 0).symbol, "F")
+	testing.expect_value(t, library.chord(id, step + 1, 0).symbol, "Fm")
 	_, offset, response := library.performance(id, step + 1)
-	testing.expect(t, response && abs(offset - 11.0 / 3) < 0.00001, "F anticipates the downbeat")
+	testing.expect(t, response && abs(offset - 11.0 / 3) < 0.00001, "Fm anticipates the downbeat")
 	check_moanin_events(t, id)
 }
 
@@ -454,7 +454,7 @@ check_import :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.pending(), initial_count == 0)
 	if !testing.expect(t, await_load(), "load the HTML export on the worker") do return
 	testing.expect_value(t, library.total(), 1462)
-	testing.expect_value(t, library.style_tempo(6), 143)
+	testing.expect_value(t, library.style_tempo(6), 141)
 	testing.expect_value(t, library.next_playable(6, 0), 3)
 	testing.expect_value(t, library.call_phrase(6, 0, 2).notes[0], 67)
 	check_moanin_events(t, 6)
@@ -474,7 +474,7 @@ check_import :: proc(t: ^testing.T) {
 				}
 			}
 			if i == 4 {
-				testing.expect(t, abs(elapsed - 20.0 / 3) < 0.00001 && abs(offset - 11.0 / 3) < 0.00001, "F enters on the swung upbeat of four.")
+				testing.expect(t, abs(elapsed - 20.0 / 3) < 0.00001 && abs(offset - 11.0 / 3) < 0.00001, "Fm enters on the swung upbeat of four.")
 				testing.expect_value(t, library.bar_offset(6, start + i), 0.0)
 			}
 			elapsed += length
@@ -706,13 +706,13 @@ check_moanin_events :: proc(t: ^testing.T, id: int) {
 		{3 + 78.0 / 120, 65}, {3 + 209.0 / 120, -65},
 		{5, 58}, {5, 62}, {5, 65}, {5, 67},
 		{58.0 / 9, -67}, {58.0 / 9, -58}, {58.0 / 9, -62}, {58.0 / 9, -65},
-		{20.0 / 3, 57}, {20.0 / 3, 60}, {20.0 / 3, 65}, {20.0 / 3, 69},
-		{1327.0 / 180, -69}, {1327.0 / 180, -57}, {1327.0 / 180, -60}, {1327.0 / 180, -65},
+		{20.0 / 3, 56}, {20.0 / 3, 60}, {20.0 / 3, 65}, {20.0 / 3, 68},
+		{1327.0 / 180, -68}, {1327.0 / 180, -56}, {1327.0 / 180, -60}, {1327.0 / 180, -65},
 	}
 
 	bpm := library.tempo(id)
 	if bpm == 0 { bpm = library.style_tempo(id) }
-	if !testing.expect_value(t, bpm, 143) do return
+	if !testing.expect_value(t, bpm, 141) do return
 	quarter_frames :: 60 * 48000
 	end := 8 * quarter_frames / bpm
 

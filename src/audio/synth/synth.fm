@@ -63,7 +63,7 @@ Partial :: struct {
 
 @(private)
 Voice :: struct {
-	active, released: bool,
+	active, released, deferred_release: bool,
 	note: int,
 	attack, attack_step: f64,
 	level, release, release_decay: f64,
@@ -71,18 +71,23 @@ Voice :: struct {
 	last_frame, steal_tail: Stereo_Frame,
 	steal_frames: int,
 	piano:        Piano_Playback,
+	hammer:       Hammer,
 	velocity, instrument: int,
 	partial_count:        int,
 	partials: [PARTIAL_COUNT]Partial,
 }
 
 Synth :: struct {
-	voices:    [VOICE_COUNT]Voice,
-	tails:     [32]Release,
-	next_tail: int,
-	room:      Acoustics,
-	pedal:     bool,
-	volume:    f64,
+	voices:      [VOICE_COUNT]Voice,
+	tails:       [32]Release,
+	next_tail:   int,
+	room:        Acoustics,
+	pedal:       bool,
+	instrument:  int,
+	pedal_noise: Pedal_Noise,
+	deferred_release: bool,
+	hammer_seed:      u32,
+	volume: f64,
 }
 
 @(private)
@@ -103,7 +108,8 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 			continue
 		}
 		if candidate.note == note && !candidate.released {
-			candidate.released = true
+			candidate.released         = true
+			candidate.deferred_release = false
 			// A second hammer strike does not stop a freely vibrating string.
 			candidate.release_decay = candidate.piano.step > 0 && candidate.instrument == instrument ?0.99972: 0.997
 		}
@@ -136,10 +142,12 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 		steal_frames = steal_frames,
 	}
 
-	if instrument == YAMAHA || instrument >= STEINWAY {
+	if is_acoustic(instrument) {
 		voice.piano = strike(instrument, note, velocity)
 		if voice.piano.frames == 0 { voice.active = false; return }
 		acoustics_strike(&synth.room, note, true)
+		synth.hammer_seed   = synth.hammer_seed * 1664525 + 1013904223
+		voice.hammer        = hammer_start(note, f32(force), synth.hammer_seed | 1)
 		voice.velocity      = velocity
 		voice.level         = 2.45 * math.pow_f64(force, 1.97) * voice.piano.gain
 		voice.attack_step   = 1.0 / 48
@@ -177,26 +185,39 @@ release_voice :: proc(synth: ^Synth, note: int) {
 
 	for &voice in synth.voices {
 		if !voice.active || voice.note != note || voice.released do continue
-		voice.released = true
-		if voice.piano.step == 0 do continue
-		layer := voice.velocity >= 45 ?16: (voice.velocity >= 31 ?17: 18)
-		if voice.instrument != YAMAHA {
-			layer = voice.velocity >= 96 ?16: (voice.velocity >= 65 ?17: 18)
+		if synth.pedal && voice.piano.step > 0 {
+			voice.deferred_release = true
+			synth.deferred_release = true
+			continue
 		}
-		if note <= 88 {
-			synth.tails[synth.next_tail] = start_release(&voice, layer)
-			synth.next_tail = (synth.next_tail + 1) % len(synth.tails)
-		}
-		if voice.instrument == YAMAHA {
-			synth.tails[synth.next_tail] = start_release(&voice, 19)
-			synth.next_tail = (synth.next_tail + 1) % len(synth.tails)
-		}
+		damp_voice(synth, &voice)
+	}
+}
+
+@(private)
+damp_voice :: proc(synth: ^Synth, voice: ^Voice) {
+	voice.released         = true
+	voice.deferred_release = false
+	if voice.piano.step == 0 do return
+	layer := voice.velocity >= 45 ?16: (voice.velocity >= 31 ?17: 18)
+	if voice.instrument != YAMAHA {
+		layer = voice.velocity >= 96 ?16: (voice.velocity >= 65 ?17: 18)
+	}
+	if voice.note <= 88 {
+		synth.tails[synth.next_tail] = start_release(voice, layer)
+		synth.next_tail = (synth.next_tail + 1) % len(synth.tails)
+	}
+	if voice.instrument == YAMAHA {
+		synth.tails[synth.next_tail] = start_release(voice, 19)
+		synth.next_tail = (synth.next_tail + 1) % len(synth.tails)
 	}
 }
 
 clear_voices :: proc(synth: ^Synth) {
-	synth.room  = {}
-	synth.tails = {}
+	synth.room        = {}
+	synth.tails       = {}
+	synth.pedal_noise = {down = synth.pedal}
+	synth.deferred_release = false
 
 	for &voice in synth.voices {
 		voice.active = false
@@ -223,7 +244,7 @@ render :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 	render_buffer(synth, output, volume, false)
 }
 
-#if #config(IVOIRE_AUDIO_TEST, false) {
+#if #config(IVOIRE_AUDIO_TEST, false) || #config(IVOIRE_DEVELOPMENT, false) {
 	render_offline :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 		render_buffer(synth, output, volume, true)
 	}
@@ -231,6 +252,15 @@ render :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int) {
 
 @(private)
 render_buffer :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int, wait: bool) {
+	if len(output) == 0 do return
+	if synth.deferred_release && !synth.pedal {
+		synth.deferred_release = false
+
+		for &voice in synth.voices {
+			if voice.active && voice.deferred_release do damp_voice(synth, &voice)
+		}
+	}
+
 	for &frame in output do frame = {}
 
 	mix_voices(synth, output, true, wait)
@@ -238,6 +268,7 @@ render_buffer :: proc(synth: ^Synth, output: []Stereo_Frame, volume: int, wait: 
 	for &tail in synth.tails { mix_release(&tail, output, wait) }
 
 	acoustics_mix(&synth.room, output, synth.pedal)
+	pedal_noise_mix(&synth.pedal_noise, output, synth.pedal, synth.instrument)
 	mix_voices(synth, output, false, false)
 	master(synth, output, volume)
 }
@@ -248,7 +279,6 @@ mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano, wait: bool) {
 		if !voice.active do continue
 		sampled := voice.piano.step > 0
 		if sampled != piano do continue
-		voice.peak = 0
 		reader: Piano_Reader
 
 		for &frame in output {
@@ -256,6 +286,11 @@ mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano, wait: bool) {
 			gain       := f32(voice.level * voice.attack * voice.release)
 			wave.left  *= gain
 			wave.right *= gain
+			if voice.hammer.remaining > 0 {
+				impact     := hammer_read(&voice.hammer)
+				wave.left  += impact.left
+				wave.right += impact.right
+			}
 			if voice.steal_frames > 0 {
 				tail_gain  := f32(voice.steal_frames) / STEAL_FADE_FRAMES
 				wave.left  += voice.steal_tail.left * tail_gain
@@ -265,18 +300,17 @@ mix_voices :: proc(synth: ^Synth, output: []Stereo_Frame, piano, wait: bool) {
 			frame.left      += wave.left
 			frame.right     += wave.right
 			voice.last_frame = wave
-			voice.peak       = max(voice.peak, max(abs(wave.left), abs(wave.right)))
+			voice.peak       = max(voice.peak * 0.999, max(abs(wave.left), abs(wave.right)))
 			voice.attack     = min(1.0, voice.attack + voice.attack_step)
 			if voice.released do voice.release *= voice.release_decay
+			finished := sampled ?voice.piano.position >= f64(voice.piano.frames - 2): voice.partials[0].level < SILENT_GAIN
+			if voice.steal_frames == 0 && voice.hammer.remaining == 0 && (finished || voice.level * voice.release < SILENT_GAIN) {
+				voice.active = false
+				break
+			}
 		}
 
 		if sampled do close_reader(reader)
-		if voice.steal_frames > 0 do continue
-		finished := sampled && voice.piano.position >= f64(voice.piano.frames - 2)
-		if !sampled do finished = voice.partials[0].level < SILENT_GAIN
-		if finished || voice.level * voice.release < SILENT_GAIN {
-			voice.active = false
-		}
 	}
 
 }

@@ -1,11 +1,12 @@
 #module library
 
 #import "std:strings"
+#import "std:collections"
 #import "std:memory"
 #import "../jazz"
 
 @(private)
-apply_arrangement :: proc(steps: []Step, song: ^Song_Export, scratch: Allocator) -> []Step {
+apply_arrangement :: proc(steps: []Step, song: ^Song_Export, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator) -> []Step {
 	if !song.swing || !strings.ascii_equal_fold(strings.trim(song.title, "'’"), "Moanin") { return steps }
 	if !strings.ascii_equal_fold(song.composer, "Timmons Bobby") && !strings.ascii_equal_fold(song.composer, "Bobby Timmons") { return steps }
 	count := 0
@@ -32,7 +33,9 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, scratch: Allocator)
 	if count < 2 { return steps }
 	score, err := memory.make_slice_non_zeroed(Step, len(steps) + count + 1, scratch)
 	if err != .None { return steps }
-	if song.tempo == 0 { song.style_tempo = 143 }
+	reply := chord_voicings({root = "F", quality = "m"}, cache, allocator, scratch)
+	if reply == nil { return steps }
+	if song.tempo == 0 { song.style_tempo = 141 }
 
 	for i in 0..<count {
 		// Each pickup occupies the preceding three beats without adding time between answers.
@@ -43,6 +46,7 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, scratch: Allocator)
 		group[2].call         = i * 3 + 3
 		group[3].response     = true
 		group[4].response     = true
+		group[4].voicings     = reply
 		group[4].anticipation = 1.0 / 3
 	}
 
@@ -52,12 +56,12 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, scratch: Allocator)
 
 response_shift :: proc(shift: int) -> int {
 	// Keep both chords in one position, above the lowest computer key.
-	return pitch_class(shift + 3) - 3
+	return pitch_class(shift + 2) - 2
 }
 
 response_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
 	ending := songs[id].steps[step].anticipation > 0
-	note   := (ending ?69: 67) + response_shift(shift)
+	note   := (ending ?68: 67) + response_shift(shift)
 	return {{note, 0, 0}, {0, 240, 240}, {response_gate(id, step), 240, 240}, {ending ?89: 83, 0, 0}}
 }
 

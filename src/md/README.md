@@ -96,8 +96,13 @@ Timmons' Moanin', the ensemble answers on beat three and the swung upbeat of fou
 downbeat. Anticipate that attack only for the matching stop-time figure. Give each response
 one right-hand attack. Do not shift the metronome, bridge or solo changes.
 N.C. silences the accompaniment, not the soloist. For the matching opening, model the trio's
-pickup and answer as a piano exercise. The preview of The Best of Bobby Timmons gives a
-roughly 420 ms pulse. Keep a supplied tempo. Split the call into playable gestures and
+pickup and answer as a piano exercise. The 90-second previews of
+[The Best of Bobby Timmons](https://music.apple.com/us/song/6840087703) and
+[This Here Is Bobby Timmons](https://music.apple.com/us/song/6780567969)
+give a median of 141 bpm over sliding 12-second windows. Keep a supplied tempo.
+The three exposed responses in the first preview move from G to A flat.
+Use F minor for that reply only, rather than doubling A natural from the chart.
+Split the call into playable gestures and
 leave the left hand silent during them. The pickup precedes the first full bar.
 Mix the wooden click after the instrument voices. Only note events go to takes and MIDI output.
 Open the Songbook offline. Discover the player's installed collection at startup when no export is specified.
@@ -221,6 +226,17 @@ Kawai as separate downloads in the Songbook. Verify each file before publishing
 it in user data. The audio worker opens banks at startup. Both selectors use
 the set it accepted, with stable instrument IDs across installations. Restart
 after a bank change so playing voices never lose their backing file.
+Each piano owns its transfer, progress, cancellation and file lock. A slow
+download must not prevent another piano from finishing. Keep the download
+manager reachable from the piano register and the Songbook. Anchor the
+register menu to its key, clear of the title bar and the score.
+
+An acoustic piano moves air through its case as well as its strings. Couple
+the low hammer impact to register and touch. Let it excite a short wooden
+resonance, distinct from the room tail. Use recorded pedal movements once
+per transition. Keep the mechanism out of the electric instruments. Shape
+the accompaniment with the phrase and lift the pedal before a rest or a
+change of harmony. Keep written attacks and the practice click on the grid.
 
 ## File Index
 

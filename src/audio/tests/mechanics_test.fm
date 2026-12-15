@@ -1,0 +1,205 @@
+#module audio_tests
+
+#import "std:testing"
+#import "../synth"
+
+@(test)
+test_acoustic_pedal_plays_each_recorded_transition_once :: proc(t: ^testing.T) {
+	mixer := synth.Synth {instrument = synth.STEINWAY}
+	first, repeated: [synth.SAMPLE_RATE / 2]synth.Stereo_Frame
+	test_audio_block :: 240
+
+	for down in ([2]bool { true, false }) {
+		mixer.pedal = down
+		synth.render_offline(&mixer, first[:], 100)
+		synth.render_offline(&mixer, repeated[:], 100)
+		take_energy := energy(first[:])
+		edge: f32
+
+		for frame, index in first[1:] {
+			previous := first[index]
+			edge      = max(edge, max(abs(frame.left - previous.left), abs(frame.right - previous.right)))
+		}
+
+		testing.expect_value(t, first[0], synth.Stereo_Frame {})
+		testing.expect(t, take_energy > 0.01 && take_energy < 2, "The pedal is audible without masking a note.")
+		testing.expect(t, edge < 0.006, "The pedal recording has no abrupt sample step.")
+		testing.expect_value(t, energy(first[len(first) - test_audio_block:]), 0.0)
+		testing.expect_value(t, energy(repeated[:]), 0.0)
+	}
+
+	mixer.pedal = true
+	synth.render_offline(&mixer, first[:], 100)
+	mixer.pedal = false
+	synth.render_offline(&mixer, repeated[:], 100)
+	testing.expect(t, acoustics_test_difference(first[:], repeated[:]) > 0.02, "Press and lift have distinct recordings.")
+
+	mixer.pedal = true
+	synth.render_offline(&mixer, repeated[:], 100)
+	testing.expect(t, acoustics_test_difference(first[:], repeated[:]) > 0.02, "Successive presses alternate recorded takes.")
+}
+
+@(test)
+test_acoustic_pedal_is_block_invariant_and_stops_cleanly :: proc(t: ^testing.T) {
+	whole := synth.Synth {instrument = synth.STEINWAY}
+	split := whole
+	first, second: [6300]synth.Stereo_Frame
+	offset: int
+
+	for length, index in ([7]int { 937, 749, 163, 982, 241, 1309, 1919 }) {
+		whole.pedal = index % 2 == 0
+		split.pedal = whole.pedal
+		end        := offset + length
+		synth.render_offline(&whole, first[offset:end], 80)
+
+		for start := offset; start < end; start += 137 {
+			synth.render_offline(&split, second[start:min(start + 137, end)], 80)
+		}
+
+		offset = end
+	}
+
+	testing.expect_value(t, acoustics_test_difference(first[:], second[:]), 0.0)
+	split.pedal = false
+	synth.clear_voices(&split)
+	synth.render_offline(&split, second[:], 80)
+	testing.expect_value(t, energy(second[:]), 0.0)
+}
+
+@(test)
+test_electric_instruments_ignore_acoustic_pedal :: proc(t: ^testing.T) {
+	for instrument in ([2]int { synth.RHODES, synth.ORGAN }) {
+		dry     := synth.Synth {instrument = instrument}
+		pedaled := dry
+		first, second: [4800]synth.Stereo_Frame
+		synth.start_voice(&dry, 48, 94, instrument)
+		synth.start_voice(&pedaled, 48, 94, instrument)
+
+		for down in ([3]bool { true, false, true }) {
+			pedaled.pedal = down
+			synth.render_offline(&dry, first[:], 80)
+			synth.render_offline(&pedaled, second[:], 80)
+			testing.expect_value(t, acoustics_test_difference(first[:], second[:]), 0.0)
+			synth.release_voice(&dry, 48)
+			synth.release_voice(&pedaled, 48)
+		}
+
+		// Changing timbre with the pedal already down is not a transition.
+		switching := synth.Synth {instrument = instrument, pedal = true}
+		synth.render_offline(&switching, second[:], 80)
+		switching.instrument = synth.STEINWAY
+		synth.render_offline(&switching, second[:], 80)
+		testing.expect_value(t, energy(second[:]), 0.0)
+	}
+}
+
+@(test)
+test_soundboard_resonates_before_the_room :: proc(t: ^testing.T) {
+	body, opposite: synth.Acoustics
+	first, second: [4800]synth.Stereo_Frame
+	first[0]  = {0.5, 0.5}
+	second[0] = {0.5, -0.5}
+	synth.acoustics_mix(&body, first[:], false)
+	synth.acoustics_mix(&opposite, second[:], false)
+
+	// Opposite channel polarities cancel the soundboard excitation.
+	direct := energy(first[1:192])
+	testing.expect(t, direct > 0.000002 && direct < 0.002, "The board adds a quiet direct resonance.")
+	testing.expect_value(t, energy(second[1:192]), 0.0)
+}
+
+@(test)
+test_acoustic_mix_is_block_invariant_with_voice_stealing :: proc(t: ^testing.T) {
+	synth.open_piano()
+	if !synth.instrument_available(synth.STEINWAY) do return
+	whole := synth.Synth {instrument = synth.STEINWAY, pedal = true}
+	split := whole
+	first, second: [4800]synth.Stereo_Frame
+
+	for note in 24..<88 {
+		velocity := 42 + note % 49
+		synth.start_voice(&whole, note, velocity, synth.STEINWAY)
+		synth.start_voice(&split, note, velocity, synth.STEINWAY)
+	}
+
+	synth.render_offline(&whole, first[:2400], 80)
+	synth.render_offline(&split, second[:2123], 80)
+	synth.render_offline(&split, second[2123:2400], 80)
+	synth.start_voice(&whole, 96, 95, synth.STEINWAY)
+	synth.start_voice(&split, 96, 95, synth.STEINWAY)
+	whole.pedal, split.pedal = false, false
+	synth.render_offline(&whole, first[2400:], 80)
+
+	for start := 2400; start < len(second); start += 137 {
+		synth.render_offline(&split, second[start:min(start + 137, len(second))], 80)
+	}
+
+	testing.expect_value(t, acoustics_test_difference(first[:], second[:]), 0.0)
+}
+
+@(test)
+test_acoustic_pedal_defers_the_damper_until_lift :: proc(t: ^testing.T) {
+	synth.open_piano()
+	if !synth.instrument_available(synth.STEINWAY) do return
+	held := synth.Synth {instrument = synth.STEINWAY, pedal = true}
+	note :: 43
+	synth.start_voice(&held, note, 92, synth.STEINWAY)
+	first, second: [6000]synth.Stereo_Frame
+	synth.render_offline(&held, first[:], 80)
+	lifted := held
+	synth.release_voice(&lifted, note)
+	synth.render_offline(&held, first[:], 80)
+	synth.render_offline(&lifted, second[:], 80)
+	testing.expect_value(t, acoustics_test_difference(first[:], second[:]), 0.0)
+
+	lifted.pedal = false
+
+	for _ in 0..<4 {
+		synth.render_offline(&held, first[:], 80)
+		synth.render_offline(&lifted, second[:], 80)
+	}
+
+	testing.expect(t, energy(second[:]) < 0.08 * energy(first[:]), "The strings stop ringing after the damper settles.")
+	synth.clear_voices(&lifted)
+	synth.render_offline(&lifted, second[:], 80)
+	testing.expect_value(t, energy(second[:]), 0.0)
+}
+
+@(test)
+test_felt_attack_tracks_force_and_register :: proc(t: ^testing.T) {
+	synth.open_piano()
+	if !synth.instrument_available(synth.STEINWAY) do return
+	notes      := [3]int {36, 36, 90}
+	velocities := [3]int {33, 113, 113}
+	power, brightness: [3]f64
+
+	for note, index in notes {
+		first  := synth.Synth {instrument = synth.STEINWAY}
+		second := first
+		// A muted earlier strike changes the hammer variation without changing the note recording.
+		synth.start_voice(&second, note, velocities[index], synth.STEINWAY)
+		synth.clear_voices(&second)
+		synth.start_voice(&first, note, velocities[index], synth.STEINWAY)
+		synth.start_voice(&second, note, velocities[index], synth.STEINWAY)
+		dry, variant: [4800]synth.Stereo_Frame
+		synth.render_offline(&first, dry[:], 80)
+		synth.render_offline(&second, variant[:], 80)
+		last: f32
+		delta: f64
+
+		for frame, frame_index in dry[:960] {
+			felt         := frame.left - variant[frame_index].left
+			power[index] += f64(felt * felt)
+			step         := felt - last
+			delta        += f64(step * step)
+			last = felt
+		}
+
+		brightness[index] = delta / power[index]
+		testing.expect(t, power[index] > 0.000001 && power[index] < 0.12 * energy(dry[:960]), "Felt supports the note attack.")
+		testing.expect(t, acoustics_test_difference(dry[3840:], variant[3840:]) < 0.03 * power[index], "The hammer impact is short.")
+	}
+
+	testing.expect(t, power[1] > 12 * power[0], "A firm strike moves more felt.")
+	testing.expect(t, brightness[2] > 1.8 * brightness[1], "The felt attack is darker in the bass.")
+}

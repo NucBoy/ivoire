@@ -140,15 +140,38 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 		if request.hand != .Left {
 			cell.phrase = jazz.lesson_phrase(request.lesson, step, request.shift)
 		}
+		if jazz.is_piece(request.lesson) {
+			cell.harmony_velocity, cell.pedal, cell.accompaniment = jazz.piece_expression(request.lesson, step)
+			if !request.loop {
+				cell.pedal         = {}
+				cell.accompaniment = {}
+			}
+		} else {
+			cell.harmony_velocity = {78, 64, 68, 70}
+			cell.phrase.velocity  = {88, 83, 78}
+		}
 		return cell
 	}
 	id := request.lesson - jazz.lesson_count()
-	cell.quarters, cell.bar_offset, _ = library.performance(id, step)
+	response: bool
+	cell.quarters, cell.bar_offset, response = library.performance(id, step)
 	cell.harmony_gate = library.response_gate(id, step)
 	cell.beats        = max(1, library.meter_at(id, step))
 	cell.beat_unit    = max(1, library.meter_denominator_at(id, step))
-	if request.hand != .Left && (!library.is_rest(id, step) || library.has_call(id, step)) {
+	rest := library.is_rest(id, step)
+	if request.hand != .Left && (!rest || library.has_call(id, step)) {
 		cell.phrase = imported_phrase(id, step, request.count, request.shift)
+	}
+	if !rest && !response {
+		accent := cell.bar_offset == 0 ?3: -2
+		if cell.quarters <= 1 { accent -= 3 }
+		cell.harmony_velocity = {74 + accent, 62 + accent, 65 + accent, 67 + accent}
+		if request.loop && cell.quarters >= 1.5 {
+			// Leave short changes dry. Leave more space on longer changes.
+			start     := int(30 / cell.quarters)
+			length    := min(132, int(360 / cell.quarters))
+			cell.pedal = {start, start + length}
+		}
 	}
 	return cell
 }
@@ -258,8 +281,7 @@ clear_notes :: proc() {
 	p.sent      = {}
 	p.external  = {}
 	p.sustained = {}
-	p.pedals    = 0
-	audio.set_pedal(p.pedal)
+	audio.set_pedal(p.pedal || p.pedals != 0)
 	p.held        = {}
 	p.outside     = 0
 	p.rejected    = {}
@@ -320,6 +342,7 @@ blur :: proc() {
 	book.drag   = false
 	book.submit = false
 	p.pedal     = false
+	p.pedals    = 0
 	halt()
 	dragging     = false
 	pointer_down = false

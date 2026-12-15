@@ -157,9 +157,10 @@ send_note :: proc(note, velocity: int) {
 }
 
 @(private)
-apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_generation: u64) -> bool {
+apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_generation: u64, manual_pedal: bool) -> bool {
 	cleared := last_generation^ != active_generation
 	if cleared {
+		mixer.pedal = manual_pedal
 		synth.clear_voices(mixer)
 		last_generation^ = active_generation
 	}
@@ -169,6 +170,7 @@ apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_genera
 		if !received do break
 		if command.generation != demo_generation.load(.Acquire) do continue
 		if command.generation != last_generation^ {
+			mixer.pedal = manual_pedal
 			synth.clear_voices(mixer)
 			last_generation^ = command.generation
 			cleared = true
@@ -223,7 +225,10 @@ play_stream :: proc(stream: ^Audio_Stream) {
 
 	for lifecycle.load(.Acquire) == .Running {
 		if !wait_stream(stream) || lifecycle.load(.Acquire) != .Running do return
-		cleared := apply_commands(&mixer, &last_generation, demo_generation.load(.Acquire))
+		manual_pedal    := pedal_down.load(.Acquire)
+		mixer.instrument = int(current_instrument.load(.Acquire))
+		if !demonstration.state.active do mixer.pedal = manual_pedal
+		cleared := apply_commands(&mixer, &last_generation, demo_generation.load(.Acquire), manual_pedal)
 		update_demo(&demonstration, last_generation)
 		request := metronome_request.load(.Acquire)
 		run     := request >> 25
@@ -236,7 +241,7 @@ play_stream :: proc(stream: ^Audio_Stream) {
 			last_run = run
 		}
 		volume     := int(current_volume.load(.Relaxed))
-		mixer.pedal = pedal_down.load(.Acquire)
+		mixer.pedal = manual_pedal
 		if demonstration.state.active {
 			render_demo(&demonstration, &mixer, &clock, &click, samples[:], bpm, volume, enabled)
 		} else {

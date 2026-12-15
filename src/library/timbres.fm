@@ -1,12 +1,13 @@
 #module library
 
 #import "std:crypto/sha256"
+fmt :: #import "std:format"
 #import "std:os"
 #import "std:temporal"
-#import "std:threads"
 #import "trame:fsx"
 #import "trame:http"
 #import "trame:platform"
+#import "trame:tasks"
 
 Timbre :: struct {
 	instrument:        int,
@@ -23,27 +24,33 @@ TIMBRES :: Timbre.[
 	{5, "ivoire-kawai.ivp", RELEASES + "flac-2/ivoire-kawai.ivp", "bae3a0b5496a33ddaddec350023993642f4647be71046b013d5702662f70b0eb", 82330892},
 ]
 
-Timbre_Status :: enum u32 { Idle, Downloading, Removing, Installed, Removed, Network, Storage, Invalid, Cancelled }
+Timbre_Status :: enum u32 {
+	Idle, Downloading, Cancelling, Publishing, Removing,
+	Installed, Removed, Network, Storage, Invalid, Cancelled,
+}
 
 @(private)
 Transfer :: struct {
-	index:    int,
-	remove:   bool,
-	stop:     http.Stop,
+	item:     Timbre,
+	dir:      string,
 	status:   Atomic(Timbre_Status),
+	stop:     http.Stop,
 	received: Atomic(i64),
 }
 
 @(private)
-transfer: Transfer
+transfers: [len(TIMBRES)]Transfer
 @(private)
-transfer_worker: ^threads.Thread
+timbre_pool: tasks.Pool
+@(private)
+timbres_started: bool
 
 @(private)
 Stream :: struct {
-	writer: fsx.Writer,
-	hash:   sha256.State,
-	failed: bool,
+	transfer: ^Transfer,
+	writer:   fsx.Writer,
+	hash:     sha256.State,
+	failed:   bool,
 }
 
 @(private)
@@ -54,7 +61,7 @@ append_timbre :: proc(user: rawptr, part: http.Body_Part) -> http.Keep_Going {
 		return .Stop
 	}
 	sha256.update(&stream.hash, part.bytes)
-	transfer.received.store(part.received, .Relaxed)
+	stream.transfer.received.store(part.received, .Relaxed)
 	return .Continue
 }
 
@@ -62,29 +69,25 @@ append_timbre :: proc(user: rawptr, part: http.Body_Part) -> http.Keep_Going {
 finish_timbre :: proc(stream: ^Stream, item: Timbre) -> Timbre_Status {
 	if stream.failed do return .Storage
 	if stream.writer.written != i64(item.size) || digest_text(sha256.final(&stream.hash), context.temp_allocator) != item.digest do return .Invalid
-	if transfer.stop.asked.load(.Acquire) do return .Cancelled
+	// Once publication starts, cancellation cannot undo the rename.
+	if _, publishing := stream.transfer.status.compare_exchange(.Downloading, .Publishing, .Acq_Rel, .Acquire); !publishing do return .Cancelled
 	if !fsx.writer_commit(&stream.writer) do return .Storage
 	return .Installed
 }
 
 @(private)
-change_timbre :: proc(item: Timbre, remove: bool) -> Timbre_Status {
-	dir := platform.user_dir(.Data, "ivoire", context.temp_allocator)
-	return store_timbre(dir, item, remove)
-}
-
-@(private)
-store_timbre :: proc(dir: string, item: Timbre, remove: bool) -> Timbre_Status {
+store_timbre :: proc(dir: string, item: Timbre, remove: bool, transfer: ^Transfer) -> Timbre_Status {
+	if transfer.status.load(.Acquire) == .Cancelling do return .Cancelled
 	if dir == "" || !fsx.make_dirs(dir) do return .Storage
-	lock, result := fsx.file_lock(fsx.path_join(dir, "pianos.lock"), 0)
+	path         := fsx.path_join(dir, item.file)
+	lock, result := fsx.file_lock(fmt.temp("{}.lock", path), 0)
 	if result != .Locked do return .Storage
 	defer fsx.file_unlock(&lock)
-	path := fsx.path_join(dir, item.file)
 	if remove {
 		if os.remove(path) != .None do return .Storage
 		return .Removed
 	}
-	stream := Stream {hash = sha256.init()}
+	stream := Stream {transfer = transfer, hash = sha256.init()}
 	if !fsx.writer_open(&stream.writer, path) do return .Storage
 	defer fsx.writer_abort(&stream.writer)
 	response, err := http.receive("GET", item.url, {
@@ -93,39 +96,77 @@ store_timbre :: proc(dir: string, item: Timbre, remove: bool) -> Timbre_Status {
 	defer http.response_destroy(&response)
 	if transfer.stop.asked.load(.Acquire) do return .Cancelled
 	if stream.failed do return .Storage
+	if err == .Too_Large do return .Invalid
 	if err != .None || response.status != 200 do return .Network
 	return finish_timbre(&stream, item)
 }
 
 @(private)
-run_transfer :: proc() {
-	result := change_timbre(TIMBRES[transfer.index], transfer.remove)
-	transfer.status.store(result, .Release)
+run_transfer :: proc(data: rawptr) {
+	transfer := cast(^Transfer) data
+	remove   := transfer.status.load(.Acquire) == .Removing
+	dir      := transfer.dir
+	if dir == "" { dir = platform.user_dir(.Data, "ivoire", context.temp_allocator) }
+	result := store_timbre(dir, transfer.item, remove, transfer)
+	if previous, stored := transfer.status.compare_exchange(.Downloading, result, .Acq_Rel, .Acquire); !stored {
+		transfer.status.store(previous == .Cancelling ? .Cancelled: result, .Release)
+	}
 }
 
-timbre_progress :: proc() -> (index: int, status: Timbre_Status, received: int) {
-	return transfer.index, transfer.status.load(.Acquire), int(transfer.received.load(.Relaxed))
+timbre_progress :: proc(index: int) -> (status: Timbre_Status, received: int) {
+	transfer := &transfers[index]
+	status    = transfer.status.load(.Acquire)
+	return status, int(transfer.received.load(.Relaxed))
 }
 
 start_timbre :: proc(index: int, remove: bool) {
-	if transfer_worker != nil || index < 0 || index >= len(TIMBRES) do return
-	transfer = {index = index, remove = remove}
+	start_timbre_in(index, remove, "")
+}
+
+@(private)
+start_timbre_in :: proc(index: int, remove: bool, dir: string) {
+	if !timbres_started || index < 0 || index >= len(TIMBRES) do return
+	transfer := &transfers[index]
+	if transfer.status.load(.Acquire) != .Idle do return
+	transfer^ = {item = TIMBRES[index], dir = dir}
 	transfer.status.store(remove ? .Removing: .Downloading, .Release)
-	transfer_worker = threads.create_and_start(run_transfer, name = "ivoire-piano")
-	if transfer_worker == nil do transfer.status.store(.Storage, .Release)
+	if !tasks.add(&timbre_pool, run_transfer, transfer) { transfer.status.store(.Storage, .Release) }
 }
 
-cancel_timbre :: proc() {
-	http.stop_ask(&transfer.stop)
-}
-
-poll_timbre :: proc() -> (index: int, status: Timbre_Status) {
-	index, status, _ = timbre_progress()
-	if status != .Downloading && status != .Removing && status != .Idle {
-		if !threads.is_done(transfer_worker) do return index, .Idle
-		threads.destroy(transfer_worker)
-		transfer_worker = nil
-		transfer.status.store(.Idle, .Release)
+cancel_timbre :: proc(index: int) {
+	transfer := &transfers[index]
+	if _, cancelled := transfer.status.compare_exchange(.Downloading, .Cancelling, .Acq_Rel, .Acquire); cancelled {
+		http.stop_ask(&transfer.stop)
 	}
-	return
+}
+
+poll_timbre :: proc(index: int) -> Timbre_Status {
+	transfer := &transfers[index]
+	result   := transfer.status.load(.Acquire)
+	#partial switch result {
+	case .Idle, .Downloading, .Cancelling, .Publishing, .Removing: return .Idle
+	}
+	transfer^ = {}
+	return result
+}
+
+@(private)
+start_timbres :: proc() {
+	if timbres_started do return
+	timbre_pool = {}
+	push_context (allocator = os.heap_allocator()) {
+		tasks.start(&timbre_pool, {threads = len(TIMBRES)})
+	}
+	timbres_started = true
+}
+
+@(private)
+stop_timbres :: proc() {
+	if !timbres_started do return
+
+	for index in 0..<len(transfers) { cancel_timbre(index) }
+
+	_         = tasks.stop(&timbre_pool)
+	transfers = {}
+	timbres_started = false
 }

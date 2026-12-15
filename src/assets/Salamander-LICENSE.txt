@@ -13,8 +13,10 @@ tuning by Hiroharu Narikawa. 16-bit FLAC edition and mapping by Jeff Learman.
 https://www.ir.isas.jaxa.jp/~cyamauch/AccurateSalamander/
 https://github.com/jlearman/zynthian-salamander-grand/tree/418b44a00d7f5524d7e2d4255169f04a62754c44
 Audio: CC BY 3.0 https://creativecommons.org/licenses/by/3.0/
-Ivoire: decoded losslessly to interleaved stereo PCM, indexed with SFZ offsets,
-level and tuning adjustments. Excludes the four pedal noise recordings.
+Ivoire: stores the key recordings as lossless FLAC with SFZ offsets, level and
+tuning adjustments. The four bundled pedal recordings (pedalD1, pedalD2,
+pedalU1 and pedalU2) are trimmed, filtered, level-adjusted and faded. They use
+interleaved 48 kHz, 16-bit stereo PCM. The same CC BY 3.0 license applies.
 
 Steinway B, Knight upright and Kawai grand — Versilian Community Sample Library
 https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e/Chordophones/Zithers

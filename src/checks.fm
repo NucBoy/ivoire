@@ -15,6 +15,7 @@
 #import "std:threads"
 time :: #import "std:temporal"
 #import "trame:config"
+#import "trame:fsx"
 #import "trame:platform"
 #import "trame:ui"
 
@@ -116,46 +117,87 @@ test_piano_selector :: proc() -> bool {
 		config.reset(&settings.prefs, INSTRUMENT_PREF)
 		p = before
 	}
+	size   := [2]int {1200, 825}
+	layout := layout_for(size, 1.25)
+	if layout.size != MINIMUM_SIZE || layout.scale != 1.25 { return false }
+	count := len(piano_choices)
+	if count == 0 {
+		pointer(REGISTER_X + 8, piano_key_top() + 10, true)
+		pointer(REGISTER_X + 8, piano_key_top() + 10, false)
+		return p.piano_cursor == nil && audio.instrument_available(p.instrument)
+	}
+
+	p.free = false
 	transport(.Sequence)
 	started, id, step := p.started, p.demo_id, p.step
 	notes := p.automatic
 	x, y  := REGISTER_X + 8, piano_key_top() + 10
-	pointer(x, y, true)
-	pointer(x, y, false)
-	count := len(piano_choices)
-	if count == 0 { return p.piano_cursor == nil && audio.instrument_available(p.instrument) }
+	click :: proc(x, y: int) {
+		pointer(x, y, true)
+		pointer(x, y, false)
+	}
+
+	initial := pianos[piano_choices[0]].instrument
+	select_instrument(initial)
+	click(x, y)
 	if p.piano_cursor != 0 { return false }
-	render_piano(MINIMUM_SIZE, layout_for(MINIMUM_SIZE), false)
-	row   := count - 1
-	row_y := piano_popup_top() + PIANO_POPUP_INSET + row * PIANO_ROW_HEIGHT + 13
-	pointer(x, row_y, false)
-	if p.piano_cursor != row || p.instrument != before.instrument { return false }
-	pointer(x, row_y, true)
-	pointer(x, row_y, false)
-	if p.piano_cursor != nil || p.instrument != pianos[piano_choices[row]].instrument || p.step != step { return false }
-
-	activate(.Voice, 1)
-	pointer(x, y, true)
-	pointer(x, y, false)
-	if p.piano_cursor != row { return false }
-	key(piano_key_code(.Down), true)
-	key(piano_key_code(.Return), true)
-	if p.piano_cursor != nil || p.instrument != pianos[piano_choices[0]].instrument { return false }
-	pointer(x, y, true)
-	pointer(x, y, false)
-	key(piano_key_code(.Up), true)
-	key(piano_key_code(.Escape), true)
-	if p.piano_cursor != nil || p.instrument != pianos[piano_choices[0]].instrument { return false }
-
-	pointer(x, y, true)
-	pointer(x, y, false)
+	render_piano(size, layout, false)
 	loop_x, loop_y := MINIMUM_SIZE.x - 100, 89
-	pointer(loop_x, loop_y, true)
-	pointer(loop_x, loop_y, false)
+	click(loop_x, loop_y)
 	if p.piano_cursor != nil || p.mode != .Sequence || p.started != started ||
 	p.demo_id != id || p.step != step || p.automatic != notes {return false}
-	pointer(x, y, true)
-	pointer(x, y, false)
+
+	modes := [2]bool {false, true}
+
+	for free in modes {
+		p.free = free
+		y      = piano_key_top() + 10
+		click(x, y)
+		if p.piano_cursor != 0 || piano_popup_top() <= piano_key_top() + PIANO_KEY_HEIGHT { return false }
+		render_piano(size, layout, false)
+
+		row   := count - 1
+		row_x := REGISTER_X + PIANO_POPUP_WIDTH - 10
+		row_y := piano_popup_row_top(row) + PIANO_ROW_HEIGHT / 2
+		pointer(row_x, row_y, false)
+		if p.piano_cursor != row || p.instrument != initial { return false }
+		click(row_x, row_y)
+		if p.piano_cursor != nil || p.instrument != pianos[piano_choices[row]].instrument || p.step != step { return false }
+
+		activate(.Voice, 1)
+		click(x, y)
+		if p.piano_cursor != row { return false }
+		key(piano_key_code(.Down), true)
+		if p.piano_cursor != count { return false }
+		key(piano_key_code(.Down), true)
+		key(piano_key_code(.Return), true)
+		if p.piano_cursor != nil || p.instrument != initial { return false }
+		click(x, y)
+		key(piano_key_code(.Up), true)
+		if p.piano_cursor != count { return false }
+		key(piano_key_code(.Escape), true)
+		if p.piano_cursor != nil || p.instrument != initial || p.menu { return false }
+
+		click(x, y)
+		action_y := piano_popup_row_top(count) + PIANO_ROW_HEIGHT / 2
+		if free {
+			pointer(row_x, action_y, false)
+		} else {
+			key(piano_key_code(.Up), true)
+		}
+		if p.piano_cursor != count { return false }
+		if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) == "1" {
+			path := free ?"build/piano-selector-free.png": "build/piano-selector-workshop.png"
+			if !render_offscreen(path, size, layout.scale) { return false }
+		}
+		if free { click(row_x, action_y) }
+		else { key(piano_key_code(.Return), true) }
+		if p.piano_cursor != nil || !p.menu || !panel.pianos || p.instrument != initial { return false }
+		if !route_review({ kind = .Key_Press, key = .Escape }) || p.menu || panel.pianos { return false }
+	}
+
+	p.free = false
+	click(x, piano_key_top() + 10)
 	blur()
 	if p.piano_cursor != nil { return false }
 	activate(.Menu, 0)
@@ -256,6 +298,13 @@ test_trial :: proc() -> bool {
 
 test_piano :: proc() -> bool {
 	defer p = {}
+	#if #config(IVOIRE_DEVELOPMENT, false) {
+		if os.get_env("IVOIRE_TEST_AUDIO", context.temp_allocator) == "1" {
+			for lesson in 0..<jazz.lesson_count() {
+				if jazz.is_piece(lesson) && !render_piece(lesson) { return false }
+			}
+		}
+	}
 	if !test_window_zoom() { return false }
 	if !test_practice_tempo() { return false }
 	mixer: synth.Synth
@@ -668,6 +717,16 @@ test_complete_piece_practice :: proc() -> bool {
 	}
 
 	if p.matched || p.step != 0 || p.held != {} { return false }
+	bossa   := demo_step(&demo.Request {lesson = 9, loop = true}, 0)
+	verse   := demo_step(&demo.Request {lesson = 10, loop = true, hand = .Both}, 0)
+	chorus  := demo_step(&demo.Request {lesson = 10, loop = true, hand = .Both}, 16)
+	waltz   := demo_step(&demo.Request {lesson = 11, loop = true}, 0)
+	example := demo_step(&demo.Request {lesson = 11}, 0)
+	if bossa.pedal[0] % 60 == 0 || bossa.pedal[1] - bossa.pedal[0] >= 60 ||
+	verse.pedal[0] >= 30 || verse.pedal[1] <= 200 || waltz.pedal[1] >= 160 ||
+	chorus.harmony_velocity[0] <= verse.harmony_velocity[0] ||
+	chorus.phrase.velocity[0] <= verse.phrase.velocity[0] || example.pedal != {} {return false}
+
 	request        := demo.Request {count = steps(), first = steps() - 1, lesson = 11, hand = .Right, lookup = demo_step}
 	bar_end        := 3 * synth.SAMPLE_RATE / 2
 	solo, finished := demo_trace(request, 240, bar_end + 1, bar_end + 1)
@@ -676,7 +735,44 @@ test_complete_piece_practice :: proc() -> bool {
 	request.loop     = true
 	looped, wrapped := demo_trace(request, 240, bar_end + 1, bar_end + 1)
 	return wrapped.active && wrapped.step == 0 && looped.click_count == 4 &&
-	looped.clicks[3] == {bar_end, 1} && looped.notes[2] == {bar_end, 78}
+	looped.clicks[3] == {bar_end, 1} && looped.notes[2] == {bar_end, 78} && test_piece_accompaniment()
+}
+
+test_piece_accompaniment :: proc() -> bool {
+	attacks := [3][]Demo_Event_Check {
+		{{0, 0}, {36_000, 1}, {36_000, 2}, {36_000, 3}, {48_000, 0}, {66_000, 1}, {66_000, 2}, {66_000, 3}},
+		{{0, 0}, {19_200, 1}, {36_000, 2}, {69_600, 1}, {69_600, 2}},
+		{{0, 0}, {24_000, 1}, {24_000, 2}, {48_000, 1}, {48_000, 2}},
+	}
+
+	for expected, piece in attacks {
+		lesson := jazz.LESSON_COUNT - len(attacks) + piece
+		request := demo.Request {
+			lesson = lesson, count = jazz.count(lesson), loop = true, hand = .Left, lookup = demo_step,
+		}
+		notes    := jazz.chord(lesson, 0, 0).notes
+		end      := jazz.meter(lesson) * synth.SAMPLE_RATE / 2
+		trace, _ := demo_trace(request, 197, end, end)
+		attack   := 0
+
+		for mark in trace.notes[:trace.note_count] {
+			if mark.value < 0 do continue
+			if attack >= len(expected) || mark != (Demo_Event_Check { expected[attack].frame, notes[expected[attack].value] }) {
+				return false
+			}
+			attack += 1
+		}
+
+		if attack != len(expected) { return false }
+		request.first = request.count - 1
+		_, final     := demo_trace(request, end, end, end)
+
+		for note in jazz.chord(lesson, request.first, 0).notes {
+			if note != 0 && !final.notes[note] { return false }
+		}
+	}
+
+	return true
 }
 
 test_practice_tempo :: proc() -> bool {
@@ -876,6 +972,44 @@ demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: De
 	}
 
 	return
+}
+
+#if #config(IVOIRE_DEVELOPMENT, false) {
+	// Capture the same notes and pedal windows without racing the sound device.
+	render_piece :: proc(lesson: int) -> bool {
+		if !synth.instrument_available(synth.STEINWAY) { return false }
+		writer: fsx.Writer
+		if !fsx.writer_open(&writer, format.temp("build/piece-{}.f32le", lesson)) { return false }
+		defer fsx.writer_abort(&writer)
+		state: demo.State
+		count := jazz.count(lesson)
+		demo.start(&state, {lesson = lesson, count = count, loop = true, hand = .Both, lookup = demo_step})
+		mixer := synth.Synth {instrument = synth.STEINWAY}
+		block: [4096]synth.Stereo_Frame
+		bpm      := jazz.tempo(lesson)
+		duration := (count * jazz.meter(lesson) * 60 * synth.SAMPLE_RATE + bpm - 1) / bpm
+		clicks   := 0
+
+		for frame := 0; frame < duration + 2 * synth.SAMPLE_RATE; {
+			if state.step == count - 1 { state.request.loop = false }
+			events, span := demo.advance(&state, bpm, len(block))
+			if events.click > 0 { clicks += 1 }
+			if !state.active && frame < duration { return false }
+			mixer.pedal = events.pedal
+
+			for event in events.notes[:events.count] {
+				if event.velocity == 0 { synth.release_voice(&mixer, event.pitch) }
+				else { synth.start_voice(&mixer, event.pitch, event.velocity, mixer.instrument) }
+			}
+
+			synth.render_offline(&mixer, block[:span], 80)
+			bytes := transmute(^[size_of(block)]u8) & block
+			if !fsx.writer_append(&writer, bytes[:span * size_of(synth.Stereo_Frame)]) { return false }
+			frame += span
+		}
+
+		return clicks == count * jazz.meter(lesson) && !state.active && state.notes == {} && fsx.writer_commit(&writer)
+	}
 }
 
 test_demo_clock :: proc() -> bool {

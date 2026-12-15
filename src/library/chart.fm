@@ -313,7 +313,7 @@ import_song :: proc(
 	if export.scrambled do music = unscramble(music, scratch)
 	steps, opening_meter, ok := parse_chart(music, export.meter, cache, allocator, scratch)
 	if !ok do return
-	steps = apply_arrangement(steps, &export, scratch)
+	steps = apply_arrangement(steps, &export, cache, allocator, scratch)
 	if !index_changes(steps) do return
 
 	name, name_err         := strings.clone(export.title, allocator)

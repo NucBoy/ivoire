@@ -1,8 +1,12 @@
 #module library
 
 #import "std:crypto/sha256"
+fmt :: #import "std:format"
 #import "std:os"
+#import "std:strings"
+#import "std:temporal"
 #import "std:testing"
+#import "std:threads"
 #import "trame:fsx"
 
 @(test)
@@ -12,14 +16,13 @@ test_timbre_publication :: proc(t: ^testing.T) {
 	defer _ = os.remove_all(dir)
 	path := fsx.path_join(dir, "test.ivp")
 	if !testing.expect(t, os.write_entire_file(path, transmute([]u8) string("old")) == .None, "keep a previous bank") do return
-	item    := Timbre {size = 3, digest = digest_text(sha256.hash("abc"), context.temp_allocator)}
-	transfer = {}
-	defer transfer = {}
+	item := Timbre {size = 3, digest = digest_text(sha256.hash("abc"), context.temp_allocator)}
+	transfer: Transfer
 
 	for body, i in string.["ab", "bad", "abc", "abc"] {
-		stream := Stream {hash = sha256.init()}
+		stream := Stream {transfer = &transfer, hash = sha256.init()}
 		if !testing.expect(t, fsx.writer_open(&stream.writer, path), "start a replacement") do return
-		transfer.stop.asked.store(i == 2, .Release)
+		transfer.status.store(i == 2 ? .Cancelling: .Downloading, .Release)
 		_       = append_timbre(&stream, {bytes = transmute([]u8) body, received = i64(len(body))})
 		status := finish_timbre(&stream, item)
 		fsx.writer_abort(&stream.writer)
@@ -36,11 +39,90 @@ test_published_timbres :: proc(t: ^testing.T) {
 	dir, err := os.make_directory_temp("", "ivoire-download-*", context.temp_allocator)
 	if !testing.expect(t, err == .None, "create an isolated download folder") do return
 	defer _ = os.remove_all(dir)
-	transfer = {}
-	defer transfer = {}
 
 	for item in TIMBRES {
-		if !testing.expect(t, store_timbre(dir, item, false) == .Installed, item.url) do continue
-		testing.expect(t, store_timbre(dir, item, true) == .Removed, "remove the local piano")
+		transfer: Transfer
+		transfer.status.store(.Downloading, .Relaxed)
+		if !testing.expect(t, store_timbre(dir, item, false, &transfer) == .Installed, item.url) do continue
+		testing.expect(t, store_timbre(dir, item, true, &transfer) == .Removed, "remove the local piano")
+	}
+}
+
+@(test)
+test_simultaneous_timbres :: proc(t: ^testing.T) {
+	if os.get_env("IVOIRE_TEST_DOWNLOADS", context.temp_allocator) != "1" do return
+	dir, err := os.make_directory_temp("", "ivoire-concurrent-pianos-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create an isolated download folder") do return
+	defer _ = os.remove_all(dir)
+	start_timbres()
+	defer stop_timbres()
+
+	for _, index in TIMBRES { start_timbre_in(index, false, dir) }
+
+	for _, index in TIMBRES {
+		status, _ := timbre_progress(index)
+		testing.expect(t, status == .Downloading, "each piano starts its own download")
+	}
+
+	start := temporal.monotonic_now()
+	cancelled_yamaha := false
+	results: [len(TIMBRES)]Timbre_Status
+
+	for temporal.monotonic_since(start) < 90 * temporal.Second {
+		if !cancelled_yamaha {
+			status, yamaha := timbre_progress(0)
+			_, knight      := timbre_progress(1)
+			_, kawai       := timbre_progress(2)
+			if yamaha > 0 && yamaha < TIMBRES[0].size && knight > 0 && kawai > 0 {
+				path         := fsx.path_join(dir, TIMBRES[0].file)
+				lock, result := fsx.file_lock(fmt.temp("{}.lock", path), 0)
+				testing.expect(t, result == .Busy, "the running transfer owns the piano lock")
+				fsx.file_unlock(&lock)
+				cancel_timbre(0)
+				cancelled_yamaha = true
+				status, _        = timbre_progress(0)
+				testing.expect(t, status == .Cancelling || status == .Cancelled, "only the requested piano enters cancellation")
+
+				for index in 1..<len(TIMBRES) {
+					other, _ := timbre_progress(index)
+					testing.expect(t, other == .Downloading || other == .Publishing || other == .Installed, "the other downloads keep their own state")
+				}
+			}
+			if status != .Downloading && !cancelled_yamaha do break
+		}
+
+		// Keep progress available until all three HTTP requests have received data.
+		if cancelled_yamaha {
+			finished := true
+
+			for _, index in TIMBRES {
+				if results[index] == .Idle { results[index] = poll_timbre(index) }
+				finished = finished && results[index] != .Idle
+			}
+
+			if finished do break
+		}
+		threads.yield()
+	}
+
+	testing.expect(t, cancelled_yamaha, "all three transfers receive data before the Yamaha download finishes")
+
+	for item, index in TIMBRES {
+		path := fsx.path_join(dir, item.file)
+		if index == 0 {
+			testing.expect(t, results[index] == .Cancelled && !os.exists(path), "the cancelled piano is not published")
+		} else {
+			testing.expect(t, results[index] == .Installed && os.exists(path), item.url)
+		}
+		lock, result := fsx.file_lock(fmt.temp("{}.lock", path), 0)
+		testing.expect(t, result == .Locked, "the worker releases its file lock")
+		fsx.file_unlock(&lock)
+	}
+
+	files, list_err := fsx.read_folder(dir, context.temp_allocator)
+	testing.expect(t, list_err == .None, "list the isolated download folder")
+
+	for file in files {
+		testing.expect(t, !strings.has_suffix(file.name, ".part"), "remove temporary downloads")
 	}
 }
