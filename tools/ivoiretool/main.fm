@@ -219,7 +219,7 @@ main :: proc() {
 	trame := os.get_env("TRAME", context.temp_allocator)
 	if trame == "" { trame = "../trame" }
 	#if target.OS == .Linux {
-		if args[0] == "licence" || args[0] == "paddle" {
+		if args[0] == "licence" || args[0] == "paddle" || args[0] == "worker" {
 			os.args[0] = "ivoireshop"
 			if !run_tool_linux(trame, "tools/shop", os.args) { os.exit(1) }
 			return
@@ -235,7 +235,7 @@ main :: proc() {
 	}
 	if len(args) > 2 || (len(args) == 2 && args[0] != "screenshot") ||
 	(args[0] != "build" && args[0] != "test" && args[0] != "test-distribution" && args[0] != "screenshot" && args[0] != "site" && args[0] != "package" && args[0] != "banks") {
-		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | split-banks SOURCE DEST | catalogue OUT FILE.html... | licence ... | paddle ... | update ...\n")
+		_ = os.write_standard_error("Usage : ivoiretool build | test | test-distribution | screenshot [image.png] | site | package | banks | split-banks SOURCE DEST | catalogue OUT FILE.html... | licence ... | paddle ... | worker | update ...\n")
 		os.exit(2)
 	}
 	if args[0] == "banks" {

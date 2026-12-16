@@ -128,7 +128,9 @@ Development builds show the same countdown and expiry card but always allow play
 Keep their records separate. Select enforcement at compile time for distributed builds.
 On expiry, stop sound and playback and keep licence instructions, the site and exit available.
 Use Trame's offline signature check and a separate product identity. Sell one personal,
-perpetual licence for €29 including tax. The Paddle price maps to the Supporter edition.
+perpetual licence for €29 including tax. Display Personal License and keep the signed
+edition ID `supporter`. Generate the production Worker mapping from the checkout price.
+The product ID identifies the catalogue entry, not a purchase or an entitlement.
 The website shows the offer before checkout opens. Enable payment only after the
 Ivoire Worker can issue and deliver a licence. Keep the receipt page available if sales
 pause after a payment. The desktop never handles payment data.

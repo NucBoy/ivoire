@@ -1,5 +1,6 @@
 #module shop
 
+fmt :: #import "std:format"
 #import "std:os"
 #import "std:strings"
 
@@ -10,7 +11,8 @@
 #import "../../src/product"
 
 SHOP :: site.Shop {
-	product_title = "Ivoire User License",
+	product_title = "Ivoire Personal License",
+	price_id      = "pri_01m9z7004ny1rr7fy0gjsmyy3e",
 	icon         = "../ivoire.svg",
 	price        = "29&nbsp;&euro;",
 	price_note   = "Try Ivoire for 30 days. A license lets you keep playing after the trial.",
@@ -30,6 +32,8 @@ SHOP :: site.Shop {
 	updated      = "16 December 2026",
 }
 
+HINT :: "Open Settings in Ivoire. Select License and choose this file."
+
 COMMAND :: toolbox.Command {
 	name  = "site",
 	usage = "build <site> <out>: generate the shop pages",
@@ -39,7 +43,7 @@ COMMAND :: toolbox.Command {
 main :: proc() {
 	commands := toolbox.licence_commands({
 			product = product.LICENCE,
-			hint    = "Open Settings in Ivoire. Select License and choose this file.",
+			hint    = HINT,
 			paddle = {
 				name        = SHOP.product_title,
 				description = "A personal, perpetual license for Ivoire on all your computers.",
@@ -47,7 +51,26 @@ main :: proc() {
 				currency    = "EUR",
 			},
 		})
-	toolbox.tool_main("ivoireshop", {COMMAND, commands[0], commands[1]})
+	worker := toolbox.Command {name = "worker", usage = "generate build/ivoire.jsonc", run = run_worker}
+	toolbox.tool_main("ivoireshop", {COMMAND, worker, commands[0], commands[1]})
+}
+
+@(private = "file")
+run_worker :: proc(args: []string) -> cli.Exit {
+	if len(args) != 0 do return .Usage
+	config := toolbox.worker_config(product.LICENCE, {
+			origin    = strings.trim_right(product.SITE_URL, "/"),
+			mail_from = "Ivoire <license@mail.froment.software>",
+			hint      = HINT,
+		}, context.temp_allocator)
+	// Trame leaves two price slots. Only the first belongs to production.
+	before, rest, found := strings.cut(config, `"PRICES": "{}"`)
+	_, after, line      := strings.cut(rest, "\n")
+	if !found || !line || strings.contains(before, `"sandbox":`) do return .Failed
+	prices := fmt.temp(`{{"{0}":"{1}"}}`, SHOP.price_id, SHOP.edition)
+	text   := fmt.temp("{}\"PRICES\": {:q},\n{}", before, prices, after)
+	if !site.write_text("build/ivoire.jsonc", text) do return .Failed
+	return .Done
 }
 
 @(private = "file")

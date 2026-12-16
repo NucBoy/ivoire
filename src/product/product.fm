@@ -25,5 +25,5 @@ LICENCE :: licence.Product {
 	sign_context = "ivoire-licence-v1\n",
 	file_extension = ".ivoirelicence",
 	public_key     = "IG2UhL6hYHcqXOLFMZORGkaLX7gG0IOYH--Xo_SHQ78",
-	editions       = {0 = {id = SUPPORTER, title = "Supporter"}},
+	editions       = {0 = {id = SUPPORTER, title = "Personal License"}},
 }
