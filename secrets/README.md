@@ -7,3 +7,19 @@ Keep the age identity outside the repository. Only the public keys belong in `sr
 - `UPDATE_SIGNING_KEY` signs manifests in the protected release job. Store this value in GitHub Actions under the same name.
 
 Do not pass either seed as a command argument or print it in a build log.
+
+## Checkout
+
+Run these commands in the development shell. Use a catalogue key only for Paddle setup.
+
+1. Preview the one-time €29 price with `./build/ivoiretool paddle -environment:live`.
+2. With the setup key in `PADDLE_API_KEY`, run `./build/ivoiretool paddle -environment:live -apply`.
+3. Generate the Trame Worker configuration:
+   `./build/ivoiretool licence worker build/ivoire.jsonc -origin:https://ivoire.froment.software '-mail:Ivoire <license@mail.froment.software>'`.
+4. Map the live price to `supporter` in the Worker's `PRICES` setting.
+5. Subscribe the Ivoire endpoint at `https://ivoire-licence.sacha-42a.workers.dev/paddle/webhook` to `transaction.completed`.
+6. Store the destination's `PADDLE_WEBHOOK_SECRET` and a customer-read-only `PADDLE_API_KEY` in SOPS.
+7. Export only the Worker secrets to a Git-ignored file with `./build/ivoiretool licence secrets secrets/production.yaml build/worker.env`.
+8. Follow Trame's `licence-worker/README.md` to deploy the Worker. Remove the exported file after deployment.
+9. Verify `/health`, delivery by email and offline activation before enabling checkout.
+10. Set the public client token and matching price ID in `tools/shop/main.fm`. Run `./build/ivoiretool site`.

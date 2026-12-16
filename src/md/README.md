@@ -127,7 +127,11 @@ external authority that remembers trial starts.
 Development builds show the same countdown and expiry card but always allow play.
 Keep their records separate. Select enforcement at compile time for distributed builds.
 On expiry, stop sound and playback and keep licence instructions, the site and exit available.
-Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
+Use Trame's offline signature check and a separate product identity. Sell one personal,
+perpetual licence for €29 including tax. The Paddle price maps to the Supporter edition.
+The website shows the offer before checkout opens. Enable payment only after the
+Ivoire Worker can issue and deliver a licence. Keep the receipt page available if sales
+pause after a payment. The desktop never handles payment data.
 
 The Songbook keeps browsing separate from changes to the library. A dropped iReal file
 opens a review sheet. Local imports, online downloads and removal share the same selection

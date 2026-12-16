@@ -10,18 +10,24 @@
 #import "../../src/product"
 
 SHOP :: site.Shop {
-	product_title = "Ivoire License",
-	edition       = product.SUPPORTER,
-	thanks        = product.SITE_URL + "thanks/",
-	help         = "https://github.com/sachahjkl/ivoire/issues/new",
-	register     = "Start Ivoire with the downloaded license file as an argument.",
+	product_title = "Ivoire User License",
+	icon         = "../ivoire.svg",
+	price        = "29&nbsp;&euro;",
+	price_note   = "Try Ivoire for 30 days. A license lets you keep playing after the trial.",
+	environment  = "production",
+	worker       = "https://ivoire-licence.sacha-42a.workers.dev",
+	edition      = product.SUPPORTER,
+	thanks       = product.SITE_URL + "thanks/",
+	help         = "mailto:contact@froment.software",
+	register     = "Open Settings in Ivoire. Select License and choose the downloaded .ivoirelicence file.",
 	repository   = "https://github.com/sachahjkl/ivoire",
 	seller       = site.SELLER_FROMENT,
 	code_licence = "license in the source repository",
-	platform     = "Linux and Windows",
+	platform     = "Linux and Windows, x86-64",
+	network      = "Ivoire checks for updates. You can download pianos and connect to the Songbook catalog. License checks work offline.",
 	stylesheet   = "../shop.css",
 	home         = "../",
-	updated      = "13 December 2026",
+	updated      = "16 December 2026",
 }
 
 COMMAND :: toolbox.Command {
@@ -31,7 +37,17 @@ COMMAND :: toolbox.Command {
 }
 
 main :: proc() {
-	toolbox.tool_main("ivoireshop", {COMMAND})
+	commands := toolbox.licence_commands({
+			product = product.LICENCE,
+			hint    = "Open Settings in Ivoire. Select License and choose this file.",
+			paddle = {
+				name        = SHOP.product_title,
+				description = "A personal, perpetual license for Ivoire on all your computers.",
+				amounts     = product.SUPPORTER + "=2900",
+				currency    = "EUR",
+			},
+		})
+	toolbox.tool_main("ivoireshop", {COMMAND, commands[0], commands[1]})
 }
 
 @(private = "file")
@@ -46,7 +62,6 @@ run_site :: proc(args: []string) -> cli.Exit {
 	licence  := product.LICENCE
 	shop.name = licence.title
 	shop.extension = licence.file_extension
-	shop_open     := site.shop_open(shop)
 
 	for page in site.licence_pages(shop) {
 		path, _ := strings.concatenate([]string {out, "/", page.path}, context.temp_allocator)
@@ -54,34 +69,8 @@ run_site :: proc(args: []string) -> cli.Exit {
 			_ = os.write_standard_error("site: cannot create the page folder\n")
 			return .Failed
 		}
-		text := shop_open ?page.text: closed_page_text(page)
-		if !site.write_text(path, text) do return .Failed
+		if !site.write_text(path, page.text) do return .Failed
 	}
 
 	return .Done
-}
-
-// The closed shop has no order form or license lookup.
-@(private = "file")
-closed_page_text :: proc(page: site.Page) -> string {
-	switch page.path {
-	case "pricing/index.html":
-		return closed_page("Ivoire license",
-			"Try all features for 30 days from first launch. After that, you need a paid license to keep playing. License sales are not open yet.",
-			`<a class="engraved-link" href="../#cadence">Play the piano <span aria-hidden="true">↗</span></a>`)
-	case "thanks/index.html":
-		return closed_page("License unavailable", "",
-			`<a class="engraved-link" href="../pricing/">Ivoire license <span aria-hidden="true">↗</span></a>`)
-	}
-	return page.text
-}
-
-@(private = "file")
-closed_page :: proc(title, description, link: string) -> string {
-	return site.fill_placeholders(#load("closed.html", string), {
-			{"title", title},
-			{"description", description},
-			{"link", link},
-			{"seller_url", SHOP.seller.url},
-		})
 }
