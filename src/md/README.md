@@ -212,6 +212,9 @@ Keep the piano within reach on the opening screen. The same voicings drive the c
 the highlighted keys and the listening exercise. The heading names the II–V–I family.
 In the exercise, lowercase ii denotes the minor chord. Use firm, tapered serifs for chord symbols
 so the Roman numerals stay distinct at small sizes.
+Use the English Workshop test capture for both the website preview and its enlarged view.
+Keep the native aspect ratio so the score and keyboard match the desktop layout.
+
 Website controls use the instrument's materials to distinguish actions. Brushed brass
 marks downloads and navigation. Ebony switches have a glass lamp for playback.
 Ivory chord keys sink into the walnut without changing colour. Light comes from above
