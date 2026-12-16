@@ -137,6 +137,8 @@ Display Personal License for the edition and keep the signed
 edition ID `supporter`. Generate the production Worker mapping from the checkout price.
 The product ID identifies the catalogue entry, not a purchase or an entitlement.
 The website links to the stable archives and opens Paddle for a new purchase.
+Publish the exact CI archives used for the checksums and signed executable manifests.
+A tag build must never replace a release asset, even when the source revision matches.
 The Ivoire Worker issues and delivers the licence. Keep the receipt page available if sales
 pause after a payment. The desktop never handles payment data.
 

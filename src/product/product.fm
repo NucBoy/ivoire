@@ -4,7 +4,7 @@
 #import "trame:update"
 
 DEVELOPMENT :: #config(IVOIRE_DEVELOPMENT, false)
-VERSION :: "0.1.0"
+VERSION :: "0.1.1"
 UPDATE_CHANNEL :: "stable"
 UPDATE_FOLDER :: "https://github.com/sachahjkl/ivoire/releases/latest/download/"
 
