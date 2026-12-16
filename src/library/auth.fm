@@ -46,7 +46,7 @@ sign_out :: proc() {
 current_device_code :: proc() -> string {
 	value := device.load(.Acquire)
 	if value == 0 do return ""
-	_ = bytes.put_u64(display_code[:], value, .Little)
+	_ = bytes.put_u64(display_code, value, .Little)
 	return string(display_code[:])
 }
 
@@ -89,8 +89,7 @@ replace_session :: proc(path, previous, token: string) -> Problem {
 	if result == .Busy do return .Busy
 	if result != .Locked do return .Storage
 	defer fsx.file_unlock(&lock)
-	current, problem := read_session(path, context.temp_allocator)
-	if problem != .None do return problem
+	current := read_session(path, context.temp_allocator) or_return
 	connected.store(current != "", .Release)
 	if previous != current do return .Busy
 	if token == "" {
@@ -179,8 +178,7 @@ pair_device :: proc(session: ^Download_Session, allocator: Allocator) -> Problem
 
 @(private)
 start_download :: proc(session: ^Download_Session, allocator: Allocator) -> Problem {
-	token, problem := read_session(session_path(), allocator)
-	if problem != .None do return problem
+	token := read_session(session_path(), allocator) or_return
 	connected.store(token != "", .Release)
 	if token == "" do return pair_device(session, allocator)
 	session.token = token

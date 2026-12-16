@@ -63,8 +63,8 @@ start :: proc() {
 		case .Idle:
 			if !initialized {
 				internal.init(&inbox)
-				output, _      = sync.spsc_make(output_storage[:])
-				demo_output, _ = sync.spsc_make(demo_storage[:])
+				output, _      = sync.spsc_make(output_storage)
+				demo_output, _ = sync.spsc_make(demo_storage)
 				initialized    = true
 			}
 			state.store(.Starting, .Release)
@@ -158,13 +158,11 @@ run :: proc() {
 	if output_port < 0 || output_port > 255 do return
 
 	for _ in 0..<internal.QUEUE_SIZE {
-		_, queued := sync.spsc_try_pop(&output)
-		if !queued do break
+		_ := sync.spsc_try_pop(&output) or_break
 	}
 
 	for _ in 0..<internal.QUEUE_SIZE {
-		_, queued := sync.spsc_try_pop(&demo_output)
-		if !queued do break
+		_ := sync.spsc_try_pop(&demo_output) or_break
 	}
 
 	last_generation := output_generation.load(.Acquire)
@@ -180,7 +178,7 @@ run :: proc() {
 		if !connected do return
 		wait := transmit(&seq, u8(output_port), &last_generation, &pending)
 		if !drained do continue
-		_, err := linux.poll(seq.poll[:], wait)
+		_, err := linux.poll(seq.poll, wait)
 		if err == .EINTR do continue
 		if err != .NONE do return
 		errors := linux.Fd_Poll_Events {.Hup, .Err, .Nval}

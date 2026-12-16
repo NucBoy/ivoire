@@ -35,7 +35,7 @@ book_view :: proc(count: int) -> Book_View {
 	height := book_height(screen_h)
 	at     := book_origin({screen_w, screen_h})
 	v := Book_View {x = at.x + 22, y = at.y + BOOK_TOP,
-		height = height - BOOK_TOP - BOOK_FOOT, count = count}
+		height = height - BOOK_TOP - BOOK_FOOT, .count}
 	content    := count * ROW_HEIGHT
 	v.limit     = max(0, content - v.height)
 	v.thumb     = max(32, v.height * v.height / max(v.height, content))
@@ -63,13 +63,13 @@ move_book :: proc(v: Book_View, position: f32) {
 }
 
 scroll_book :: proc(delta: f32) {
-	if delta == 0 || book.drag || !book_list_visible() { return }
+	if delta == 0 || book.drag || !book_list_visible() do return
 	v := book_view(found())
 	if v.limit > 0 { move_book(v, book.offset + delta * (3 * ROW_HEIGHT)) }
 }
 
 book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
-	if !book_list_visible() || (!pressed && !book.drag) { return false }
+	if !book_list_visible() || (!pressed && !book.drag) do return false
 	v := book_view(found())
 	if book.drag {
 		if y >= 0 && v.travel > 0 {
@@ -78,7 +78,7 @@ book_pointer :: proc(x, y: int, pressed, down: bool) -> bool {
 		if !down { book.drag = false }
 		return true
 	}
-	if !inside(v.x, v.y, 660, v.height) { return false }
+	if !inside(v.x, v.y, 660, v.height) do return false
 	if v.count != book.painted_count || book.offset != book.painted_offset { return true }
 	if v.limit > 0 && x >= v.x + 642 {
 		book.drag = true
@@ -156,7 +156,7 @@ paint_book :: proc(x, y, height: int) {
 			continue
 		}
 		id := result_id(i)
-		if id < 0 { continue }
+		if id < 0 do continue
 		author := library.composer(id - jazz.lesson_count())
 		if selected || hover { rect(v.x, row + 1, 641, ROW_HEIGHT - 2, 4, selected ?0xead5b1: 0xf1dfc4) }
 		value        := library.personal(id)

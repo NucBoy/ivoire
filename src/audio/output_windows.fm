@@ -117,8 +117,8 @@ open_stream :: proc(stream: ^Audio_Stream) -> bool {
 		channels = 2,
 		rate     = synth.SAMPLE_RATE,
 		bytes_per_second = synth.SAMPLE_RATE * frame_bytes,
-		frame_bytes      = frame_bytes,
-		sample_bits      = 16,
+		.frame_bytes,
+		sample_bits = 16,
 	}
 	device: rawptr
 	if open(&device, WAVE_MAPPER, &format, uintptr(stream.event), 0, CALLBACK_EVENT) != 0 do return false

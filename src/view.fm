@@ -34,7 +34,7 @@ adjust :: proc(x, y, w: int, text: string, a: Action, delta: int) {
 }
 
 short_text :: proc(text: string, limit: int) -> string {
-	if len(text) <= limit { return text }
+	if len(text) <= limit do return text
 	end := limit
 
 	for end > 0 && (text[end] & 0xc0) == 0x80 { end -= 1 }
@@ -93,10 +93,10 @@ header :: proc(w: int) {
 }
 
 staff_pitch :: proc(note, index: int) -> (position, alteration: int) {
-	if position, alteration, ok := jazz.spell_tone(p.lesson, index, p.shift, note); ok {
-		return position, alteration
+	if spelled_position, spelled_alteration, ok := jazz.spell_tone(p.lesson, index, p.shift, note); ok {
+		return spelled_position, spelled_alteration
 	}
-	positions := [12]int {0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6}
+	positions := [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6]
 	pitch     := note % 12
 	position   = (note / 12 - 5) * 7 + positions[pitch]
 	if pitch == 1 || pitch == 3 || pitch == 6 || pitch == 8 || pitch == 10 {
@@ -134,7 +134,7 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 
 	rect(x, 254, 1, 25, 0, 0x957e68)
 	if p.hand != .Right { staff_harmony(x + (p.hand == .Both ?w / 3: w / 2), index, chord, color) }
-	if p.hand == .Left { return }
+	if p.hand == .Left do return
 	score   := phrase(index)
 	line    := score.notes
 	left    := p.hand == .Both ?w / 2: w / 5
@@ -143,7 +143,7 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 	step    := playing ?p.cursor - 1: p.melody_step
 
 	for note, i in line {
-		if note == 0 { continue }
+		if note == 0 do continue
 		head := x + left + i * (w - left) / len(line)
 		if written { head = x + left + score.onset[i] * (w - left - 12) / jazz.PHRASE_LENGTH }
 		position, alteration := staff_pitch(note, index)
@@ -162,7 +162,7 @@ staff_harmony :: proc(center, index: int, chord: jazz.Chord, color: u32) {
 	accidentals := 0
 
 	for n in chord.notes {
-		if n == 0 { continue }
+		if n == 0 do continue
 		step, alteration := staff_pitch(n, index)
 		displaced         = step - last <= 1 && !displaced
 		head       := center - 6 + (displaced ?11: 0)
@@ -280,9 +280,9 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		line := melody(p.step)
 
 		for note in line {
-			if note == 0 { break }
-			name := score_pitch_name(note, p.step)
-			notes = notes == "" ?name: fmt.temp("{}  ·  {}", notes, name)
+			if note == 0 do break
+			note_name := score_pitch_name(note, p.step)
+			notes      = notes == "" ?note_name: fmt.temp("{}  ·  {}", notes, note_name)
 		}
 	}
 	engrave(w - 395, 132, 22, p.hand == .Left || p.matched ?quiet: 0x31634e, notes)
@@ -292,7 +292,7 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		label(w - 395, 164, 14, quiet, hint)
 	}
 	n := steps()
-	if n == 0 { return }
+	if n == 0 do return
 	cells := min(n, (w - 212) / 119)
 	start := min(p.step / cells * cells, max(0, n - cells))
 	label(w - 111, 139, 13, quiet, fmt.temp("{} / {}", p.step + 1, n))
@@ -330,7 +330,7 @@ licence_status :: proc() -> string {
 	case .Loading: return i18n.tr("Checking your license…")
 	case .Trial:
 		days := support.days_left()
-		if days == 1 { return i18n.tr("Trial: 1 day left") }
+		if days == 1 do return i18n.tr("Trial: 1 day left")
 		return fmt.temp("{} {} {}", i18n.tr("Trial:"), days, i18n.tr("days left"))
 	case .Expired: return i18n.tr("Your 30-day trial has ended.")
 	case .Invalid: return i18n.tr("Could not verify the trial period.")
@@ -356,7 +356,7 @@ overlay :: proc(w, h: int) {
 	shade(left - 4, y - 4, width + 8, height + 8, 10, 0xecd29aff, 0x74512aff)
 	paper_sheet(left, y, width, height, 7)
 	if panel.pianos { paint_pianos(left, y, height); return }
-	if p.menu && paint_review(x, y, height) { return }
+	if p.menu && paint_review(x, y, height) do return
 	button(x + 594, y + 17, 88, i18n.tr("Close"), .Close)
 	if p.ports { port_panel(x, y); return }
 	engrave(x + 24, y + 16, 32, ink, i18n.tr("Songbook"))

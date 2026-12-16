@@ -42,8 +42,8 @@ finish_package :: proc(temporary_archive, archive: string) -> bool {
 		_ = os.write_standard_error(fmt.temp("{} : archive de 2 Gio ou plus.\n", temporary_archive))
 		return false
 	}
-	if err := os.rename(temporary_archive, archive); err != .None {
-		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, err))
+	if rename_error := os.rename(temporary_archive, archive); rename_error != .None {
+		_ = os.write_standard_error(fmt.temp("{} : enregistrement impossible ({}).\n", archive, rename_error))
 		return false
 	}
 	_ = os.write_standard_output(fmt.temp("{}\n", archive))
@@ -51,7 +51,7 @@ finish_package :: proc(temporary_archive, archive: string) -> bool {
 }
 
 execute :: proc(command: []string, timeout: time.Duration = os.TIMEOUT_INFINITE) -> bool {
-	child := os.process_start({ command = command, stdin = os.stdin, stdout = os.stdout, stderr = os.stderr }) or err {
+	child := os.process_start({ .command, stdin = os.stdin, stdout = os.stdout, stderr = os.stderr }) or err {
 		_ = os.write_standard_error(fmt.temp("{} : démarrage impossible ({}).\n", command[0], err))
 		return false
 	}
@@ -84,11 +84,11 @@ build :: proc(trame: string, development: bool, program: string = PROGRAM, objec
 		_ = os.write_standard_error(fmt.temp("Archive native Trame absente : {}.\n", native))
 		return false
 	}
-	if !compile_object(trame, "src", object, development) { return false }
+	if !compile_object(trame, "src", object, development) do return false
 	defer os.remove(object)
 	decoder := fmt.temp("{}.bank.o", object)
 	defer os.remove(decoder)
-	if !compile_decoder_linux(decoder) { return false }
+	if !compile_decoder_linux(decoder) do return false
 	return execute({"cc", "-no-pie", "-Wl,--allow-multiple-definition", "-Wl,--gc-sections",
 			object, decoder, native, "-lfontconfig", "-lm", "-ldl", "-lpthread", "-o", program})
 }
@@ -115,7 +115,7 @@ test_audio_linux :: proc() -> bool {
 	defer os.remove(decoder)
 	if !execute({ "formula", "build", "--test", "--emit", "obj", "--define",
 			"IVOIRE_AUDIO_TEST=true", "src/audio/tests", "-o", object}) {return false}
-	if !compile_decoder_linux(decoder) { return false }
+	if !compile_decoder_linux(decoder) do return false
 	if !execute({ "cc", "-no-pie", object, decoder, "-pthread", "-o", program }) { return false }
 	return execute({program})
 }
@@ -141,11 +141,11 @@ package_linux :: proc(trame, bank: string) -> bool {
 
 	if !execute({ "ln", "-s", bank, fmt.temp("{}/{}", directory, STEINWAY_FILE) }) { return false }
 
-	if !build(trame, false, program, object) { return false }
+	if !build(trame, false, program, object) do return false
 	// An empty runpath clears the old string before patchelf removes its tag.
-	if !execute({ "patchelf", "--set-rpath", "", program }) { return false }
+	if !execute({ "patchelf", "--set-rpath", "", program }) do return false
 	if !execute({ "patchelf", "--set-interpreter", "/lib64/ld-linux-x86-64.so.2", "--remove-rpath", program }) { return false }
-	if !execute({ "strip", "--strip-all", program }) { return false }
+	if !execute({ "strip", "--strip-all", program }) do return false
 	if !execute({ "install", "-m", "644", "tools/ivoiretool/README-linux.md", fmt.temp("{}/README.md", directory) }) { return false }
 	if !execute({ "install", "-m", "644", "src/assets/OFL.txt", fmt.temp("{}/licenses/CormorantGaramond-OFL.txt", directory) }) { return false }
 	if !execute({ "install", "-m", "644", "src/assets/SourceSans3-OFL.txt", fmt.temp("{}/licenses/SourceSans3-OFL.txt", directory) }) { return false }
@@ -160,11 +160,11 @@ site :: proc(trame: string) -> bool {
 	shop_object :: "build/ivoireshop.o"
 	shop_program :: "build/ivoireshop"
 	output :: "build/site"
-	if !compile_object(trame, "tools/shop", shop_object) { return false }
+	if !compile_object(trame, "tools/shop", shop_object) do return false
 	defer os.remove(shop_object)
 	if !execute({ "cc", "-no-pie", shop_object, "-lm", "-ldl", "-lpthread", "-o", shop_program }) { return false }
-	if !execute({ "mkdir", "-p", output }) { return false }
-	if !execute({ "cp", "-R", "web/.", output }) { return false }
+	if !execute({ "mkdir", "-p", output }) do return false
+	if !execute({ "cp", "-R", "web/.", output }) do return false
 	if !execute({ "cp", "src/assets/Salamander-LICENSE.txt", output }) { return false }
 	return execute({shop_program, "site", "build", "site", output})
 }
@@ -186,9 +186,9 @@ offscreen :: proc(path: string = "") -> bool {
 test :: proc(trame: string) -> bool {
 	#if target.OS == .Linux {
 		if !execute({ "formula", "test", "src/midi/alsa/tests", "--mode", "debug" }) { return false }
-		if !test_audio_linux() { return false }
+		if !test_audio_linux() do return false
 	} else #if target.OS == .Windows {
-		if !test_audio_windows(trame) { return false }
+		if !test_audio_windows(trame) do return false
 	}
 	tests := []string {"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 
@@ -203,7 +203,7 @@ test :: proc(trame: string) -> bool {
 run_tool_linux :: proc(trame, source: string, args: []string) -> bool {
 	object  := fmt.temp("build/{}.o", args[0])
 	program := fmt.temp("build/{}", args[0])
-	if !compile_object(trame, source, object) { return false }
+	if !compile_object(trame, source, object) do return false
 	defer os.remove(object)
 	if !execute({ "cc", "-no-pie", object, "-lm", "-ldl", "-lpthread", "-o", program }) { return false }
 	args[0] = program
@@ -250,22 +250,17 @@ main :: proc() {
 }
 
 run_linux :: proc(trame: string, args: []string) -> bool {
-	if args[0] == "site" {
-		return site(trame)
-	}
-	bank, ok := audio_bank()
-	if !ok { return false }
-	if args[0] == "package" {
-		return package_linux(trame, bank)
-	}
+	if args[0] == "site" do return site(trame)
+	bank := audio_bank() or_return
+	if args[0] == "package" do return package_linux(trame, bank)
 
 	destination := fmt.temp("build/{}", STEINWAY_FILE)
 	if !execute({ "test", bank, "-ef", destination }) {
-		if !execute({ "ln", "-sfnT", bank, destination }) { return false }
+		if !execute({ "ln", "-sfnT", bank, destination }) do return false
 	}
 
 	development := args[0] != "test-distribution"
-	if !build(trame, development) { return false }
+	if !build(trame, development) do return false
 	switch args[0] {
 	case "test", "test-distribution":
 		if !test_module_linux(trame, "src/support", "build/trial", development) { return false }

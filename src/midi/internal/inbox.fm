@@ -27,7 +27,7 @@ Inbox :: struct {
 }
 
 init :: proc(inbox: ^Inbox) {
-	inbox.queue, _ = sync.spsc_make(inbox.storage[:])
+	inbox.queue, _ = sync.spsc_make(inbox.storage)
 }
 
 reset :: proc(inbox: ^Inbox) {

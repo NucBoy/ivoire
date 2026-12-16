@@ -24,7 +24,7 @@ test_lesson_progressions :: proc(t: ^testing.T) {
 		{"C", "G", "Am", "F"},
 		{"D", "A", "Bm", "F#m", "G", "D", "G", "A"},
 	}
-	tempos := [9]int {90, 76, 124, 132, 142, 116, 164, 104, 64}
+	tempos := [90, 76, 124, 132, 142, 116, 164, 104, 64]
 
 	for row, lesson in expected {
 		testing.expect(t, len(jazz.title(lesson)) > 0, "lesson title")
@@ -62,6 +62,7 @@ test_transposed_voicings :: proc(t: ^testing.T) {
 
 				low, high := 60, 76
 				if jazz.is_piece(lesson) { low, high = 54, jazz.PIECE_HARMONY_LIMIT - 1 }
+
 				for note, voice in chord.notes {
 					if note == 0 do break
 					top = note
@@ -87,7 +88,8 @@ test_transposed_voicings :: proc(t: ^testing.T) {
 
 @(test)
 test_excerpt_chord_tones :: proc(t: ^testing.T) {
-	checks := [?]struct { lesson, step: int, pitches: [4]int } {
+	Check :: struct { lesson, step: int, pitches: [4]int }
+	checks := Check.[
 		{0, 1, {7, 11, 2, 5}},
 		{1, 0, {2, 5, 8, 0}},
 		{2, 5, {2, 6, 9, 0}},
@@ -95,10 +97,11 @@ test_excerpt_chord_tones :: proc(t: ^testing.T) {
 		{4, 1, {4, 8, 11, 2}},
 		{5, 5, {9, 1, 4, 7}},
 		{6, 1, {2, 6, 8, 0}},
-	}
+	]
 
 	for check in checks {
 		chord := jazz.chord(check.lesson, check.step, 0)
+
 		for pitch in check.pitches {
 			testing.expectf(t, jazz.contains(chord, 60 + pitch), "{} contains pitch class {}", chord.symbol, pitch)
 		}
@@ -113,12 +116,12 @@ test_excerpt_chord_tones :: proc(t: ^testing.T) {
 @(test)
 test_complete_pieces :: proc(t: ^testing.T) {
 	categories  := [3]jazz.Category {.Bossa_Nova, .Pop, .Waltz}
-	tempos      := [3]int {112, 102, 138}
-	meters      := [3]int {4, 4, 3}
+	tempos      := [112, 102, 138]
+	meters      := [4, 4, 3]
 	first       := [3]jazz.Melody {{81, 84, 86}, {79, 79, 77}, {78, 81, 86}}
 	first_grid  := [3][3]int {{30, 90, 150}, {0, 60, 150}, {0, 80, 160}}
 	bridge_grid := [3][3]int {{0, 120, 210}, {0, 90, 120}, {0, 40, 80}}
-	tonics      := [3]int {77, 84, 86}
+	tonics      := [77, 84, 86]
 	cadences    := [3][2]string {{"C7", "F6"}, {"G", "C"}, {"A7", "D"}}
 	testing.expect_value(t, jazz.lesson_count(), 9 + len(categories))
 
@@ -144,8 +147,9 @@ test_complete_pieces :: proc(t: ^testing.T) {
 			}
 			score := jazz.lesson_phrase(lesson, bar, 0)
 			testing.expect(t, score.notes[0] > 0, "every bar has a written melody")
+
 			for pitch, attack in score.notes {
-				if pitch == 0 { continue }
+				if pitch == 0 do continue
 				if attack > 0 {
 					testing.expect(t, score.release[attack - 1] <= score.onset[attack], "melody notes do not overlap")
 				}
@@ -234,7 +238,7 @@ test_chart_phrase_voice_leading :: proc(t: ^testing.T) {
 	change   := jazz.chart_phrase({}, minor, dominant, 4)
 	testing.expect(t, repeat.notes != change.notes, "a held harmony and a new chord have different approaches")
 
-	phrases := [3]jazz.Phrase {to_f, to_g, after_f}
+	phrases := [to_f, to_g, after_f]
 
 	for phrase in phrases {
 		for pitch, i in phrase.notes {

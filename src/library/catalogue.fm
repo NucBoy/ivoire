@@ -85,7 +85,7 @@ parse_index :: proc(text: string, allocator: Allocator) -> ([]Entry, Problem) {
 		if !a || !b || !c || !valid_id(id) || title == "" || !valid_field(title) ||
 		!valid_field(composer) || !valid_field(playlist) do return nil, .Network
 		if _, exists := collections.get(&seen, id); exists do return nil, .Network
-		row := Entry {id = id, title = title, composer = composer, playlist = playlist}
+		row := Entry {.id, .title, .composer, .playlist}
 		if collections.set(&seen, id, true) != .None || collections.append(&rows, row) != .None do return nil, .Storage
 	}
 

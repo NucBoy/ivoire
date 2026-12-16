@@ -45,7 +45,7 @@ audio_banks :: proc() -> (banks: [2]Audio_Bank, ok: bool) {
 }
 
 split_banks :: proc(source_path, destination: string) -> bool {
-	names := [3]string {"ivoire-steinway.ivp", "ivoire-knight.ivp", "ivoire-kawai.ivp"}
+	names := ["ivoire-steinway.ivp", "ivoire-knight.ivp", "ivoire-kawai.ivp"]
 	source, open_error := os.open(source_path)
 	if open_error != .None {
 		_ = os.write_standard_error(fmt.temp("{} : ouverture impossible ({}).\n", source_path, open_error))
@@ -56,7 +56,7 @@ split_banks :: proc(source_path, destination: string) -> bool {
 	header: [BANK_VCSL_HEADER_SIZE]u8
 	source_size, size_error := os.file_size(source)
 	if size_error != .None || source_size < i64(len(header)) ||
-	!read_bank_bytes(source, header[:], 0) || string(header[:4]) != "IVP4" {
+	!read_bank_bytes(source, header, 0) || string(header[:4]) != "IVP4" {
 		_ = os.write_standard_error(fmt.temp("{} : en-tête IVP4 invalide.\n", source_path))
 		return false
 	}
@@ -84,7 +84,7 @@ split_banks :: proc(source_path, destination: string) -> bool {
 			_ = os.write_standard_error(fmt.temp("{} : création impossible ({}).\n", temporary, err))
 			return false
 		}
-		written     := write_split_bank(output, source, source_size, bank_header[:])
+		written     := write_split_bank(output, source, source_size, bank_header)
 		close_error := os.close(output)
 		if !written || close_error != .None {
 			_ = os.write_standard_error(fmt.temp("{} : index FLAC invalide ou erreur de copie.\n", name))
@@ -164,8 +164,7 @@ read_bank_bytes :: proc(file: os.File, data: []u8, offset: i64) -> bool {
 }
 
 generate_banks :: proc() -> bool {
-	banks, ok := audio_banks()
-	if !ok do return false
+	banks := audio_banks() or_return
 
 	for bank, index in banks {
 		if !generate_bank(bank, index == 1) {

@@ -78,8 +78,7 @@ worker_entry :: proc "c" (_: rawptr) -> rawptr {
 
 @(private)
 open_stream :: proc(stream: ^Audio_Stream) -> bool {
-	library, loaded := dynlib.load_library("libpulse-simple.so.0")
-	if !loaded do return false
+	library       := dynlib.load_library("libpulse-simple.so.0") or_return
 	stream.library = library
 	defer if stream.handle == nil do _ = dynlib.unload_library(library)
 	open_address, _    := dynlib.symbol_address(library, "pa_simple_new")
@@ -132,7 +131,7 @@ write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo
 stream_delay_ns :: proc(stream: ^Audio_Stream) -> i64 {
 	if stream.latency != nil {
 		delay := stream.latency(stream.handle, nil)
-		if delay != ~u64(0) { return i64(delay) * 1000 }
+		if delay != ~u64(0) do return i64(delay) * 1000
 	}
 	return block_offset_ns(4 * BLOCK_FRAMES)
 }

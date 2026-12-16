@@ -131,15 +131,15 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 	}
 	force := f64(velocity) / 127.0
 	voice^ = Voice {
-		active       = true,
-		note         = note,
-		instrument   = instrument,
-		level        = force * (0.32 + 0.68 * force),
-		release      = 1,
-		peak         = f32(force),
-		last_frame   = tail,
-		steal_tail   = tail,
-		steal_frames = steal_frames,
+		active = true,
+		.note,
+		.instrument,
+		level      = force * (0.32 + 0.68 * force),
+		release    = 1,
+		peak       = f32(force),
+		last_frame = tail,
+		steal_tail = tail,
+		.steal_frames,
 	}
 
 	if is_acoustic(instrument) {
@@ -174,7 +174,7 @@ start_voice :: proc(synth: ^Synth, note, velocity, instrument: int) {
 			step_sine   = sine,
 			step_cosine = cosine,
 			level       = spec.level + spec.brightness * force * force,
-			decay       = decay,
+			.decay,
 		}
 		voice.partial_count += 1
 	}

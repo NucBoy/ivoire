@@ -220,7 +220,7 @@ written_phrase :: proc(lesson, step, shift: int) -> Phrase {
 	signed_shift := (shift % OCTAVE + OCTAVE + 6) % OCTAVE - 6
 
 	for &note, i in line {
-		if note == 0 { continue }
+		if note == 0 do continue
 		timing.velocity[i] += lift
 		if i > 0 { timing.velocity[i] += clamp((bar.notes[i] - bar.notes[i - 1]) / 2, -3, 3) }
 		note += signed_shift

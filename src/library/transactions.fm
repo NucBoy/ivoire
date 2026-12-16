@@ -67,15 +67,15 @@ reset_review :: proc() {
 begin_review :: proc(source: Source, path: string = "") {
 	cancel_review()
 	if worker == nil || failed() {
-		status = {source = source, stage = .Failed, problem = .Busy}
+		status = {.source, stage = .Failed, problem = .Busy}
 		return
 	}
 	if len(path) > len(queued.path) {
-		status = {source = source, stage = .Failed, problem = .File}
+		status = {.source, stage = .Failed, problem = .File}
 		return
 	}
-	status = {source = source, stage = .Loading}
-	queued = {action = .Open, source = source, length = len(path)}
+	status = {.source, stage = .Loading}
+	queued = {action = .Open, .source, length = len(path)}
 	_      = copy(queued.path[:], path)
 }
 
@@ -203,7 +203,7 @@ process_review :: proc() -> bool {
 		sheet.status = {}
 	}
 	if problem != .None {
-		sheet.status = {stage = .Failed, source = sheet.status.source, problem = problem}
+		sheet.status = {stage = .Failed, source = sheet.status.source, .problem}
 	}
 	if sheet.status.stage != .Review {
 		memory.growing_arena_destroy(&sheet.arena)

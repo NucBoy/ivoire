@@ -109,7 +109,7 @@ mark_repeat :: proc(chart: ^Chart, count: int) {
 
 @(private)
 add_cell :: proc(chart: ^Chart, voicings: ^Voicings) {
-	chart.ok = collections.append(&chart.steps, Step {voicings = voicings, cell = chart.cell_count}) == .None
+	chart.ok = collections.append(&chart.steps, Step {.voicings, cell = chart.cell_count}) == .None
 	chart.cell_count += 1
 }
 
@@ -138,7 +138,7 @@ note_width :: proc "contextless" (text: string) -> int {
 }
 
 @(private)
-QUALITY_WORDS :: [8]string {"sus", "add", "alt", "min", "maj", "dim", "aug", "m"}
+QUALITY_WORDS :: ["sus", "add", "alt", "min", "maj", "dim", "aug", "m"]
 
 @(private)
 quality_width :: proc "contextless" (text: string) -> int {
@@ -198,7 +198,7 @@ parse_chart :: proc(
 	chart := Chart {
 		steps    = collections.array_make(Step, allocator = scratch),
 		measures = collections.array_make(Measure, allocator = scratch),
-		meter    = meter,
+		.meter,
 		pending_repeat = -1,
 		ok = true,
 	}
@@ -324,7 +324,7 @@ import_song :: proc(
 	saved_steps, steps_err  := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
 	_ = collections.append(catalog, Song {
-			title = name, composer = composer, search_text = search_text, steps = saved_steps,
+			title = name, .composer, .search_text, steps = saved_steps,
 			meter = opening_meter, tempo = export.tempo, style_tempo = export.style_tempo, swing = export.swing,
 		})
 }

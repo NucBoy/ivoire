@@ -41,7 +41,7 @@ run_site :: proc(args: []string) -> cli.Exit {
 		return .Usage
 	}
 	source, out := args[1], args[2]
-	if !site.copy_site(source, out) { return .Failed }
+	if !site.copy_site(source, out) do return .Failed
 	shop     := SHOP
 	licence  := product.LICENCE
 	shop.name = licence.title
@@ -55,7 +55,7 @@ run_site :: proc(args: []string) -> cli.Exit {
 			return .Failed
 		}
 		text := shop_open ?page.text: closed_page_text(page)
-		if !site.write_text(path, text) { return .Failed }
+		if !site.write_text(path, text) do return .Failed
 	}
 
 	return .Done

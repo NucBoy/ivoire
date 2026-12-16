@@ -80,7 +80,7 @@ chord :: proc(lesson: int, step: int, transpose: int) -> Chord {
 // Derive the staff letter from the chord degree, even for an altered tone.
 spell_tone :: proc(lesson, step, transpose, note: int) -> (position, alteration: int, ok: bool) {
 	symbol := chord(lesson, step, transpose).symbol
-	if symbol == "" { return }
+	if symbol == "" do return
 	entry := score_step(lesson, step)
 	root  := (int(entry.root) + transpose % OCTAVE + OCTAVE) % OCTAVE
 	letters :: "CDEFGAB"
@@ -92,12 +92,12 @@ spell_tone :: proc(lesson, step, transpose, note: int) -> (position, alteration:
 	}
 
 	semitones := (note % OCTAVE - root + OCTAVE) % OCTAVE
-	degrees   := [4]int {0, 2, 4, 6}
+	degrees   := [0, 2, 4, 6]
 	if entry.quality == .Dominant_Sharp11 { degrees[2] = 3 }
 	if entry.quality == .Sixth { degrees[3] = 5 }
 
 	for interval, voice in INTERVALS[entry.quality] {
-		if interval != semitones { continue }
+		if interval != semitones do continue
 		letter    := (root_letter + degrees[voice]) % len(letters)
 		alteration = (note % OCTAVE - natural[letter] + OCTAVE + 6) % OCTAVE - 6
 		position   = ((note - alteration) / OCTAVE - 5) * len(letters) + letter

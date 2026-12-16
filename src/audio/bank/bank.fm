@@ -118,8 +118,7 @@ load_bank :: proc(index: int, variable, name, data, supplied: string) {
 
 @(private)
 try_bank :: proc(index: int, path: string) -> bool {
-	file, opened := open_file(path)
-	if !opened do return false
+	file := open_file(path) or_return
 	bank := &banks[index]
 	mark := ivoire_bank_mark()
 	if !register_bank(bank, file, index != 0) {

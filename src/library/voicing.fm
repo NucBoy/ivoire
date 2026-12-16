@@ -15,7 +15,7 @@ Voicings :: [OCTAVE]jazz.Chord
 PITCH_NAMES :: [OCTAVE]string {"C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"}
 
 @(private)
-NATURAL_PITCHES :: [7]int {9, 11, 0, 2, 4, 5, 7}
+NATURAL_PITCHES :: [9, 11, 0, 2, 4, 5, 7]
 
 @(private)
 pitch_class :: proc "contextless" (value: int) -> int {
@@ -129,8 +129,8 @@ voice :: proc "contextless" (root, slash: int, intervals: [4]int) -> [4]int {
 symbol_text :: proc(root, quality, bass: string, allocator: Allocator) -> (string, bool) {
 	slash := ""
 	if bass != "" do slash = "/"
-	parts     := [4]string {root, quality, slash, bass}
-	text, err := strings.concatenate(parts[:], allocator)
+	parts     := [root, quality, slash, bass]
+	text, err := strings.concatenate(parts, allocator)
 	return text, err == .None
 }
 

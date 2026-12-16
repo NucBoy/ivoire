@@ -13,8 +13,8 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, cache: ^collections
 
 	for count < 4 && count * 4 + 4 <= len(steps) {
 		figure := steps[count * 4:count * 4 + 4]
-		if figure[0].voicings != nil || figure[3].voicings != nil { break }
-		if figure[1].voicings == nil || figure[2].voicings == nil { break }
+		if figure[0].voicings != nil || figure[3].voicings != nil do break
+		if figure[1].voicings == nil || figure[2].voicings == nil do break
 		if figure[1].voicings[0].symbol != "Bb" || figure[2].voicings[0].symbol != "F" { break }
 		matching := true
 
@@ -26,15 +26,15 @@ apply_arrangement :: proc(steps: []Step, song: ^Song_Export, cache: ^collections
 			}
 		}
 
-		if !matching { break }
+		if !matching do break
 		count += 1
 	}
 
-	if count < 2 { return steps }
+	if count < 2 do return steps
 	score, err := memory.make_slice_non_zeroed(Step, len(steps) + count + 1, scratch)
-	if err != .None { return steps }
+	if err != .None do return steps
 	reply := chord_voicings({root = "F", quality = "m"}, cache, allocator, scratch)
-	if reply == nil { return steps }
+	if reply == nil do return steps
 	if song.tempo == 0 { song.style_tempo = 141 }
 
 	for i in 0..<count {
@@ -66,9 +66,9 @@ response_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
 }
 
 response_gate :: proc(id, step: int) -> int {
-	if step < 0 || step >= count(id) { return 0 }
+	if step < 0 || step >= count(id) do return 0
 	cell := songs[id].steps[step]
-	if !cell.response { return 0 }
+	if !cell.response do return 0
 	return cell.anticipation > 0 ?127: 208
 }
 
@@ -77,7 +77,7 @@ has_call :: proc(id, step: int) -> bool {
 }
 
 call_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
-	if !has_call(id, step) { return {} }
+	if !has_call(id, step) do return {}
 	index := songs[id].steps[step].call - 1
 	// Piano reduction: short pickups, a blues inflection and a held arrival.
 	calls :: [4][3]jazz.Melody {
@@ -102,7 +102,7 @@ call_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
 }
 
 performance :: proc(id, step: int) -> (quarters, offset: f64, response: bool) {
-	if step < 0 || step >= count(id) { return }
+	if step < 0 || step >= count(id) do return
 	steps   := songs[id].steps
 	cell    := steps[step]
 	quarters = cell.beats + cell.anticipation

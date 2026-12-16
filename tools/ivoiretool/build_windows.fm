@@ -12,12 +12,11 @@ run_windows :: proc(trame: string, args: []string) -> bool {
 		_ = os.write_standard_error("La commande site exige Linux.\n")
 		return false
 	}
-	bank, ok := audio_bank()
-	if !ok { return false }
-	if !prepare_windows(trame) { return false }
-	if args[0] == "package" { return package_windows(trame, bank) }
+	bank := audio_bank() or_return
+	if !prepare_windows(trame) do return false
+	if args[0] == "package" do return package_windows(trame, bank)
 	if !build_windows(trame, PROGRAM, release = args[0] == "test-distribution") { return false }
-	if !stage_windows_bank(bank, "build") { return false }
+	if !stage_windows_bank(bank, "build") do return false
 	switch args[0] {
 	case "test", "test-distribution":
 		return test(trame)
@@ -48,12 +47,12 @@ prepare_windows :: proc(trame: string) -> bool {
 build_windows :: proc(trame, program: string, release: bool) -> bool {
 	decoder := fmt.temp("{}.bank.obj", program)
 	defer os.remove(decoder)
-	if !compile_decoder_windows(decoder, release) { return false }
+	if !compile_decoder_windows(decoder, release) do return false
 	plan := toolbox.formula_build_plan({
-			pkg         = "src",
-			out         = program,
-			root        = trame,
-			release     = release,
+			pkg  = "src",
+			out  = program,
+			root = trame,
+			.release,
 			defines     = {development_define(!release)},
 			windows_gui = release,
 			windows_system32 = release,
@@ -62,12 +61,12 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 	resource := fmt.temp("{}.res", plan.obj_path)
 	defer os.remove(plan.obj_path)
 	defer os.remove(resource)
-	if !execute(plan.compile_cmd) { return false }
+	if !execute(plan.compile_cmd) do return false
 	if !execute({ "rc.exe", "/nologo", "/fo", resource, "tools/ivoiretool/ivoire.rc" }) { return false }
 	link := collections.array_make(string, len(plan.link_cmd) + 1, context.temp_allocator)
 	collections.append_slice(&link, plan.link_cmd)
 	collections.append(&link, resource)
-	if !execute(collections.to_slice(&link)) { return false }
+	if !execute(collections.to_slice(&link)) do return false
 	if !toolbox.exe_has_icon(program) {
 		_ = os.write_standard_error(fmt.temp("{} : icône Windows absente.\n", program))
 		return false
@@ -84,7 +83,7 @@ test_audio_windows :: proc(trame: string) -> bool {
 	program :: "build/ivoire-audio-tests.exe"
 	decoder :: "build/ivoire-audio-tests.bank.obj"
 	defer os.remove(decoder)
-	if !compile_decoder_windows(decoder) { return false }
+	if !compile_decoder_windows(decoder) do return false
 	plan := toolbox.formula_build_plan({
 			pkg        = "src/audio/tests",
 			out        = program,
@@ -137,7 +136,7 @@ package_windows :: proc(trame, bank: string) -> bool {
 		return false
 	}
 	if !build_windows(trame, fmt.temp("{}/ivoire.exe", directory), release = true) { return false }
-	if !stage_windows_bank(bank, directory) { return false }
+	if !stage_windows_bank(bank, directory) do return false
 	files := [][2]string {
 		{"tools/ivoiretool/README-windows.md", "README.md"},
 		{"src/assets/OFL.txt", "licenses/CormorantGaramond-OFL.txt"},

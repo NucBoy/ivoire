@@ -19,7 +19,7 @@ title_button_box :: proc(w: int, button: platform.Caption_Button) -> platform.Re
 
 title_button_at :: proc(w: int, pos: [2]f32) -> Maybe(platform.Caption_Button) {
 	for button in platform.Caption_Button {
-		if platform.region_contains(title_button_box(w, button), pos) { return button }
+		if platform.region_contains(title_button_box(w, button), pos) do return button
 	}
 
 	return nil

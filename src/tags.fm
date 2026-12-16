@@ -9,14 +9,14 @@ tag_song: int
 tag_error: bool
 
 toggle_favorite :: proc(id: int) {
-	if library.tags_busy() || !library.ready() { return }
+	if library.tags_busy() || !library.ready() do return
 	value         := library.personal(id)
 	value.favorite = !value.favorite
 	tag_error      = !library.save_tags(id, value)
 }
 
 edit_tags :: proc(id: int) {
-	if !library.ready() || library.tags_busy() || id < 0 { return }
+	if !library.ready() || library.tags_busy() || id < 0 do return
 	cancel_search_input()
 	book.submit  = false
 	saved_query  = search.field

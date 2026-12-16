@@ -1,4 +1,4 @@
-#module loopback_test
+#module osc_test
 
 #import ".."
 net :: #import "std:net/address"

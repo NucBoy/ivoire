@@ -54,9 +54,9 @@ test_streaming_polyphony :: proc(t: ^testing.T) {
 			}
 		}
 		begin := temporal.monotonic_now()
-		synth.render(&live, wave[:], 80)
+		synth.render(&live, wave, 80)
 		worst = max(worst, temporal.monotonic_since(begin))
-		synth.render_offline(&reference, expected[:], 80)
+		synth.render_offline(&reference, expected, 80)
 
 		for frame, index in wave {
 			if !testing.expectf(t, frame == expected[index],

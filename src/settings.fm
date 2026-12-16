@@ -23,7 +23,7 @@ AZERTY_PREF :: "piano.azerty"
 INSTRUMENT_PREF :: "piano.instrument"
 ZOOM_PREF :: "appearance.zoom"
 
-INSTRUMENTS :: [6]string {"Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"}
+INSTRUMENTS :: ["Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"]
 PIANO_PREFS := [2]config.Def {
 	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
 		bounded = true, min = 0, max = 100, description = "Set the instrument volume."},
@@ -79,7 +79,7 @@ settings_read :: proc(_: rawptr) {
 	s.prefs = config.prefs_make()
 	prefs_page.standard_register(&s.prefs, prefs_page.STANDARD_ALL - {.Keys}, defaults)
 	updates_register(&s.prefs)
-	config.register(&s.prefs, PIANO_PREFS[:])
+	config.register(&s.prefs, PIANO_PREFS)
 	if s.files.prefs != "" {
 		_, problems := config.load_file(&s.prefs, s.files.prefs, .User)
 
@@ -89,7 +89,7 @@ settings_read :: proc(_: rawptr) {
 		{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)},
 		{"fr", #load("lang/updates-fr.txt", string)},
 	}
-	prefs_page.language_start(&s.prefs, catalogs[:])
+	prefs_page.language_start(&s.prefs, catalogs)
 }
 
 settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
@@ -127,11 +127,11 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 }
 
 settings_instruments :: proc(s: ^Settings) {
-	if s.instruments_ready || !audio.instruments_ready() { return }
+	if s.instruments_ready || !audio.instruments_ready() do return
 	count := 0
 
 	for piano, choice in pianos {
-		if !audio.instrument_available(piano.instrument) { continue }
+		if !audio.instrument_available(piano.instrument) do continue
 		piano_choice_storage[count] = choice
 		s.instrument_names[count]   = piano.name
 		count += 1
@@ -151,14 +151,14 @@ settings_instruments :: proc(s: ^Settings) {
 			default = {s = s.instrument_names[0]}, choices = s.instrument_names[:count],
 			description = "Choose the sound of the keyboard.",
 		}}
-	config.register(&s.prefs, defs[:])
+	config.register(&s.prefs, defs)
 	s.instruments_ready = true
 	settings_apply(nil, INSTRUMENT_PREF, &s.prefs)
 }
 
 settings_loaded :: proc(_: rawptr, _: u64) {
 	s := &settings
-	prefs_page.themes_file_init(&s.themes, s.files.themes, ui.THEMES[:])
+	prefs_page.themes_file_init(&s.themes, s.files.themes, ui.THEMES)
 	ui.file_dialog_memory(&s.state, s.files.file_dialogs)
 	if path := config.string_of(&s.prefs, prefs_page.EMOJI_FONT_PREF); path != "" {
 		font.set_emoji_source(&surface.fonts, path)
@@ -184,7 +184,7 @@ settings_loaded :: proc(_: rawptr, _: u64) {
 			}
 		}
 
-		updates_init(s.window, &s.state, &s.prefs)
+		updates_init(s.window, &s.prefs)
 	}
 	config.watch(&s.prefs, "", settings_apply, nil)
 	settings_instruments(s)
@@ -216,7 +216,7 @@ settings_destroy :: proc() {
 		prefs_page.destroy(&s.page)
 	}
 	ui.destroy(&s.state)
-	if !s.ready { return }
+	if !s.ready do return
 	prefs_page.licence_end(&s.licence)
 	prefs_page.placement_keeper_destroy(&s.placement)
 	prefs_page.themes_file_destroy(&s.themes)
@@ -228,7 +228,7 @@ settings_destroy :: proc() {
 settings_poll :: proc() {
 	s := &settings
 	if ui.posts_pending(&s.state) { ui.drain_posts(&s.state) }
-	if !s.ready { return }
+	if !s.ready do return
 	settings_instruments(s)
 	if prefs_page.licence_registered(&s.licence) {
 		// Keep the receipt on screen when activation ends a blocked trial.
@@ -309,7 +309,7 @@ paint_settings :: proc(pixels: [2]int) {
 	s.last_frame = now
 	ui.build_frame(&s.state, {
 			window_size = {f32(pixels.x), f32(pixels.y)}, window = s.window,
-			events = s.events, dt = dt, dpi_scale = dpi, time_ms = f64(now),
+			events = s.events, .dt, dpi_scale = dpi, time_ms = f64(now),
 			base = {font = surface.face, font_size = s.font_size, text_pad = 4},
 			clipboard_set = ui.window_clipboard_set, animations = !headless && platform.os_animations_enabled(),
 			inactive = s.window != nil && !s.window.focused,
@@ -320,7 +320,7 @@ paint_settings :: proc(pixels: [2]int) {
 
 test_settings :: proc() -> bool {
 	s := &settings
-	if s.files.prefs != "" || !s.ready { return false }
+	if s.files.prefs != "" || !s.ready do return false
 	activate(.Licence, 0)
 	layout := layout_for(MINIMUM_SIZE)
 	render_piano(MINIMUM_SIZE, layout, false)
@@ -328,11 +328,11 @@ test_settings :: proc() -> bool {
 	for label, instrument in INSTRUMENTS {
 		err := config.set_string(&s.prefs, INSTRUMENT_PREF, label)
 		if audio.instrument_available(instrument) {
-			if err != .None || p.instrument != instrument { return false }
+			if err != .None || p.instrument != instrument do return false
 		} else {
-			if err != .Not_A_Choice || p.instrument == instrument { return false }
+			if err != .Not_A_Choice || p.instrument == instrument do return false
 			activate(.Voice, instrument)
-			if p.instrument == instrument { return false }
+			if p.instrument == instrument do return false
 		}
 	}
 
@@ -340,18 +340,18 @@ test_settings :: proc() -> bool {
 	config.set_int(&s.prefs, VOLUME_PREF, 40)
 	config.set_float(&s.prefs, ZOOM_PREF, 1.25)
 	if p.instrument != 2 || p.volume != 40 || ui.zoom(&s.state) != 1.25 { return false }
-	if !test_settings_reopen() { return false }
+	if !test_settings_reopen() do return false
 	activate(.Language, 0)
-	if !p.in_french || i18n.tr("Settings") != "Réglages" { return false }
+	if !p.in_french || i18n.tr("Settings") != "Réglages" do return false
 	memory.free(s.page.current, context.allocator)
 	s.page.current, _ = strings.clone(prefs_page.LICENCE_PAGE, context.allocator)
 	render_piano(MINIMUM_SIZE, layout, false)
-	if ui.licence_card_look(&s.state, "licence_card").found { return false }
+	if ui.licence_card_look(&s.state, "licence_card").found do return false
 	ui.set_licence_card_flat(&s.state, true)
 	s.licence.status = {registered = true, licence = {name = "Test", edition = product.SUPPORTER}}
 	render_piano(MINIMUM_SIZE, layout, false)
 	s.licence.status = {}
-	if !ui.licence_card_look(&s.state, "licence_card").found { return false }
+	if !ui.licence_card_look(&s.state, "licence_card").found do return false
 	s.events = {{kind = .Key_Press, key = .Escape}}
 	render_piano(MINIMUM_SIZE, layout, false)
 	s.events = nil
@@ -365,14 +365,24 @@ test_settings_reopen :: proc() -> bool {
 	ui.set_partial_redraw(&s.state, true)
 	layout := layout_for(WINDOW_SIZE, 1, ui.zoom(&s.state))
 
-	for _ in 0..<SMOKE_FRAMES { render_piano(WINDOW_SIZE, layout, false) }
+	// Compare settings with the same glyph coverage before and after reopening.
+	for frame in 0..<SMOKE_FRAMES {
+		pending := surface.drawing.glyphs_pending
+		render_piano(WINDOW_SIZE, layout, false)
+		if surface.drawing.glyphs_pending == pending do continue
+		if frame == SMOKE_FRAMES - 1 {
+			_ = os.write_standard_error("Settings glyphs are still pending after the warm-up.\n")
+			return false
+		}
+		font.slug_atlas_wait(&surface.fonts)
+	}
 
 	expected := render.read_pixels(&surface.renderer)
 	defer memory.free(expected, context.allocator)
 	s.events = {{kind = .Key_Press, key = .Escape}}
 	render_piano(WINDOW_SIZE, layout, false)
 	s.events = nil
-	if p.licence { return false }
+	if p.licence do return false
 	render_piano(WINDOW_SIZE, layout, false)
 	activate(.Licence, 0)
 	render_piano(WINDOW_SIZE, layout, false)

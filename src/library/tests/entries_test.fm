@@ -56,7 +56,7 @@ test_cancel_conversion :: proc(t: ^testing.T) {
 	entries, ok := library.entries_from_html("<a href='irealbook://Song=A=Swing=C=n=C7'>", allocator, allocator, &cancel)
 	testing.expect(t, !ok && len(entries) == 0, "cancel before reading a playable record")
 	records := [1]library.Entry {{raw = "Song=A=Swing=C=n=C7"}}
-	songs, groups, built := library.songs_from_entries(records[:], allocator, allocator, &cancel)
+	songs, groups, built := library.songs_from_entries(records, allocator, allocator, &cancel)
 	testing.expect(t, !built && len(songs) == 0 && len(groups) == 0, "discard the cancelled catalogue")
 }
 

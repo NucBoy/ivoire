@@ -7,12 +7,12 @@
 // Keep one source boundary per output byte only for visible labels.
 search_key :: proc(text: string, allocator: Allocator, boundaries: []int = nil) -> (string, memory.Allocator_Error) {
 	data, err := memory.allocate_bytes_non_zeroed(len(text) * 2, 1, allocator)
-	if err != .None { return "", err }
+	if err != .None do return "", err
 	size := 0
 
 	for value, offset in text {
 		c := unicode.to_lower(value)
-		if c >= 0x300 && c <= 0x36f { continue }
+		if c >= 0x300 && c <= 0x36f do continue
 		switch c {
 		case 'à', 'á', 'â', 'ã', 'ä', 'å', 'ā', 'ă', 'ą': c = 'a'
 		case 'ç', 'ć', 'č': c = 'c'
@@ -29,7 +29,7 @@ search_key :: proc(text: string, allocator: Allocator, boundaries: []int = nil) 
 		case '’', '‘', 'ʼ', '`', 0x27: continue
 		case '-', '–', '—', '‑', 0xa0: c = ' '
 		}
-		if c == ' ' && size > 0 && data[size - 1] == ' ' { continue }
+		if c == ' ' && size > 0 && data[size - 1] == ' ' do continue
 		bytes, count := utf8.encode_rune(c)
 
 		for i in 0..<count {

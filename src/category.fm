@@ -64,7 +64,7 @@ playlist_header :: proc() -> int {
 }
 
 side_count :: proc() -> int {
-	if library.review().stage == .Review { return 1 + library.playlist_count() }
+	if library.review().stage == .Review do return 1 + library.playlist_count()
 	extra := library.category_count() - library.CATEGORY_BUILTINS
 	return playlist_header() + (extra > 0 ?1 + extra: 0)
 }
@@ -84,7 +84,7 @@ side_row :: proc(row: int) -> Side_Row {
 		if int(id) <= int(library.Category.Uncategorized) { name = i18n.tr(name) }
 		return {.Category, int(id), name, library.category_size(id), id == category_choice}
 	}
-	if row == playlists { return { name = i18n.tr("Playlists") } }
+	if row == playlists do return { name = i18n.tr("Playlists") }
 	if row == TAG_HEADER { return { name = i18n.tr("Personal tags") } }
 	if row > TAG_HEADER {
 		id    := row - TAG_HEADER
@@ -93,7 +93,7 @@ side_row :: proc(row: int) -> Side_Row {
 	}
 	item := SIDE_FILTERS[row - library.CATEGORY_BUILTINS]
 	key  := item.key
-	if key == .Any { return { name = i18n.tr(item.name) } }
+	if key == .Any do return { name = i18n.tr(item.name) }
 	selected := key == facets.tempo || key == facets.meter || key == .Swing && facets.swing ||
 	key == .Favorite && facets.favorite
 	return {.Music, int(key), i18n.tr(item.name), library.facet_size(key), selected}
@@ -164,7 +164,7 @@ route_category :: proc(event: platform.Event, size: [2]int) -> bool {
 			}
 			return true
 		}
-		if !category_menu.open { return false }
+		if !category_menu.open do return false
 		#partial switch event.key {
 		case .Escape: if !event.repeat { category_menu.open = false }
 		case .Up: category_navigate(category_menu.cursor - 1, count, visible)
@@ -178,16 +178,16 @@ route_category :: proc(event: platform.Event, size: [2]int) -> bool {
 		return true
 	case .Text, .Key_Release, .Clipboard_Data: return category_menu.open
 	case .Scroll:
-		if !over || book.drag { return false }
+		if !over || book.drag do return false
 		category_menu.wheel += event.delta.y * 3
 		shift := int(category_menu.wheel)
 		category_menu.wheel -= f32(shift)
 		category_scroll(category_menu.first + shift, count, visible)
 		return true
 	case .Mouse_Press:
-		if event.button != .Left { return false }
+		if event.button != .Left do return false
 		category_menu.open = false
-		if !over { return false }
+		if !over do return false
 		if category_menu.painted_count != 0 && (category_menu.painted_first != category_menu.first ||
 			category_menu.painted_count != count) {return true}
 		if count > visible && dx >= CATEGORY_WIDTH - 12 {

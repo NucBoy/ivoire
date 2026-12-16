@@ -12,7 +12,7 @@ is_excerpt :: proc(lesson: int) -> bool {
 }
 
 category :: proc(lesson: int) -> Category {
-	if lesson < 0 || lesson >= lesson_count() { return .Uncategorized }
+	if lesson < 0 || lesson >= lesson_count() do return .Uncategorized
 	if is_piece(lesson) { return PIECES[lesson - len(LESSONS)].category }
 	return LESSONS[lesson].category
 }
@@ -118,7 +118,7 @@ LESSONS :: Lesson.[
 ]
 
 tempo :: proc(lesson: int) -> int {
-	if lesson < 0 || lesson >= lesson_count() { return 0 }
+	if lesson < 0 || lesson >= lesson_count() do return 0
 	if is_piece(lesson) { return PIECES[lesson - len(LESSONS)].tempo }
 	return LESSONS[lesson].tempo
 }
@@ -129,13 +129,13 @@ meter :: proc(lesson: int) -> int {
 }
 
 beats :: proc(lesson, step: int) -> int {
-	if step < 0 || step >= count(lesson) { return 4 }
-	if is_piece(lesson) { return meter(lesson) }
+	if step < 0 || step >= count(lesson) do return 4
+	if is_piece(lesson) do return meter(lesson)
 	return LESSONS[lesson].beats[step]
 }
 
 bar_offset :: proc(lesson, step: int) -> int {
-	if is_piece(lesson) { return 0 }
+	if is_piece(lesson) do return 0
 	offset := 0
 
 	for previous in 0..<step { offset += beats(lesson, previous) }
@@ -145,7 +145,7 @@ bar_offset :: proc(lesson, step: int) -> int {
 
 @(private)
 score_step :: proc(lesson, step: int) -> Step {
-	if !is_piece(lesson) { return LESSONS[lesson].steps[step] }
+	if !is_piece(lesson) do return LESSONS[lesson].steps[step]
 	piece   := lesson - len(LESSONS)
 	measure := PIECES[piece].bars[step]
 	section := PIECES[piece].sections[step / (PIECE_BARS / len(PIECES[0].sections))]

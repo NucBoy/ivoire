@@ -89,7 +89,7 @@ test_virtual_duplex :: proc(t: ^testing.T) {
 }
 
 patchbay :: proc(command: []string) -> bool {
-	child, err := os.process_start({command = command, stdout = os.stdout, stderr = os.stderr})
+	child, err := os.process_start({.command, stdout = os.stdout, stderr = os.stderr})
 	if err != .None do return false
 	defer os.process_close(&child)
 	result, wait_err := os.process_wait(&child, 2 * temporal.Second)
@@ -132,7 +132,7 @@ receive_packet :: proc(seq: ^alsa.Sequencer) -> (packet: alsa.Packet, ok: bool) 
 		event: ^alsa.Packet
 		status := seq.input(seq.handle, &event)
 		if status == -i32(linux.Errno.EAGAIN) {
-			_, _ = linux.poll(seq.poll[:], 4)
+			_, _ = linux.poll(seq.poll, 4)
 			continue
 		}
 		if status < 0 || event == nil do return {}, false

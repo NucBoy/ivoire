@@ -31,9 +31,9 @@ typeface :: #load("assets/CormorantGaramond.ttf")
 load_finish :: proc() -> bool {
 	ok: bool
 	serif, ok = font.load_embedded(&surface.fonts, typeface)
-	if !ok { return false }
+	if !ok do return false
 	music, ok = font.load_embedded(&surface.fonts, #load("assets/Bravura.otf"))
-	if !ok { return false }
+	if !ok do return false
 	walnut = render.create_texture_rgba(&surface.renderer, 1024, 512, false)
 	render.update_texture_rgba(&surface.renderer, walnut, 0, 0, 1024, 512, grain)
 	wordmark = render.create_texture_rgba(&surface.renderer, 880, 200, mips = true)
@@ -56,7 +56,7 @@ box :: proc(x, y, w, h: int) -> draw.Rect {
 shade :: proc(x, y, w, h, r: int, from, to: u32, across: bool = false) {
 	a, b   := draw.hex(from), draw.hex(to)
 	rad    := f32(r)
-	colors := [4]draw.Color {a, b, a, b}
+	colors := [a, b, a, b]
 	if across { colors = { a, a, b, b } }
 	draw.rect_corners(&surface.drawing, box(x, y, w, h), colors, {rad, rad, rad, rad}, 0, 0)
 }
@@ -132,7 +132,7 @@ Lettering :: enum { Cut, Inlay, Brass }
 
 inscription :: proc(x, y, size: int, color: u32, text: string, style: Lettering,
 	width: int = 0, face: font.Font_Id = surface.face) {
-	if text == "" { return }
+	if text == "" do return
 	dc     := &surface.drawing
 	em     := f32(size)
 	run    := font.shape(&surface.fonts, face, em, text, {}, context.temp_allocator)

@@ -90,8 +90,8 @@ open :: proc(name: cstring) -> (seq: Sequencer, ok: bool) {
 	client := get_id(handle)
 	if client < 0 || client > 255 do return {}, false
 	result := Sequencer {
-		library     = library,
-		handle      = handle,
+		.library,
+		.handle,
 		close       = close_handle,
 		create_port = transmute(Port) port_address,
 		input       = transmute(Input) input_address,
@@ -111,17 +111,17 @@ close :: proc(seq: ^Sequencer) {
 note_packet :: proc(port: u8, destination: Address, note, velocity: int) -> Packet {
 	kind := Kind.Note_On if velocity > 0 else Kind.Note_Off
 	return {
-		kind = kind, queue = DIRECT_QUEUE,
-		source = {port = port}, destination = destination,
-		bytes = {0, u8(note), u8(velocity), 0},
+		.kind, queue = DIRECT_QUEUE,
+		source = {.port}, .destination,
+		bytes  = {0, u8(note), u8(velocity), 0},
 	}
 }
 
 control_packet :: proc(port: u8, destination: Address, channel: u8, control: u32, value: i32) -> Packet {
 	return {
 		kind = .Controller, queue = DIRECT_QUEUE,
-		source = {port = port}, destination = destination,
-		bytes = {channel, 0, 0, 0}, parameter = control, value = value,
+		source = {.port}, .destination,
+		bytes = {channel, 0, 0, 0}, parameter = control, .value,
 	}
 }
 

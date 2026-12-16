@@ -20,7 +20,7 @@ test_tag_filters :: proc() {
 	}
 
 	press :: proc(symbol: platform.Key, mods: platform.Modifiers = {}) {
-		assert(route_search({kind = .Key_Press, key = symbol, mods = mods}, MINIMUM_SIZE))
+		assert(route_search({kind = .Key_Press, key = symbol, .mods}, MINIMUM_SIZE))
 	}
 	activate(.Menu, 0)
 	build_search(MINIMUM_SIZE)

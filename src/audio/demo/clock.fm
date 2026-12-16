@@ -55,7 +55,7 @@ QUARTER :: 60 * synth.SAMPLE_RATE * TICK_SCALE
 TOLERANCE :: 2
 
 start :: proc(state: ^State, request: Request) {
-	state^ = {request = request, step = request.first - 1, active = request.count > 0}
+	state^ = {.request, step = request.first - 1, active = request.count > 0}
 }
 
 @(private)

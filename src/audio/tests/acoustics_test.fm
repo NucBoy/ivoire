@@ -40,7 +40,7 @@ test_acoustics_room_has_stereo_reflections_and_a_finite_tail :: proc(t: ^testing
 		wave = {}
 		// Opposite polarities isolate the room from the strings.
 		if block == 0 do wave[0] = { 0.5, -0.5 }
-		synth.acoustics_mix(&state, wave[:], false)
+		synth.acoustics_mix(&state, wave, false)
 		if block == 0 {
 			testing.expect_value(t, wave[0], synth.Stereo_Frame {0.5, -0.5})
 
@@ -79,28 +79,28 @@ test_acoustics_couples_to_the_pitch_of_an_open_string :: proc(t: ^testing.T) {
 	fundamental :: 440.0
 
 	for block in 0..<35 {
-		acoustics_test_tone(base[:], block * len(base), fundamental)
+		acoustics_test_tone(base, block * len(base), fundamental)
 		direct, neighbor, partial = base, base, base
-		synth.acoustics_mix(&closed, base[:], false)
-		synth.acoustics_mix(&tuned, direct[:], false)
-		synth.acoustics_mix(&adjacent, neighbor[:], false)
-		synth.acoustics_mix(&overtone, partial[:], false)
+		synth.acoustics_mix(&closed, base, false)
+		synth.acoustics_mix(&tuned, direct, false)
+		synth.acoustics_mix(&adjacent, neighbor, false)
+		synth.acoustics_mix(&overtone, partial, false)
 	}
 
 	tuned_energy, adjacent_energy, overtone_energy, signal_energy: f64
 
 	for block in 0..<8 {
 		base, direct, neighbor, partial = {}, {}, {}, {}
-		synth.acoustics_mix(&closed, base[:], false)
-		synth.acoustics_mix(&tuned, direct[:], false)
-		synth.acoustics_mix(&adjacent, neighbor[:], false)
-		synth.acoustics_mix(&overtone, partial[:], false)
-		tuned_energy    += acoustics_test_difference(direct[:], base[:])
-		adjacent_energy += acoustics_test_difference(neighbor[:], base[:])
-		overtone_energy += acoustics_test_difference(partial[:], base[:])
-		acoustics_test_tone(base[:], block * len(base), fundamental)
+		synth.acoustics_mix(&closed, base, false)
+		synth.acoustics_mix(&tuned, direct, false)
+		synth.acoustics_mix(&adjacent, neighbor, false)
+		synth.acoustics_mix(&overtone, partial, false)
+		tuned_energy    += acoustics_test_difference(direct, base)
+		adjacent_energy += acoustics_test_difference(neighbor, base)
+		overtone_energy += acoustics_test_difference(partial, base)
+		acoustics_test_tone(base, block * len(base), fundamental)
 		partial        = {}
-		signal_energy += acoustics_test_difference(base[:], partial[:])
+		signal_energy += acoustics_test_difference(base, partial)
 	}
 
 	testing.expect(t, tuned_energy > 20 * adjacent_energy, "The resonance selects the open string at the driving pitch.")
@@ -120,17 +120,17 @@ test_acoustics_rejects_high_harmonics_that_alias_onto_strings :: proc(t: ^testin
 		wave, base: [ACOUSTICS_TEST_BLOCK]synth.Stereo_Frame
 
 		for block in 0..<20 {
-			acoustics_test_tone(wave[:], block * len(wave), frequency)
+			acoustics_test_tone(wave, block * len(wave), frequency)
 			base = wave
-			synth.acoustics_mix(&open, wave[:], false)
-			synth.acoustics_mix(&closed, base[:], false)
+			synth.acoustics_mix(&open, wave, false)
+			synth.acoustics_mix(&closed, base, false)
 		}
 
 		for _ in 0..<5 {
 			wave, base = {}, {}
-			synth.acoustics_mix(&open, wave[:], false)
-			synth.acoustics_mix(&closed, base[:], false)
-			ring[index] += acoustics_test_difference(wave[:], base[:])
+			synth.acoustics_mix(&open, wave, false)
+			synth.acoustics_mix(&closed, base, false)
+			ring[index] += acoustics_test_difference(wave, base)
 		}
 	}
 
@@ -146,29 +146,29 @@ test_acoustics_pedal_lift_damps_only_released_keys :: proc(t: ^testing.T) {
 	base, key, damped, pedal: [ACOUSTICS_TEST_BLOCK]synth.Stereo_Frame
 
 	for block in 0..<40 {
-		acoustics_test_tone(base[:], block * len(base), 130.13450339)
+		acoustics_test_tone(base, block * len(base), 130.13450339)
 		key, damped, pedal = base, base, base
-		synth.acoustics_mix(&closed, base[:], false)
-		synth.acoustics_mix(&held, key[:], true)
-		synth.acoustics_mix(&released, damped[:], true)
-		synth.acoustics_mix(&open, pedal[:], true)
+		synth.acoustics_mix(&closed, base, false)
+		synth.acoustics_mix(&held, key, true)
+		synth.acoustics_mix(&released, damped, true)
+		synth.acoustics_mix(&open, pedal, true)
 	}
 
-	testing.expect_value(t, acoustics_test_difference(key[:], pedal[:]), 0)
-	testing.expect_value(t, acoustics_test_difference(damped[:], pedal[:]), 0)
+	testing.expect_value(t, acoustics_test_difference(key, pedal), 0)
+	testing.expect_value(t, acoustics_test_difference(damped, pedal), 0)
 
 	key_energy, damped_energy, pedal_energy: f64
 
 	for block in 0..<16 {
 		base, key, damped, pedal = {}, {}, {}, {}
-		synth.acoustics_mix(&closed, base[:], false)
-		synth.acoustics_mix(&held, key[:], false)
-		synth.acoustics_mix(&released, damped[:], false)
-		synth.acoustics_mix(&open, pedal[:], true)
+		synth.acoustics_mix(&closed, base, false)
+		synth.acoustics_mix(&held, key, false)
+		synth.acoustics_mix(&released, damped, false)
+		synth.acoustics_mix(&open, pedal, true)
 		if block < 7 do continue
-		key_energy    += acoustics_test_difference(key[:], base[:])
-		damped_energy += acoustics_test_difference(damped[:], base[:])
-		pedal_energy  += acoustics_test_difference(pedal[:], base[:])
+		key_energy    += acoustics_test_difference(key, base)
+		damped_energy += acoustics_test_difference(damped, base)
+		pedal_energy  += acoustics_test_difference(pedal, base)
 	}
 
 	testing.expect(t, key_energy > 0.3 * pedal_energy && pedal_energy > 0.001, "A held key stays open when the pedal lifts.")
@@ -181,16 +181,16 @@ test_acoustics_preserves_chunking_and_clears_the_tail :: proc(t: ^testing.T) {
 	first, second: [3 * ACOUSTICS_TEST_BLOCK]synth.Stereo_Frame
 	acoustics_test_tone(first[7:ACOUSTICS_TEST_BLOCK], 0, 440)
 	second = first
-	synth.acoustics_mix(&whole, first[:], true)
+	synth.acoustics_mix(&whole, first, true)
 
 	for start := 0; start < len(second); start += 137 {
 		synth.acoustics_mix(&split, second[start:min(start + 137, len(second))], true)
 	}
 
-	testing.expect_value(t, acoustics_test_difference(first[:], second[:]), 0)
+	testing.expect_value(t, acoustics_test_difference(first, second), 0)
 	split  = {}
 	second = {}
-	synth.acoustics_mix(&split, second[:], true)
+	synth.acoustics_mix(&split, second, true)
 
 	for frame in second do testing.expect_value(t, frame, synth.Stereo_Frame {})
 }

@@ -72,7 +72,7 @@ test_demo_tempo_change_preserves_note_and_click_phase :: proc(t: ^testing.T) {
 	state: demo.State
 	demo.start(&state, {count = 1, imported = true, hand = .Left, lookup = shared_voice_step})
 	// Spend half a quarter at 120 BPM. The remaining half takes 8,000 frames at 180 BPM.
-	expected_clicks := [2]int {0, 20_000}
+	expected_clicks := [0, 20_000]
 	clicks    := 0
 	note_offs := 0
 
@@ -117,7 +117,7 @@ pedal_step :: proc(_: ^demo.Request, step: int) -> (cell: demo.Step) {
 
 @(test)
 test_demo_pedal_splits_blocks_and_leaves_rests_dry :: proc(t: ^testing.T) {
-	expected := [4]int {3_000, 21_000, 54_000, 66_000}
+	expected := [3_000, 21_000, 54_000, 66_000]
 
 	for block in ([2]int { 197, 100_000 }) {
 		state: demo.State

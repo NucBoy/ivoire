@@ -9,7 +9,6 @@
 #import "trame:platform"
 #import "trame:prefs_page"
 #import "trame:setup"
-#import "trame:ui"
 #import "trame:update"
 #import "product"
 
@@ -35,8 +34,8 @@ updates_register :: proc(prefs: ^config.Prefs) {
 	def.program     = ""
 }
 
-updates_status :: proc(user: rawptr, name: string) -> string {
-	if name != prefs_page.UPDATE_AUTO_PREF { return "" }
+updates_status :: proc(_: rawptr, name: string) -> string {
+	if name != prefs_page.UPDATE_AUTO_PREF do return ""
 	if product.DEVELOPMENT { return i18n.tr("Development builds cannot update themselves.") }
 	if product.UPDATE.public_key == "" { return i18n.tr("This build has no public key for signed updates.") }
 	return ""
@@ -46,17 +45,17 @@ updates_options :: proc(o: ^prefs_page.Page_Options) {
 	o.version = "Ivoire " + product.VERSION
 	o.status  = updates_status
 	o.updater = updates.updater
-	if o.updater == nil { return }
+	if o.updater == nil do return
 	o.restart = proc(user: rawptr) {
-		if update.status(updates.updater).phase != .Installed { return }
+		if update.status(updates.updater).phase != .Installed do return
 		// After replacement, /proc/self/exe points to the deleted inode.
 		updates.restart = strings.clone(updates.updater.options.exe, os.heap_allocator()) or { return }
 		platform.request_close(updates.window)
 	}
 }
 
-updates_init :: proc(window: ^platform.Window, state: ^ui.State, prefs: ^config.Prefs) {
-	if product.DEVELOPMENT || product.UPDATE.public_key == "" { return }
+updates_init :: proc(window: ^platform.Window, prefs: ^config.Prefs) {
+	if product.DEVELOPMENT || product.UPDATE.public_key == "" do return
 	folder, _ := prefs_page.update_source(prefs)
 	updates.window, updates.prefs = window, prefs
 	updates.updater = update.updater_start({
@@ -69,14 +68,14 @@ updates_init :: proc(window: ^platform.Window, state: ^ui.State, prefs: ^config.
 }
 
 updates_poll :: proc() -> bool {
-	if updates.updater == nil { return false }
+	if updates.updater == nil do return false
 	automatic := config.bool_of(updates.prefs, prefs_page.UPDATE_AUTO_PREF)
 	if automatic != updates.automatic {
 		updates.automatic = automatic
 		update.set_auto(updates.updater, automatic ? .Check: .Off)
 	}
 	serial := update.status(updates.updater).serial
-	if serial == updates.serial { return false }
+	if serial == updates.serial do return false
 	updates.serial = serial
 	return true
 }
@@ -88,7 +87,7 @@ updates_destroy :: proc() {
 
 updates_restart :: proc() {
 	exe := updates.restart
-	if exe == "" { return }
+	if exe == "" do return
 	updates.restart = ""
 	defer memory.free(exe, os.heap_allocator())
 	if !setup.launch(exe) {
@@ -108,7 +107,7 @@ updates_restart :: proc() {
 		testing.expect(t, !config.bool_of(&prefs, prefs_page.UPDATE_AUTO_PREF))
 		testing.expect(t, config.set_from_string(&prefs, prefs_page.UPDATE_AUTO_PREF, "true", .User) == .None)
 		if product.DEVELOPMENT || product.UPDATE.public_key == "" {
-			updates_init(nil, nil, &prefs)
+			updates_init(nil, &prefs)
 			testing.expect(t, updates.updater == nil && updates_status(nil, prefs_page.UPDATE_AUTO_PREF) != "")
 			updates_destroy()
 		}

@@ -75,8 +75,8 @@ hammer_start :: proc(note: int, force: f32, seed: u32) -> Hammer {
 	register := f32(clamp(note, 21, 108) - 21) / 87
 	length   := int(f32(SAMPLE_RATE) * (0.030 - 0.013 * register))
 	return {
-		seed      = seed,
-		remaining = length,
+		.seed,
+		remaining      = length,
 		length_inverse = 1.0 / f32(length),
 		gain   = (0.23 - 0.075 * register) * force * (0.25 + 0.75 * force),
 		filter = 0.053 + 0.135 * register + 0.065 * force,

@@ -249,7 +249,7 @@ check_categories :: proc(t: ^testing.T) {
 	library.start()
 	defer library.stop()
 	if !testing.expect(t, await_load(), "load multiple playlists") do return
-	labels := string.["All", "Studies", "Jazz", "Pop", "Classical", "Bossa nova", "Waltz",
+	labels := ["All", "Studies", "Jazz", "Pop", "Classical", "Bossa nova", "Waltz",
 		"Indie & Folk", "Film", "Choir", "Uncategorized"]
 	testing.expect_value(t, library.category_count(), len(labels))
 
@@ -385,7 +385,7 @@ check_rhythm :: proc(t: ^testing.T) {
 	}
 
 	testing.expect_value(t, library.chord(2, 3, 0).symbol, "E7")
-	rest_steps := [3]int {5, 11, 14}
+	rest_steps := [5, 11, 14]
 
 	for step in rest_steps {
 		testing.expect_value(t, library.is_rest(2, step), true)
@@ -509,8 +509,8 @@ check_import :: proc(t: ^testing.T) {
 	_, _, _ = check_catalogue_events(t, 0, library.tempo(0))
 	_, _, _ = check_catalogue_events(t, 2, library.style_tempo(2))
 
-	modern := [7]string {"Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"}
-	legacy := [11]string {"C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "N.C.", "F(add9)"}
+	modern := ["Db^7/F", "Bbo7", "A-7", "D7b9", "G^7", "Cmaj7", "Dmin7"]
+	legacy := ["C", "C", "D-7", "G7", "D-7", "G7", "G7", "C/E", "C/G", "N.C.", "F(add9)"]
 	testing.expect_value(t, library.count(0), len(modern))
 	testing.expect_value(t, library.count(1), len(legacy))
 
@@ -599,7 +599,7 @@ imported_step :: proc(request: ^demo.Request, step: int) -> demo.Step {
 	chord := library.chord(id, step, request.shift)
 	quarters, offset, response := library.performance(id, step)
 	cell := demo.Step {
-		harmony = chord.notes, quarters = quarters, bar_offset = offset,
+		harmony = chord.notes, .quarters, bar_offset = offset,
 		beats = library.meter_at(id, step), beat_unit = library.meter_denominator_at(id, step),
 		harmony_gate = library.response_gate(id, step),
 	}
@@ -638,7 +638,7 @@ check_catalogue_events :: proc(t: ^testing.T, id, bpm: int) -> (changes, clicks,
 				testing.expect(t, false, library.title(id))
 				return
 			}
-			if state.step == 0 && previous != -1 { return }
+			if state.step == 0 && previous != -1 do return
 			cell       := imported_step(&request, state.step)
 			beat_width  = 4.0 / f64(cell.beat_unit)
 			bar_beats   = cell.beats
@@ -696,8 +696,8 @@ event_frame :: proc(quarter: f64, bpm: int) -> int {
 @(private)
 check_moanin_events :: proc(t: ^testing.T, id: int) {
 	// Quarter positions start on beat two of the pickup. The downbeats stay on the grid.
-	click_quarters := [8]int {0, 1, 2, 3, 4, 5, 6, 7}
-	click_beats    := [8]int {2, 3, 4, 1, 2, 3, 4, 1}
+	click_quarters := [0, 1, 2, 3, 4, 5, 6, 7]
+	click_beats    := [2, 3, 4, 1, 2, 3, 4, 1]
 	score := [34]struct { quarter: f64, pitch: int } {
 		{0, 65}, {7.0 / 12, -65}, {1, 65}, {193.0 / 120, -65}, {17.0 / 10, 68}, {59.0 / 30, -68},
 		{2, 68}, {2 + 64.0 / 240, -68}, {2 + 74.0 / 240, 70}, {2 + 193.0 / 240, -70},

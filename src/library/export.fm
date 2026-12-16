@@ -187,9 +187,8 @@ next_export :: proc(html: string, cursor: ^int, scratch: Allocator) -> (string, 
 			value := strings.trim_space(decode_html_attribute(href, scratch))
 			scheme, payload, found := strings.cut(value, "://")
 			if !found || !(strings.ascii_equal_fold(scheme, "irealb") || strings.ascii_equal_fold(scheme, "irealbook")) do continue
-			decoded, ok := address.percent_decode_alloc(payload, scratch)
-			if !ok do continue
-			cursor^ = at
+			decoded := address.percent_decode_alloc(payload, scratch) or_continue
+			cursor^  = at
 			// A playlist ends in its name; an individual link has only a song.
 			end := strings.last_index_string(decoded, "===")
 			if end < 0 do return decoded, "", true
@@ -223,7 +222,7 @@ split_song :: proc(text: string) -> Song_Export {
 
 	title := strings.trim_space(fields[0])
 	if title == "" || field_count < 6 do return {}
-	export := Song_Export {title = title, composer = strings.trim_space(fields[1]), meter = {4, 4}}
+	export := Song_Export {.title, composer = strings.trim_space(fields[1]), meter = {4, 4}}
 
 	for index in 4..<field_count {
 		field := fields[index]

@@ -31,7 +31,7 @@ utc_ms :: proc() -> i64 {
 
 @(private)
 countdown :: proc(remaining: i64) -> Status {
-	if remaining <= 0 { return { state = .Expired } }
+	if remaining <= 0 do return { state = .Expired }
 	return {state = .Trial, days = u8((remaining + DAY - 1) / DAY)}
 }
 
@@ -66,10 +66,10 @@ digest :: proc(record: Record) -> sha256.Digest {
 @(private)
 read_record :: proc(path: string) -> (Record, bool) {
 	info, err := os.lstat(path, context.temp_allocator)
-	if err == .Not_Found { return {}, true }
-	if err != .None || info.type != .Regular { return {}, false }
+	if err == .Not_Found do return {}, true
+	if err != .None || info.type != .Regular do return {}, false
 	data, ok := fsx.read_all(path, context.temp_allocator, size_of(Envelope))
-	if !ok || len(data) != size_of(Envelope) { return {}, false }
+	if !ok || len(data) != size_of(Envelope) do return {}, false
 	bytes: [size_of(Envelope)]u8
 	copy(bytes[:], data)
 	envelope := transmute(Envelope) bytes
@@ -87,7 +87,7 @@ checkpoint :: proc(clock: ^Trial_Clock) -> Status {
 		return {state = .Invalid}
 	}
 	lock, result := fsx.file_lock(fmt.temp("{}/trial.lock", dir), time.Second)
-	if result != .Locked { return { state = .Invalid } }
+	if result != .Locked do return { state = .Invalid }
 	defer fsx.file_unlock(&lock)
 	paths := [2]string {fmt.temp("{}/trial-v1", dir), fmt.temp("{}/trial-copy-v1", config)}
 	return update_records(clock, paths, utc_ms(), time.monotonic_now())
@@ -100,9 +100,9 @@ update_records :: proc(clock: ^Trial_Clock, paths: [2]string, now: i64, instant:
 
 	for path in paths {
 		r, ok := read_record(path)
-		if !ok { return { state = .Invalid } }
-		if r.first == 0 { continue }
-		if disk.first != 0 && disk.first != r.first { return { state = .Invalid } }
+		if !ok do return { state = .Invalid }
+		if r.first == 0 do continue
+		if disk.first != 0 && disk.first != r.first do return { state = .Invalid }
 		disk.first   = r.first
 		disk.latest  = max(disk.latest, r.latest)
 		disk.elapsed = max(disk.elapsed, r.elapsed)
@@ -113,15 +113,15 @@ update_records :: proc(clock: ^Trial_Clock, paths: [2]string, now: i64, instant:
 	} else if disk.first != 0 && disk.first != clock.record.first {
 		return {state = .Invalid}
 	}
-	if now < disk.latest { return { state = .Invalid } }
+	if now < disk.latest do return { state = .Invalid }
 	result := advance(clock, now, instant)
-	if result.state == .Invalid { return result }
+	if result.state == .Invalid do return result
 	clock.record.elapsed = max(clock.record.elapsed, disk.elapsed)
 	envelope := Envelope {clock.record, digest(clock.record)}
 	bytes    := transmute([size_of(Envelope)]u8) envelope
 
 	for path in paths {
-		if !fsx.write_atomic(path, bytes[:], { flush = true, private = true }) { return { state = .Invalid } }
+		if !fsx.write_atomic(path, bytes, { flush = true, private = true }) { return { state = .Invalid } }
 	}
 
 	clock.saved = clock.record.elapsed

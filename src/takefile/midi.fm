@@ -18,7 +18,7 @@ encode_midi :: proc(take: Job) -> []u8 {
 		'M', 'T', 'r', 'k', 0, 0, 0, 0,
 		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
 	]
-	if collections.append_slice(&midi, header[:]) != .None do return nil
+	if collections.append_slice(&midi, header) != .None do return nil
 	last := 0
 	held: [128]bool
 

@@ -4,52 +4,52 @@
 #import "trame:draw"
 fmt :: #import "std:format"
 
-lower_codes :: [6]int {19, 45, 46, 47, 48, 49}
-lower_letters :: [6]string {"R", "X", "C", "V", "B", "N"}
-melody_codes :: [3]int {9, 10, 11}
-melody_letters :: [3]string {"8", "9", "0"}
+lower_codes :: [19, 45, 46, 47, 48, 49]
+lower_letters :: ["R", "X", "C", "V", "B", "N"]
+melody_codes :: [9, 10, 11]
+melody_letters :: ["8", "9", "0"]
 LOWER_KEY_LOW :: 54
 
 computer_pitch :: proc(code: int) -> int {
 	for expected, i in codes {
-		if code == expected { return 60 + p.octave * 12 + i }
+		if code == expected do return 60 + p.octave * 12 + i
 	}
 
 	if !p.free {
 		for expected, i in lower_codes {
-			if code == expected { return LOWER_KEY_LOW + i }
+			if code == expected do return LOWER_KEY_LOW + i
 		}
 	}
 	if !p.free && p.hand != .Left {
 		line := melody(practice_step())
 
 		for expected, i in melody_codes {
-			if code == expected && melody_shortcut(line, i) == i { return line[i] }
+			if code == expected && melody_shortcut(line, i) == i do return line[i]
 		}
 	}
 	return 0
 }
 
 melody_shortcut :: proc(line: jazz.Melody, index: int) -> int {
-	for i in 0..<index { if line[i] == line[index] { return i } }
+	for i in 0..<index { if line[i] == line[index] do return i }
 
 	return index
 }
 
 computer_label :: proc(note: int, line: jazz.Melody) -> string {
 	index := note - 60 - p.octave * 12
-	if index >= 0 && index < len(letters) { return key_name(index) }
+	if index >= 0 && index < len(letters) do return key_name(index)
 	if !p.free && note >= LOWER_KEY_LOW && note < 60 { return lower_letters[note - LOWER_KEY_LOW] }
 	if !p.free && p.hand != .Left {
 		for pitch, i in line {
-			if pitch == note { return melody_letters[i] }
+			if pitch == note do return melody_letters[i]
 		}
 	}
 	return ""
 }
 
-names :: [12]string {"C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"}
-solfege :: [12]string {"Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"}
+names :: ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"]
+solfege :: ["Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"]
 
 pitch_name :: proc(note: int) -> string {
 	if !p.free && jazz.uses_sharps(p.lesson, p.shift) {
@@ -62,14 +62,14 @@ pitch_name :: proc(note: int) -> string {
 
 score_pitch_name :: proc(note, step: int) -> string {
 	position, alteration, ok := jazz.spell_tone(p.lesson, step, p.shift, note)
-	if !ok { return pitch_name(note) }
+	if !ok do return pitch_name(note)
 	letters :: [7]string {"C", "D", "E", "F", "G", "A", "B"}
 	french :: [7]string {"Do", "Ré", "Mi", "Fa", "Sol", "La", "Si"}
 	signs :: [5]string {"𝄫", "♭", "", "♯", "𝄪"}
 	letter := (position % 7 + 7) % 7
 	return fmt.temp("{}{}", p.in_french ?french[letter]: letters[letter], signs[alteration + 2])
 }
-white_notes :: [7]int {5, 7, 9, 11, 12, 14, 16}
+white_notes :: [5, 7, 9, 11, 12, 14, 16]
 KeyRect :: struct { x, y, w, h, pitch: int }
 
 key_top :: proc() -> int { return p.free ?195: 395 }
@@ -87,7 +87,7 @@ key_box :: proc(i: int, black: bool) -> KeyRect {
 	n    := 48 + p.octave * 12 + i / 7 * 12 + white_notes[i % 7]
 	h    := key_height()
 	if black {
-		if i == keys - 1 || i % 7 == 3 || i % 7 == 6 { return {} }
+		if i == keys - 1 || i % 7 == 3 || i % 7 == 6 do return {}
 		return {x + w - w * 3 / 10, key_top(), w * 6 / 10, h * 60 / 100, n + 1}
 	}
 	return {x, key_top(), w - 2, h, n}
@@ -97,7 +97,7 @@ hit_key :: proc(x, y: int) -> int {
 	for layer in 0..<2 {
 		for i in 0..<white_key_count() {
 			k := key_box(i, layer == 0)
-			if x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h { return k.pitch }
+			if x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h do return k.pitch
 		}
 	}
 
@@ -179,7 +179,7 @@ paint_keys :: proc(current: jazz.Chord) {
 		for i in 0..<white_key_count() {
 			k := key_box(i, black)
 			n := k.pitch
-			if n == 0 { continue }
+			if n == 0 do continue
 			x, y, w := k.x, k.y, k.w
 			mid     := x + w / 2
 			guide   := false

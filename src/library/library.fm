@@ -273,7 +273,7 @@ scope :: proc(category: Category) -> (int, []int) {
 launch_path :: proc(allocator: Allocator) -> (string, bool) {
 	arguments, err := os.command_line_arguments(allocator)
 	if err != .None do return "", false
-	suffixes := [2]string {".html", ".htm"}
+	suffixes := [".html", ".htm"]
 
 	for path in arguments[min(1, len(arguments)):] {
 		for suffix in suffixes {
@@ -294,8 +294,7 @@ launch_path :: proc(allocator: Allocator) -> (string, bool) {
 
 @(private)
 load_launch :: proc(allocator, temporary: Allocator) -> bool {
-	path, path_ok := launch_path(temporary)
-	if !path_ok do return false
+	path := launch_path(temporary) or_return
 	if path == "" do return true
 
 	html, ok := read_export(path, temporary)

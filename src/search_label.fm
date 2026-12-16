@@ -8,7 +8,7 @@ fmt :: #import "std:format"
 
 search_matches :: proc(text, query: string) -> bool {
 	needle, _ := library.search_key(strings.trim_space(query), context.temp_allocator)
-	if len(needle) == 0 { return true }
+	if len(needle) == 0 do return true
 	folded, _ := library.search_key(text, context.temp_allocator)
 	return strings.contains(folded, needle)
 }
@@ -22,7 +22,7 @@ search_label :: proc(x, y, width, size: int, color: u32, text: string, selected:
 		if at >= 0 {
 			// Locate the match in the original UTF-8 before trimming a long label.
 			bounds, err := memory.make_slice_non_zeroed(int, 2 * len(text) + 1, context.temp_allocator)
-			if err != .None { return }
+			if err != .None do return
 			_, _  = library.search_key(text, context.temp_allocator, bounds)
 			start = max(0, min(bounds[at], bounds[at + len(needle)] - width / size))
 		}
@@ -39,12 +39,12 @@ search_label :: proc(x, y, width, size: int, color: u32, text: string, selected:
 
 	if len(needle) > 0 {
 		offsets: [512]int
-		folded, _ := library.search_key(shown, context.temp_allocator, offsets[:])
+		folded, _ := library.search_key(shown, context.temp_allocator, offsets)
 		cursor    := 0
 
 		for cursor < len(folded) {
 			at := strings.index_string(folded[cursor:], needle)
-			if at < 0 { break }
+			if at < 0 do break
 			cursor += at
 			left   := int(font.text_width(&surface.fonts, surface.face, f32(size), shown[:offsets[cursor]]))
 			cursor += len(needle)

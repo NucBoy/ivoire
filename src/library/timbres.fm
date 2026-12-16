@@ -87,7 +87,7 @@ store_timbre :: proc(dir: string, item: Timbre, remove: bool, transfer: ^Transfe
 		if os.remove(path) != .None do return .Storage
 		return .Removed
 	}
-	stream := Stream {transfer = transfer, hash = sha256.init()}
+	stream := Stream {.transfer, hash = sha256.init()}
 	if !fsx.writer_open(&stream.writer, path) do return .Storage
 	defer fsx.writer_abort(&stream.writer)
 	response, err := http.receive("GET", item.url, {
@@ -128,7 +128,7 @@ start_timbre_in :: proc(index: int, remove: bool, dir: string) {
 	if !timbres_started || index < 0 || index >= len(TIMBRES) do return
 	transfer := &transfers[index]
 	if transfer.status.load(.Acquire) != .Idle do return
-	transfer^ = {item = TIMBRES[index], dir = dir}
+	transfer^ = {item = TIMBRES[index], .dir}
 	transfer.status.store(remove ? .Removing: .Downloading, .Release)
 	if !tasks.add(&timbre_pool, run_transfer, transfer) { transfer.status.store(.Storage, .Release) }
 }

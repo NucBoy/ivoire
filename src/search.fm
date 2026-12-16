@@ -62,7 +62,7 @@ build_search :: proc(size: [2]int, events: []platform.Event = nil) {
 		at = f64(i64(events[0].stamp)) / f64(time.Millisecond)
 	}
 	ui.build_frame(&search.state, {
-			window_size = {f32(size.x), f32(size.y)}, events = events, dt = len(events) == 0 ?0.016: 0,
+			window_size = {f32(size.x), f32(size.y)}, .events, dt = len(events) == 0 ?0.016: 0,
 			base = {font = surface.face, font_size = 17, text_pad = 4},
 			clipboard_set = search_copy,
 			time_ms       = at,
@@ -133,7 +133,7 @@ search_copy :: proc(text: string) {
 
 search_sync_cursor :: proc() {
 	cursor := p.menu && (search.hot || search.captured) ?search.state.cursor_request: platform.Cursor.Arrow
-	if cursor == search.cursor { return }
+	if cursor == search.cursor do return
 	platform.set_cursor(search.window, cursor)
 	search.cursor = cursor
 }
@@ -143,9 +143,9 @@ search_room :: proc() -> int {
 }
 
 finish_search_paste :: proc(reply: platform.Clipboard_Reply) {
-	if search.paste_id == 0 || reply.id != search.paste_id { return }
+	if search.paste_id == 0 || reply.id != search.paste_id do return
 	search.paste_id = 0
-	if !reply.ok || (search.window != nil && !search.window.focused) { return }
+	if !reply.ok || (search.window != nil && !search.window.focused) do return
 	available := search_room()
 	buffer: [SEARCH_LIMIT]u8
 	at, written := 0, 0
@@ -159,14 +159,14 @@ finish_search_paste :: proc(reply: platform.Clipboard_Reply) {
 			r = ' '
 		}
 		if r == '\n' || r == '\t' { r = ' ' }
-		if !search_printable(r) || (r == '�' && count == 1) { continue }
+		if !search_printable(r) || (r == '�' && count == 1) do continue
 		bytes, length := utf8.encode_rune(r)
-		if written + length > available { break }
+		if written + length > available do break
 		copy(buffer[written:written + length], bytes[:length])
 		written += length
 	}
 
-	if written == 0 { return }
+	if written == 0 do return
 	text := string(buffer[:written])
 	if text != ui.line_edit_selection(&search.field) {
 		ui.line_edit_insert(&search.field, text)
@@ -186,16 +186,16 @@ search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
 	captured := search.captured
 	#partial switch e.kind {
 	case .Mouse_Press:
-		if !over || e.button != .Left { return false }
+		if !over || e.button != .Left do return false
 		search.captured = true
 		search.paste_id = 0
 		// Treat a click on the magnifier as a click before the query.
 		e.pos.x = max(e.pos.x, x + SEARCH_ICON_WIDTH)
 	case .Mouse_Release:
-		if !captured || e.button != .Left { return false }
+		if !captured || e.button != .Left do return false
 		search.captured = false
 	case .Mouse_Move, .Mouse_Leave:
-		if !over && !captured && !search.hot { return false }
+		if !over && !captured && !search.hot do return false
 	}
 	search.hot = over
 	build_search(size, {e})
@@ -203,10 +203,10 @@ search_pointer_event :: proc(event: platform.Event, size: [2]int) -> bool {
 }
 
 route_search :: proc(event: platform.Event, size: [2]int) -> bool {
-	if !p.menu { return false }
-	if route_review(event) { return true }
-	if !book_list_visible() && !panel.editing { return false }
-	if !panel.editing && route_category(event, size) { return true }
+	if !p.menu do return false
+	if route_review(event) do return true
+	if !book_list_visible() && !panel.editing do return false
+	if !panel.editing && route_category(event, size) do return true
 	#partial switch event.kind {
 	case .Key_Press:
 		ctrl, shift := platform.Modifiers {.Ctrl}, platform.Modifiers {.Shift}
@@ -230,7 +230,7 @@ route_search :: proc(event: platform.Event, size: [2]int) -> bool {
 		}
 	case .Text:
 		_, count := utf8.encode_rune(event.text)
-		if !search_printable(event.text) || count > search_room() { return true }
+		if !search_printable(event.text) || count > search_room() do return true
 	case .Clipboard_Data:
 		if search.captured { search.paste_id = 0 }
 		finish_search_paste(event.clipboard)
@@ -258,7 +258,7 @@ chart_first: bool
 builtin_ids: [jazz.LESSON_COUNT]int
 
 filter_songs :: proc() {
-	if panel.editing { return }
+	if panel.editing do return
 	book = {}
 	if library.review().stage != .Closed {
 		if library.review().stage == .Review { library.filter_rows(search_query()) }

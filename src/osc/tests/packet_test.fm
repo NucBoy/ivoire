@@ -1,4 +1,4 @@
-#module packet_test
+#module osc_test
 
 #import "../packet"
 #import "std:testing"
@@ -26,7 +26,7 @@ test_messages :: proc(t: ^testing.T) {
 
 @(test)
 test_invalid_messages :: proc(t: ^testing.T) {
-	fixtures := [14]string {
+	fixtures := [
 		"#bundle\x00",
 		"/other\x00\x00,\x00\x00\x00",
 		"/panic\x00\x01,\x00\x00\x00",
@@ -41,7 +41,7 @@ test_invalid_messages :: proc(t: ^testing.T) {
 		"/note\x00\x00\x00,iii\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x80\x00\x00\x00\x00",
 		"/note\x00\x00\x00,iii\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x00\x7f",
 		"/pedal\x00\x00,ii\x00\x00\x00\x00\x00\x00\x00\x00\x80",
-	}
+	]
 
 	for wire in fixtures {
 		_, ok := packet.decode(transmute([]u8) wire)

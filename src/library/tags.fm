@@ -160,8 +160,7 @@ build_tags :: proc(index: ^Tag_Index, ids: []string, text: string) -> bool {
 	index.by_name = collections.map_make(string, int, allocator = allocator)
 
 	for digest, i in ids {
-		value, found := collections.get(&values, digest)
-		if !found do continue
+		value  := collections.get(&values, digest) or_continue
 		rows[i] = value
 		if value.favorite do index.favorites += 1
 		names := value.names
@@ -172,7 +171,7 @@ build_tags :: proc(index: ^Tag_Index, ids: []string, text: string) -> bool {
 			group, exists := collections.get(&index.by_name, name)
 			if !exists {
 				group = groups.count
-				if collections.append(&groups, Group { name = name }) != .None ||
+				if collections.append(&groups, Group { .name }) != .None ||
 				collections.set(&index.by_name, name, group) != .None do return false
 			}
 			groups.data[group].count += 1
@@ -193,8 +192,7 @@ commit_tags :: proc(index: ^Tag_Index, ids: []string) -> bool {
 	lock, result := fsx.file_lock(fsx.path_join(dir, "songbook.lock"), 0)
 	if result != .Locked do return false
 	defer fsx.file_unlock(&lock)
-	text, ok := read_tags(dir, scratch)
-	if !ok do return false
+	text      := read_tags(dir, scratch) or_return
 	data, err := memory.allocate_bytes_non_zeroed(len(text) + tag_edit.length + 70, 1, scratch)
 	if err != .None do return false
 	rest := text
@@ -210,8 +208,7 @@ commit_tags :: proc(index: ^Tag_Index, ids: []string) -> bool {
 		n      += 1
 	}
 
-	names, clean := normalize_tags(string(tag_edit.names[:tag_edit.length]), scratch)
-	if !clean do return false
+	names := normalize_tags(string(tag_edit.names[:tag_edit.length]), scratch) or_return
 	if tag_edit.favorite || names != "" {
 		n      += copy(data[n:], tag_edit.id[:])
 		n      += copy(data[n:], tag_edit.favorite ?"\t1\t": "\t0\t")

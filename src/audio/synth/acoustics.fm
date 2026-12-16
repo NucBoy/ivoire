@@ -42,7 +42,7 @@ STRING_PITCH_CENTS :: [ACOUSTIC_KEY_COUNT]i8 {
 }
 
 @(private)
-ROOM_DELAYS :: [8]int {149, 211, 263, 293, 337, 419, 463, 521}
+ROOM_DELAYS :: [149, 211, 263, 293, 337, 419, 463, 521]
 @(private)
 ROOM_STORAGE :: 149 + 211 + 263 + 293 + 337 + 419 + 463 + 521
 @(private)
@@ -107,10 +107,10 @@ acoustic_modes :: proc() -> [ACOUSTIC_MODE_COUNT]String_Mode {
 		strength     := overtone ?0.012: 0.038
 		if note >= ACOUSTIC_UNDAMPED_KEY do strength *= 0.6
 		mode = {
-			key        = key,
-			cosine     = f32(cosine),
-			sine       = f32(sine),
-			open_decay = open_decay,
+			.key,
+			cosine = f32(cosine),
+			sine   = f32(sine),
+			.open_decay,
 			closed_decay = f32(math.exp_f64(-1 / ((0.023 - 0.012 * register) * ACOUSTIC_RATE))),
 			coupling     = 2 * f32(strength) * (1 - open_decay),
 			pan = f32(0.35 + 0.30 * register),

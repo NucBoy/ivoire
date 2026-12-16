@@ -13,7 +13,7 @@ test_compound_meter :: proc(t: ^testing.T) {
 
 	for beat in 0..<7 {
 		frames = {}
-		metronome.mix(&clock, &click, frames[:], 240, 100, 6, 8)
+		metronome.mix(&clock, &click, frames, 240, 100, 6, 8)
 		testing.expect_value(t, clock.beat, beat % 6 + 1)
 		testing.expect_value(t, frames[0].left > 0.2, beat % 6 == 0)
 	}
@@ -30,7 +30,7 @@ test_metronome_frame_clock :: proc(t: ^testing.T) {
 
 	for click_index < 81 {
 		frames = {}
-		metronome.mix(&clock, &click, frames[:], bpm, 100)
+		metronome.mix(&clock, &click, frames, bpm, 100)
 
 		for frame, offset in frames {
 			if frame.left == 0 do continue
@@ -54,7 +54,7 @@ test_metronome_tempo_change_keeps_beat_phase :: proc(t: ^testing.T) {
 	clock: metronome.Clock
 	click := metronome.wood_click()
 	frames: [14400]synth.Stereo_Frame
-	metronome.mix(&clock, &click, frames[:], 100, 100)
+	metronome.mix(&clock, &click, frames, 100, 100)
 	testing.expect_value(t, clock.beat, 1)
 	metronome.mix(&clock, &click, frames[:7200], 200, 100)
 	testing.expect_value(t, clock.beat, 1)
@@ -67,9 +67,9 @@ test_metronome_click_duration_and_volume :: proc(t: ^testing.T) {
 	click := metronome.wood_click()
 	clock, quiet_clock, muted_clock: metronome.Clock
 	full, quiet, muted: [metronome.CLICK_FRAMES + 240]synth.Stereo_Frame
-	metronome.mix(&clock, &click, full[:], 220, 100)
-	metronome.mix(&quiet_clock, &click, quiet[:], 220, 50)
-	metronome.mix(&muted_clock, &click, muted[:], 220, 0)
+	metronome.mix(&clock, &click, full, 220, 100)
+	metronome.mix(&quiet_clock, &click, quiet, 220, 50)
+	metronome.mix(&muted_clock, &click, muted, 220, 0)
 	peak: f32
 
 	for frame, index in full {
@@ -87,6 +87,6 @@ test_metronome_click_duration_and_volume :: proc(t: ^testing.T) {
 	testing.expect_value(t, muted_clock.beat, 1)
 
 	original := full
-	metronome.mix(&clock, &click, full[:], 0, 100)
+	metronome.mix(&clock, &click, full, 0, 100)
 	testing.expect_value(t, full, original)
 }

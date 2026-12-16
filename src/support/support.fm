@@ -34,7 +34,7 @@ trial: Trial_Clock
 
 // The settings page owns the licence. Start the trial only for an unregistered copy.
 start :: proc() {
-	if lifecycle != .Stopped { return }
+	if lifecycle != .Stopped do return
 	intrinsics.atomic_store(&status, 0)
 	trial = {}
 	pool  = {}
@@ -48,7 +48,7 @@ start :: proc() {
 
 // Stop after the interface loop. A file on an unavailable disk must not hold the process open.
 stop :: proc() {
-	if lifecycle == .Stopped { return }
+	if lifecycle == .Stopped do return
 	lifecycle = .Stopping
 	if tasks.stop(&pool, bound = 2 * time.Second) { lifecycle = .Stopped }
 }
@@ -73,7 +73,7 @@ load :: proc(_: rawptr) {
 
 @(private)
 initial_status :: proc(stored: licence.Status) -> Status {
-	if stored.registered { return { state = .Licensed } }
+	if stored.registered do return { state = .Licensed }
 	#if product.DEVELOPMENT {
 		if value, ok := os.lookup_env("IVOIRE_TRIAL_DAYS_LEFT", context.temp_allocator); ok {
 			for days in 0..=30 {

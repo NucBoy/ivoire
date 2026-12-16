@@ -124,7 +124,7 @@ index_playlists :: proc(allocator: Allocator) -> bool {
 		if !exists {
 			i = groups.count
 			if collections.set(&names, name, i) != .None ||
-			collections.append(&groups, Group {name = name}) != .None do return false
+			collections.append(&groups, Group {.name}) != .None do return false
 		}
 		groups.data[i].count += 1
 	}

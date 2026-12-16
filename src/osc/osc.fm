@@ -60,7 +60,7 @@ start :: proc() {
 	overflow.store(false, .Relaxed)
 	observed_request = 0
 	observed_failure = false
-	queue, _         = sync.spsc_make(storage[:])
+	queue, _         = sync.spsc_make(storage)
 	worker = threads.create_and_start(receive_worker, name = "ivoire-osc")
 }
 
@@ -96,8 +96,7 @@ read :: proc() -> (event: Event, ok: bool) {
 	if overflow.load(.Acquire) {
 		// A dropped release can leave a note sounding. Return a reset before new notes.
 		for _ in 0..<QUEUE_CAPACITY {
-			_, received := sync.spsc_try_pop(&queue)
-			if !received do break
+			_ := sync.spsc_try_pop(&queue) or_break
 		}
 
 		overflow.store(false, .Release)
@@ -106,8 +105,7 @@ read :: proc() -> (event: Event, ok: bool) {
 	if reset do return { note = -3 }, true
 
 	for _ in 0..<QUEUE_CAPACITY {
-		queued, received := sync.spsc_try_pop(&queue)
-		if !received do break
+		queued := sync.spsc_try_pop(&queue) or_break
 		if queued.request == current && available() do return queued.event, true
 	}
 
@@ -147,7 +145,7 @@ receive :: proc(current: u64) {
 	data: [65507]u8
 
 	for !stopping.load(.Acquire) && request.load(.Acquire) == current {
-		length, _, receive_error := socket.udp_recv_from(listener, data[:])
+		length, _, receive_error := socket.udp_recv_from(listener, data)
 		if receive_error == .Timed_Out || receive_error == .Would_Block do continue
 		if receive_error != .None {
 			result.store(current << 1, .Release)

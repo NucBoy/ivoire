@@ -60,7 +60,7 @@ poll_songbook :: proc(window: ^platform.Window) {
 }
 
 open_review :: proc(source: library.Source, path: string = "") {
-	if !can_import() { return }
+	if !can_import() do return
 	blur()
 	p.menu    = true
 	hit_count = 0
@@ -70,9 +70,9 @@ open_review :: proc(source: library.Source, path: string = "") {
 }
 
 drop_export :: proc(window: ^platform.Window) {
-	if !can_import() { return }
+	if !can_import() do return
 	data := platform.drop_data(window)
-	if data == nil || data.files.count == 0 { return }
+	if data == nil || data.files.count == 0 do return
 	path := collections.to_slice(&data.files)[0]
 	dot  := strings.last_index_byte(path, '.')
 	if data.files.count == 1 && dot >= 0 &&
@@ -86,10 +86,10 @@ drop_export :: proc(window: ^platform.Window) {
 	panel.error = i18n.tr("Drop one iReal Pro HTML file at a time.")
 }
 
-picked_export :: proc(result: platform.Dialog_Result, user: rawptr) {
-	if !panel.picking { return }
+picked_export :: proc(result: platform.Dialog_Result, _: rawptr) {
+	if !panel.picking do return
 	panel.picking = false
-	if !p.menu || !can_import() || result.status == .Cancelled { return }
+	if !p.menu || !can_import() || result.status == .Cancelled do return
 	if result.status == .Chosen && len(result.paths) == 1 {
 		open_review(.File, result.paths[0])
 	} else {
@@ -106,7 +106,7 @@ discard_review :: proc() {
 }
 
 open_piano_downloads :: proc() {
-	if !can_import() { return }
+	if !can_import() do return
 	halt()
 	dragging      = false
 	category_menu = {}
@@ -116,18 +116,18 @@ open_piano_downloads :: proc() {
 }
 
 review_action :: proc(action: Review_Action) {
-	if play_blocked() || !p.menu || panel.picking { return }
+	if play_blocked() || !p.menu || panel.picking do return
 	review   := library.review()
 	hit_count = 0
 	switch action {
 	case .Pianos:
-		if !can_import() { return }
+		if !can_import() do return
 		cancel_search_input()
 		book.submit, book.drag = false, false
 		panel.pianos = true
 	case .Yamaha, .Knight, .Kawai: change_piano(int(action) - int(Review_Action.Yamaha))
 	case .Pick:
-		if !can_import() || search.window == nil { return }
+		if !can_import() || search.window == nil do return
 		cancel_search_input()
 		book.submit   = false
 		panel.picking = true
@@ -152,7 +152,7 @@ review_action :: proc(action: Review_Action) {
 			book.reveal = true
 		}
 	case .Continue:
-		if review.stage != .Review || review.pending || review.selected == 0 { return }
+		if review.stage != .Review || review.pending || review.selected == 0 do return
 		cancel_search_input()
 		book.drag        = false
 		panel.confirming = true
@@ -182,9 +182,9 @@ route_review :: proc(event: platform.Event) -> bool {
 		}
 		return false
 	}
-	if category_menu.open && book_list_visible() { return false }
+	if category_menu.open && book_list_visible() do return false
 	if panel == {} && stage == .Closed {
-		if event.kind != .Key_Press || event.mods != { .Ctrl } { return false }
+		if event.kind != .Key_Press || event.mods != { .Ctrl } do return false
 		#partial switch event.key {
 		case .O: if !event.repeat { review_action(.Pick) }
 		case .L: if !event.repeat { review_action(.Online) }
@@ -198,7 +198,7 @@ route_review :: proc(event: platform.Event) -> bool {
 	}
 	#partial switch event.kind {
 	case .Key_Press:
-		if panel.picking { return true }
+		if panel.picking do return true
 		if panel.pianos && event.key != .Escape {
 			if !event.repeat { piano_download_key(event.key) }
 			return true
@@ -263,7 +263,7 @@ review_problem :: proc(review: library.Review) -> string {
 
 paint_review :: proc(right, y, height: int) -> bool {
 	review := library.review()
-	if panel == {} && review.stage == .Closed { return false }
+	if panel == {} && review.stage == .Closed do return false
 	x := book_list_visible() ?right: right - SIDEBAR / 2
 	if panel.editing { paint_tag_editor(x, y, height); return true }
 	mid   := y + height / 2
@@ -310,7 +310,7 @@ paint_review :: proc(right, y, height: int) -> bool {
 	if review.problem == .Configuration {
 		center_label(x + 22, mid - 12, 660, 28, 16, quiet, "ivoire/catalogue-url")
 	}
-	if panel.picking { return true }
+	if panel.picking do return true
 	busy := review.stage == .Loading || review.stage == .Saving
 	if busy {
 		rect(x + 202, mid + 4, 300, 4, 2, 0xd2bd9e)

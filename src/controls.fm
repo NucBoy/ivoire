@@ -39,7 +39,7 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 }
 
 activate :: proc(a: Action, v: int) {
-	if play_blocked() && a != .Language && a != .Licence { return }
+	if play_blocked() && a != .Language && a != .Licence do return
 	switch a {
 	case .Review: review_action(Review_Action(v))
 	case .Language:
@@ -53,7 +53,7 @@ activate :: proc(a: Action, v: int) {
 		update_metronome()
 	case .Hand:
 		p.hand_selected = true
-		if p.hand == Hand(v) { return }
+		if p.hand == Hand(v) do return
 		halt()
 		p.hand = Hand(v)
 	case .Voice:
@@ -164,7 +164,7 @@ dial_apply :: proc(action: Action, value: f32) -> (clamped: f32, rounded: int) {
 }
 
 dial_scroll :: proc(x, y: int, delta: f32) {
-	if delta == 0 || dial_drag != nil || dial_blocked() { return }
+	if delta == 0 || dial_drag != nil || dial_blocked() do return
 
 	for h in hits[:hit_count] {
 		if !dial_hit(h) || x < h.x || x >= h.x + h.w || y < h.y || y >= h.y + h.h { continue }
@@ -183,8 +183,8 @@ pointer :: proc(x, y: int, down: bool) {
 	// A focus loss resets pointer_down even when no release event arrives.
 	if !pointer_down || !down || dial_blocked() { dial_drag = nil }
 	pointer_down = down
-	if piano_selector_pointer(pressed) { return }
-	if p.menu && book_pointer(x, y, pressed, down) { return }
+	if piano_selector_pointer(pressed) do return
+	if p.menu && book_pointer(x, y, pressed, down) do return
 	if drag, active := dial_drag.?; active {
 		if x != -1 || y != -1 {
 			distance     := x - drag.x + drag.y - y
@@ -214,7 +214,7 @@ pointer :: proc(x, y: int, down: bool) {
 		dragging = !p.menu && !p.licence && !p.ports && hit_key(x, y) != 0
 		if dragging { interrupt() }
 	}
-	if !dragging { return }
+	if !dragging do return
 	prev   := p.mouse
 	p.mouse = down ?hit_key(x, y): 0
 	if !down { dragging = false }
@@ -226,7 +226,7 @@ pointer :: proc(x, y: int, down: bool) {
 }
 
 found :: proc() -> int {
-	if library.review().stage == .Review { return library.review().count }
+	if library.review().stage == .Review do return library.review().count
 	result_count = builtin_count
 	if !headless {
 		chart_matches = library.results()
@@ -238,23 +238,23 @@ found :: proc() -> int {
 
 result_id :: proc(index: int) -> int {
 	// Use the same result snapshot for the row and its click target.
-	if index < 0 || index >= result_count { return -1 }
+	if index < 0 || index >= result_count do return -1
 	first_builtin := chart_first ?chart_matches: 0
 	if index >= first_builtin && index < first_builtin + builtin_count { return builtin_ids[index - first_builtin] }
 	id := library.result(chart_first ?index: index - builtin_count)
-	if id < 0 { return -1 }
+	if id < 0 do return -1
 	return jazz.lesson_count() + id
 }
 
 book_position :: proc(id: int) -> int {
 	if id >= jazz.lesson_count() {
-		if facets != {} { return -1 }
+		if facets != {} do return -1
 		position := library.category_position(category_choice, id - jazz.lesson_count())
 		return position < 0 ? - 1: builtin_count + position
 	}
 
 	for i in 0..<builtin_count {
-		if builtin_ids[i] == id { return i }
+		if builtin_ids[i] == id do return i
 	}
 
 	return -1

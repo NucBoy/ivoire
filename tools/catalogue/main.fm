@@ -13,9 +13,8 @@ append_export :: proc(path, directory: string, index: ^strings.Builder,
 	seen: ^collections.Map(string, bool)) -> bool {
 	arena := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&arena)
-	temp       := memory.growing_arena_allocator(&arena)
-	data, read := fsx.read_all(path, temp, 16 * 1024 * 1024)
-	if !read do return false
+	temp     := memory.growing_arena_allocator(&arena)
+	data     := fsx.read_all(path, temp, 16 * 1024 * 1024) or_return
 	rows, ok := library.entries_from_html(string(data), temp, temp)
 	if !ok || len(rows) == 0 do return false
 

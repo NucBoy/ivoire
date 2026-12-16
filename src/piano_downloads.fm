@@ -16,7 +16,7 @@ downloads: Piano_Downloads
 poll_pianos :: proc() {
 	for index in 0..<len(library.TIMBRES) {
 		status := library.poll_timbre(index)
-		if status == .Idle { continue }
+		if status == .Idle do continue
 		if status == .Installed || status == .Removed { downloads.changes[index] = status }
 		downloads.results[index] = status
 		hit_count = 0
@@ -37,14 +37,14 @@ can_change_piano :: proc(index: int) -> bool {
 }
 
 change_piano :: proc(index: int) {
-	if !panel.pianos { return }
+	if !panel.pianos do return
 	downloads.cursor = index
 	status, _       := library.timbre_progress(index)
 	if status != .Idle {
 		if status == .Downloading { library.cancel_timbre(index) }
 		return
 	}
-	if !can_change_piano(index) { return }
+	if !can_change_piano(index) do return
 	downloads.results[index] = .Idle
 	library.start_timbre(index, piano_installed(index))
 }

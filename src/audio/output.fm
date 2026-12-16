@@ -62,7 +62,7 @@ start :: proc() {
 		switch state {
 		case .Idle:
 			demo_closing.store(false, .Seq_Cst)
-			commands, _ = sync.spsc_make(command_storage[:])
+			commands, _ = sync.spsc_make(command_storage)
 			lifecycle.store(.Starting, .Release)
 			if !start_worker() {
 				worker_failed.store(true, .Release)
@@ -166,8 +166,7 @@ apply_commands :: proc(mixer: ^synth.Synth, last_generation: ^u64, active_genera
 	}
 
 	for _ in 0..<sync.spsc_count(&commands) {
-		command, received := sync.spsc_try_pop(&commands)
-		if !received do break
+		command := sync.spsc_try_pop(&commands) or_break
 		if command.generation != demo_generation.load(.Acquire) do continue
 		if command.generation != last_generation^ {
 			mixer.pedal = manual_pedal
@@ -243,11 +242,11 @@ play_stream :: proc(stream: ^Audio_Stream) {
 		volume     := int(current_volume.load(.Relaxed))
 		mixer.pedal = manual_pedal
 		if demonstration.state.active {
-			render_demo(&demonstration, &mixer, &clock, &click, samples[:], bpm, volume, enabled)
+			render_demo(&demonstration, &mixer, &clock, &click, samples, bpm, volume, enabled)
 		} else {
-			synth.render(&mixer, samples[:], volume)
+			synth.render(&mixer, samples, volume)
 			if enabled {
-				metronome.mix(&clock, &click, samples[:], bpm, volume, int((request >> 12) & 63), int((request >> 18) & 63))
+				metronome.mix(&clock, &click, samples, bpm, volume, int((request >> 12) & 63), int((request >> 18) & 63))
 			}
 		}
 		if !write_stream(stream, &samples) do return

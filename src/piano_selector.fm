@@ -36,7 +36,7 @@ piano_popup_height :: proc() -> int {
 }
 
 select_instrument :: proc(instrument: int) {
-	if !audio.instrument_available(instrument) { return }
+	if !audio.instrument_available(instrument) do return
 
 	for choice in piano_choices {
 		if pianos[choice].instrument == instrument { p.piano_choice = choice; break }
@@ -47,7 +47,7 @@ select_instrument :: proc(instrument: int) {
 }
 
 choose_instrument :: proc(instrument: int) {
-	if !audio.instrument_available(instrument) { return }
+	if !audio.instrument_available(instrument) do return
 	if config.set_string(&settings.prefs, INSTRUMENT_PREF, INSTRUMENTS[instrument]) == .Unknown {
 		// The registry retains this choice until the bank scan adds the preference.
 		select_instrument(instrument)

@@ -12,7 +12,7 @@ request_search_paste :: proc() -> u64 {
 	if search.window.offscreen { return platform.clipboard_request(search.window, .Text) }
 	// Trame's Windows request reads the clipboard before it queues the reply.
 	job := memory.new(platform.Clipboard_Reply, os.heap_allocator()) or_else nil
-	if job == nil { return 0 }
+	if job == nil do return 0
 	search_paste_serial += 1
 	id    := search_paste_serial
 	job.id = id
