@@ -128,7 +128,8 @@ Development builds show the same countdown and expiry card but always allow play
 Keep their records separate. Select enforcement at compile time for distributed builds.
 On expiry, stop sound and playback and keep licence instructions, the site and exit available.
 Use Trame's offline signature check and a separate product identity. Sell one personal,
-perpetual licence for €29 including tax. Display Personal License and keep the signed
+perpetual licence for €29 including tax. Use Ivoire User License for the Paddle product.
+Display Personal License for the edition and keep the signed
 edition ID `supporter`. Generate the production Worker mapping from the checkout price.
 The product ID identifies the catalogue entry, not a purchase or an entitlement.
 The website shows the offer before checkout opens. Enable payment only after the
@@ -222,7 +223,7 @@ and to the left. The contact shadow closes as the key travels. Reserve the trave
 inside the frame so the keyboard never moves.
 Engrave the platform symbol beside each download name. Keep the names as the accessible
 labels and the arrows as the action. The archive contains the application and its font
-licenses, not the Nix build environment. Keep the shop separate from the download.
+licenses, not the Nix build environment. Describe the trial for the linked build only.
 
 MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
 so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.

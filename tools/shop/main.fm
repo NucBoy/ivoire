@@ -11,11 +11,11 @@ fmt :: #import "std:format"
 #import "../../src/product"
 
 SHOP :: site.Shop {
-	product_title = "Ivoire Personal License",
+	product_title = "Ivoire User License",
 	price_id      = "pri_01m9z7004ny1rr7fy0gjsmyy3e",
 	icon         = "../ivoire.svg",
 	price        = "29&nbsp;&euro;",
-	price_note   = "Try Ivoire for 30 days. A license lets you keep playing after the trial.",
+	price_note   = "Ivoire 0.1.0 includes a 30-day trial. A license lets you keep playing after the trial.",
 	environment  = "production",
 	worker       = "https://ivoire-licence.sacha-42a.workers.dev",
 	edition      = product.SUPPORTER,

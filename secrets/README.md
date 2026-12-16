@@ -12,10 +12,10 @@ Do not pass either seed as a command argument or print it in a build log.
 
 ## Checkout
 
-Paddle product `pro_01m9z63j9venscqzajww2p9866` is the Ivoire Personal License.
+Paddle product `pro_01m9z63j9venscqzajww2p9866` is Ivoire User License.
 Its one-time price is €29 including tax. Run the commands in the development shell.
 
-1. Check the existing price under **Catalog → Products → Ivoire Personal License**.
+1. Check the existing price under **Catalog → Products → Ivoire User License**.
 2. Verify that its ID matches `SHOP.price_id` in `tools/shop/main.fm`.
 3. Generate the production price mapping with `./build/ivoiretool worker`.
 4. Copy `build/ivoire.jsonc` to Trame's `licence-worker/products/ivoire.jsonc`.
