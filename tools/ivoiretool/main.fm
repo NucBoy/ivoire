@@ -190,7 +190,7 @@ test :: proc(trame: string) -> bool {
 	} else #if target.OS == .Windows {
 		if !test_audio_windows(trame) do return false
 	}
-	tests := []string {"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+	tests := []string {"src/course/tests", "src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 
 	for path in tests {
 		if !execute({ "formula", "test", path, "--mode", "debug", "--define", "THREADS_PTHREAD=true", "--collection",

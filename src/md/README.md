@@ -118,6 +118,26 @@ meter and tempo where available. Base the exercise on nearby harmony and voice l
 restarting the same arpeggio at every change. Preserve the written first chord even if several songs share it.
 Start imported charts with both hands so the study is audible. Respect an explicit hand choice across songs.
 
+The lessons teach jazz by playing it. The workshop drills any chart; a lesson explains one idea,
+then asks for it on the keys. Keep them in a third mode so neither page carries the other's controls.
+Order the course by what each idea needs: intervals and swing, sevenths, guide tones, voicings, the
+blues, then scales, targets and lines. Never lock a lesson. A player may already know the start.
+One exercise holds one idea, a few short sentences and one action. Write no note names in the text,
+because every exercise transposes. Spell the notes from the written interval so a flat stays a flat.
+Write the texts and phrases for Ivoire. Name recordings to hear, but never copy their melodies.
+
+Use five kinds of exercise. Play shows its notes. Echo hides them after the first, because jazz is
+learned by ear; show the next note after two mistakes so nobody stays stuck. A quiz plays an interval
+or a chord in a random key. Rhythm judges when, not which: one idea at a time. Improvisation
+has no wrong notes, only colours: green for the scale, amber for the notes that tell the harmony.
+Judge rhythm against the beat the player hears, not the last frame. Allow a tenth of a second each side.
+A miss removes two hits, so a steady passage completes the exercise and one slip never erases it.
+Let the first bar pass as a count-in. Playing must never stop the backing.
+Leave common notes held between chords. Require one new attack so a held chord cannot advance twice.
+The mouse holds one key, so a lesson remembers clicked notes until the chord is complete.
+The audio worker rebuilds an exercise from its number. It never reads the state of the page.
+Store progress by lesson name, so a new lesson can move the others without losing it.
+
 Ivoire requires a licence after 30 consecutive days from first launch. A verified licence
 takes priority over trial data. Keep the trial offline and per user across upgrades.
 Check the first launch and the latest observed time on a worker. Reject damaged records

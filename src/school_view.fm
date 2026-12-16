@@ -1,0 +1,432 @@
+#module main
+
+#import "course"
+#import "std:strings"
+fmt :: #import "std:format"
+#import "trame:draw"
+#import "trame:font"
+#import "trame:i18n"
+
+SHEET_BOTTOM :: 295 + COURSE_DROP
+LESSON_COLUMNS :: 4
+STAFF_BASE :: 262
+STAFF_STEP :: 4
+green :: 0x31634e
+
+serif_width :: proc(text: string, size: int) -> int {
+	return int(font.text_width(&surface.fonts, serif, f32(size), text))
+}
+
+// Cut a title only when a smaller size cannot hold it.
+fit_engraving :: proc(x, y, width, size: int, color: u32, text: string) {
+	shown := size
+
+	for shown > size * 3 / 4 && serif_width(text, shown) > width { shown -= 1 }
+
+	result := text
+
+	for len(result) > 4 && serif_width(result, shown) > width { result = short_text(text, len(result) - 4) }
+
+	engrave(x, y + (size - shown) / 2, shown, color, result)
+}
+
+// Draw a paragraph and return the first free line below it.
+paragraph :: proc(x, y, width, size, leading: int, color: u32, text: string) -> int {
+	top  := y
+	rest := text
+	line := ""
+
+	for word in strings.split_by_byte_iterator(&rest, ' ') {
+		longer := line == "" ?word: fmt.temp("{} {}", line, word)
+		if line != "" && serif_width(longer, size) > width {
+			engrave(x, top, size, color, line)
+			top += leading
+			line = word
+		} else { line = longer }
+	}
+
+	engrave(x, top, size, color, line)
+	return top + leading
+}
+
+school_controls :: proc(x, y: int) {
+	rect(x - 2, y - 1, 272, 36, 4, 0x130c07)
+	if !school.open {
+		school_button(x, y, 268, i18n.tr("Continue the course"), .Resume)
+		return
+	}
+	school_button(x, y, 88, i18n.tr("Restart"), .Restart)
+	// Other exercises already light their keys.
+	kind := school_exercise().kind
+	if kind == .Echo || kind == .Quiz { school_button(x + 90, y, 88, i18n.tr("Hint"), .Hint, school.hint) }
+	else { school_button(x + 90, y, 88, i18n.tr("Previous"), .Previous) }
+	school_button(x + 180, y, 88, i18n.tr("Next"), .Next, false, school.solved)
+}
+
+school_button :: proc(x, y, w: int, text: string, action: School_Action, on: bool = false, shine: bool = false) {
+	hover := !dial_blocked() && inside(x, y, w, 34)
+	register_key(x, y, w, text, on, hover, material = shine ? .Brass: .Ivory, symbol = .Hand)
+	region(x, y, w, 34, .School, int(action))
+}
+
+school_page :: proc(w: int) {
+	score_frame(w, COURSE_DROP)
+	if !school.open {
+		school_contents(w)
+		return
+	}
+	lesson := course.lesson(school.lesson)
+	entry  := school_exercise()
+	button(43, 72, 125, i18n.tr("Contents"), .School, int(School_Action.Contents))
+	rail_divider(179, 66)
+	title := fmt.temp("{} · {}", school.lesson + 1, i18n.tr(lesson.title))
+	size  := 27
+
+	for size > 19 && serif_width(title, size) > w - 680 { size -= 1 }
+
+	for len(title) > 4 && serif_width(title, size) > w - 680 { title = short_text(title, len(title) - 4) }
+
+	inscription(197, 73 + (27 - size) / 2, size, 0xe6b464, title, .Brass, face = serif)
+	unit := i18n.tr(abs(school.shift), "{} semitone", "{} semitones")
+	adjust(w - 468, 72, 168, fmt.temp(unit, school.shift), .Shift, 1)
+	school_transport(w - 284, 72)
+
+	split := 48 + (w - 96) * 43 / 100
+	width := split - 48 - 22
+	fit_engraving(48, 128, width, 25, wine, i18n.tr(entry.title))
+	if school.solved && school_done_count(school.lesson) == len(lesson.exercises) {
+		next := paragraph(48, 163, width, 18, 21, ink, i18n.tr("Lesson complete. Put on a record and listen for what you just played:"))
+		_     = paragraph(48, next + 5, width, 18, 21, green, i18n.tr(lesson.listen))
+	} else {
+		_ = paragraph(48, 163, width, 18, 21, ink, i18n.tr(entry.text))
+	}
+	school_steps_row(48, 303)
+	rect(split, 130, 1, SHEET_BOTTOM - 146, 0, 0xcbb594)
+
+	left := split + 18
+	span := w - 48 - left
+	label(left, 130, 15, green, school_task(entry))
+	switch entry.kind {
+	case .Play, .Echo: school_staff(left, span, entry)
+	case .Quiz: school_choices(left, span)
+	case .Rhythm: school_ribbon(left, span)
+	case .Improvise: school_chart(left, span)
+	}
+	text, color := school_feedback(entry)
+	label(left, 307, 15, color, text)
+	if entry.goal > 0 { school_gauge(left + span - 110, 312, 110, school.hits, entry.goal) }
+}
+
+school_transport :: proc(x, y: int) {
+	shadow(x, y + 1, 240, 36, 4, 1.8, 0x0f0804a0)
+	shade(x - 1, y - 1, 242, 37, 4, 0x19110bff, 0x776451ff)
+	rect(x, y, 240, 34, 3, 0x0d0a08)
+	listen := p.mode == .Example
+	if school.score.bar_count == 0 {
+		deck_key(x + 2, y, 236, .Example, i18n.tr("Listen"), listen)
+		return
+	}
+	deck_key(x + 2, y, 112, .Example, i18n.tr("Listen"), listen)
+	deck_key(x + 116, y, 122, .Sequence, i18n.tr("Start the band"), p.mode == .Sequence)
+}
+
+// One mark per exercise. A filled mark is complete.
+school_steps_row :: proc(x, y: int) {
+	count := len(course.lesson(school.lesson).exercises)
+
+	for i in 0..<count {
+		left    := x + i * 34
+		current := i == school.exercise
+		done    := school_is_done(school.lesson, i)
+		hot     := inside(left, y, 28, 24)
+		rect(left, y, 28, 24, 12, current ?wine: 0xbca989)
+		if !current { rect(left + 1, y + 1, 26, 22, 11, done ?0xd4e8ce: hot ?0xf8efd9: 0xeee0c4) }
+		center_label(left, y, 28, 24, 14, current ?paper: done ?green: quiet, done && !current ?"✓": fmt.temp("{}", i + 1))
+		region(left, y, 28, 24, .School_Step, i)
+	}
+}
+
+school_gauge :: proc(x, y, width, value, goal: int) {
+	filled := width * min(value, goal) / max(1, goal)
+	rect(x, y, width, 9, 4, 0xbca989)
+	rect(x + 1, y + 1, width - 2, 7, 3, 0xe6d6b6)
+	if filled > 2 { rect(x + 1, y + 1, filled - 2, 7, 3, green) }
+}
+
+school_task :: proc(entry: course.Exercise) -> string {
+	switch entry.kind {
+	case .Play: return school.score.cells[0].count > 1 ?i18n.tr("Press the notes of each chord together."): i18n.tr("Play the notes one after the other.")
+	case .Echo: return i18n.tr("Listen, sing, then play it back by ear.")
+	case .Quiz: return i18n.tr("Which one do you hear?")
+	case .Rhythm: return i18n.tr("Start the band, let one bar go by, then join in.")
+	case .Improvise: return entry.targets ?i18n.tr("Start the band and land on amber at each change."): i18n.tr("Start the band and improvise.")
+	}
+}
+
+school_feedback :: proc(entry: course.Exercise) -> (string, u32) {
+	if school.solved && entry.kind != .Improvise { return i18n.tr("Well done! Press Enter for the next exercise."), green }
+	switch entry.kind {
+	case .Play:
+		if p.outside > 0 { return i18n.tr("Not this one. Listen, then look at the amber keys."), wine }
+		if school.cell > 0 && school.score.cells[0].count > 1 { return i18n.tr("Good. Keep the common notes and move the rest."), green }
+		return i18n.tr("Follow the amber keys. Take all the time you need."), quiet
+	case .Echo:
+		if p.mode == .Example do return i18n.tr("Listen…"), quiet
+		if school.misses >= 2 { return i18n.tr("The next note is lit. Listen to it closely."), wine }
+		if school.misses == 1 { return i18n.tr("Not this one. Higher or lower?"), wine }
+		return school.cell == 0 ?i18n.tr("The first note is lit. The rest is up to your ear."): i18n.tr("Yes. And then?"), quiet
+	case .Quiz:
+		if school.answer < 0 { return i18n.tr("Click an answer or press its number."), quiet }
+		if school.answer == school.choice do return i18n.tr("Exactly."), green
+		answer := i18n.tr(school.score.cells[school.choice].symbol)
+		return fmt.temp(i18n.tr("It was: {}. Listen again."), answer), wine
+	case .Rhythm:
+		if !school_running() { return i18n.tr("Use any highlighted key. Accuracy before speed."), quiet }
+		if school.beats < 4 { return fmt.temp(i18n.tr("Count in: {}"), max(0, school.beat) + 1), quiet }
+		if !school.struck do return i18n.tr("Now you."), quiet
+		if abs(school.last_error) <= TIMING_WINDOW_MS / 2 { return i18n.tr("Right in the pocket."), green }
+		if abs(school.last_error) <= TIMING_WINDOW_MS { return school.last_error < 0 ?i18n.tr("Good, a touch early."): i18n.tr("Good, a touch late."), green }
+		return school.last_error < 0 ?i18n.tr("Too early. Wait for the beat."): i18n.tr("Too late. Prepare your hand sooner."), wine
+	case .Improvise:
+		if !school_running() {
+			if school.solved { return i18n.tr("Well done! Press Enter for the next exercise."), green }
+			return i18n.tr("Try the green notes first, without the band."), quiet
+		}
+		if school.solved { return i18n.tr("Well done! Keep playing as long as you like."), green }
+		landed := fmt.temp(i18n.tr(school.targets, "{} note landed on the change", "{} notes landed on the change"), school.targets)
+		if entry.targets do return landed, green
+		if school.outside > 0 && !p.matched { return i18n.tr("An outside note: slide a half step to come home."), quiet }
+		return landed, quiet
+	}
+}
+
+lesson_note :: proc(x: int, note: course.Note, accidental_x: int, color: u32) {
+	y := STAFF_BASE - STAFF_STEP * note.step
+	_, alteration := course.spell(note)
+
+	for ledger := 0; ledger >= note.step; ledger -= 2 { rect(x - 4, STAFF_BASE - STAFF_STEP * ledger, 22, 1, 0, color) }
+
+	for ledger := 12; ledger <= note.step; ledger += 2 { rect(x - 4, STAFF_BASE - STAFF_STEP * ledger, 22, 1, 0, color) }
+
+	if alteration != 0 && abs(alteration) <= 2 {
+		signs :: [5]string {"", "", "", "", ""}
+		music_sign(accidental_x, y, color, signs[alteration + 2])
+	}
+	music_sign(x, y, color, "")
+}
+
+school_staff :: proc(x, w: int, entry: course.Exercise) {
+	count   := school.score.count
+	chords  := school.score.cells[0].count > 1
+	visible := min(count, max(1, (w - 44) / (chords ?86: 40)))
+	current := min(school.cell, count - 1)
+	if p.mode == .Example { current = clamp(school.playhead, 0, count - 1) }
+	start := min(current / visible * visible, count - visible)
+	shift := school_shift()
+
+	for line in 1..=5 { rect(x, STAFF_BASE - STAFF_STEP * 2 * line, w, 1, 0, 0xbfae98) }
+
+	rect(x, STAFF_BASE - 40, 1, 33, 0, 0x957e68)
+	music_sign(x + 8, STAFF_BASE - 16, ink, "")
+
+	for i in 0..<visible {
+		index     := start + i
+		cell      := school.score.cells[index]
+		left      := x + 44 + i * (w - 48) / visible
+		width     := (w - 48) / visible
+		middle    := left + width / 2
+		active    := index == current && !school.solved
+		passed    := index < school.cell || school.solved
+		hidden    := entry.kind == .Echo && !passed && index > 0 && !school.hint
+		color: u32 = active ?wine: passed ?green: ink
+		if cell.symbol != "" {
+			symbol := course.symbol_text(cell.symbol, shift)
+			size   := 23
+
+			for size > 14 && serif_width(symbol, size) > (chords ?width - 6: 110) { size -= 1 }
+
+			wide := serif_width(symbol, size)
+			edge := min(middle - wide / 2, x + w - wide)
+			engrave(edge, 180 - size / 2, size, color, symbol)
+			if chords && active { pen_stroke(edge, 183 + size / 2, wide, true) }
+		}
+		if hidden {
+			center_label(left, STAFF_BASE - 34, width, 20, 18, active ?wine: 0xa58f70, "?")
+			continue
+		}
+		last        := -100
+		displaced   := false
+		accidentals := 0
+
+		for note in cell.notes[:cell.count] {
+			moved    := course.transpose(note, shift)
+			displaced = moved.step - last <= 1 && !displaced
+			head     := middle - 7 + (displaced ?13: 0)
+			_, alteration := course.spell(moved)
+			mark := middle - 19
+			if alteration != 0 {
+				mark        -= accidentals * 9
+				accidentals += 1
+			}
+			lesson_note(head, moved, mark, color)
+			last = moved.step
+		}
+
+		if !chords {
+			name := school_pitch_name(course.transpose(cell.notes[0], shift))
+			center_label(left, 284, width, 18, 14, active ?wine: quiet, name)
+		}
+	}
+
+	if chords {
+		cell  := school.score.cells[current]
+		names := ""
+
+		for note in cell.notes[:cell.count] {
+			name := school_pitch_name(course.transpose(note, shift))
+			names = names == "" ?name: fmt.temp("{}  ·  {}", names, name)
+		}
+
+		label(x + 44, 286, 14, quiet, names)
+	}
+	label(x + w - 44, 130, 13, quiet, fmt.temp("{} / {}", min(school.cell + 1, count), count))
+}
+
+school_choices :: proc(x, w: int) {
+	count  := school.score.count
+	height := 34
+
+	for i in 0..<count {
+		y     := 160 + i * (height + 9)
+		cell  := school.score.cells[i]
+		right := school.answer >= 0 && i == school.choice
+		wrong := school.answer == i && !right
+		hover := !dial_blocked() && school.answer < 0 && inside(x, y, w, height)
+		text  := fmt.temp("{}  ·  {}", i + 1, i18n.tr(cell.symbol))
+		register_key(x, y, w, text, school.answer == i, hover, material = .Ivory, symbol = .School_Answer)
+		if right { lamp(x + w - 18, y + 16, sapphire, true, radius = 9) }
+		if wrong { lamp(x + w - 18, y + 16, ruby, true, radius = 9) }
+		region(x, y, w, height, .School_Answer, i)
+	}
+}
+
+school_ribbon :: proc(x, w: int) {
+	left, width := x + 14, w - 28
+	middle      := 226
+	rect(left, middle, width, 2, 1, 0x957e68)
+
+	for half in 0..<8 {
+		at := left + (half / 2 * course.QUARTER + (half % 2) * course.SWING) * width / course.BAR
+		rect(at, middle - (half % 2 == 0 ?16: 8), 1, half % 2 == 0 ?34: 18, 0, 0xbca989)
+		name := half % 2 == 0 ?fmt.temp("{}", half / 2 + 1): i18n.tr("and")
+		center_label(at - 18, middle + 24, 36, 18, half % 2 == 0 ?17: 12, half % 2 == 0 ?ink: quiet, name)
+	}
+
+	position := school_running() && school.beat >= 0 ?school_position(now_ms()): -1
+	bar      := int(max(position, 0)) / course.BAR
+
+	for onset, i in school.score.onsets[:school.score.onset_count] {
+		at    := left + onset * width / course.BAR
+		index := (bar - 1) * school.score.onset_count + i
+		hit   := position >= 0 && bar > 0 && index < school.onset && p.matched && index == school.onset - 1
+		rect(at - 10, middle - 9, 21, 21, 10, hit ?green: wine)
+		rect(at - 7, middle - 6, 15, 15, 7, hit ?0xd4e8ce: 0xf1dfc4)
+	}
+
+	if position >= 0 {
+		inside_bar := position - f64(bar * course.BAR)
+		at         := left + int(inside_bar * f64(width) / course.BAR)
+		rect(at - 1, middle - 32, 3, 66, 1, bar == 0 ?0xbca989: 0x2f5f8c)
+		if school.struck && int(school.struck_at) / course.BAR == bar {
+			struck := left + int((school.struck_at - f64(bar * course.BAR)) * f64(width) / course.BAR)
+			draw.triangle(&surface.drawing, {f32(struck - 5), f32(middle - 24)}, {f32(struck + 5), f32(middle - 24)},
+				{f32(struck), f32(middle - 14)}, draw.hex(0x2f5f8cff))
+		}
+	}
+	// Show the chord to play in this bar.
+	cell := school.score.cells[position >= 0 ?school_bar(position) % school.score.count:0]
+	if cell.symbol != "" { engrave(left, 160, 24, wine, course.symbol_text(cell.symbol, school_shift())) }
+	names := ""
+
+	for note in cell.notes[:cell.count] {
+		name := school_pitch_name(course.transpose(note, school_shift()))
+		names = names == "" ?name: fmt.temp("{}  ·  {}", names, name)
+	}
+
+	label(left + (cell.symbol == "" ?0: 110), 168, 15, quiet, names)
+}
+
+school_chart :: proc(x, w: int) {
+	count    := school.score.bar_count
+	columns  := 4
+	rows     := (count + columns - 1) / columns
+	height   := rows == 1 ?54: 40
+	top      := 160 + (3 - rows) * 12
+	position := school_running() && school.beat >= 0 ?school_position(now_ms()): -1
+	current  := position >= 0 ?school_bar(position): -1
+
+	for i in 0..<count {
+		left  := x + i % columns * w / columns
+		width := w / columns
+		y     := top + i / columns * height
+		rect(left, y, 1, height - 8, 0, 0x957e68)
+		if i % columns == columns - 1 || i == count - 1 { rect(left + width - 1, y, 1, height - 8, 0, 0x957e68) }
+		symbol := course.symbol_text(school.score.symbols[i], school_shift())
+		size   := rows == 1 ?25: 22
+
+		for size > 14 && serif_width(symbol, size) > width - 14 { size -= 1 }
+
+		wide := serif_width(symbol, size)
+		engrave(left + (width - wide) / 2, y + (height - 8 - size) / 2 - 3, size, i == current ?wine: ink, symbol)
+		if i == current { pen_stroke(left + (width - wide) / 2, y + height - 12, wide, true) }
+	}
+
+	notes := ""
+
+	for note in school.score.palette[:school.score.palette_count] {
+		name := school_pitch_name(course.transpose(note, school_shift()))
+		notes = notes == "" ?name: fmt.temp("{}  ·  {}", notes, name)
+	}
+
+	label(x, 286, 14, green, notes)
+}
+
+school_contents :: proc(w: int) {
+	count := course.lesson_count()
+	total := course.exercise_count()
+	inscription(48, 73, 27, 0xe6b464, i18n.tr("Jazz piano, step by step"), .Brass, face = serif)
+	done   := school_total()
+	status := fmt.temp(i18n.tr("{} of {} exercises"), done, total)
+	wide   := int(font.text_width(&surface.fonts, surface.face, 15, status))
+	inscription(w - 60 - wide, 80, 15, champagne, status, .Champagne)
+
+	rows   := count / LESSON_COLUMNS
+	left   := 44
+	gutter := 122
+	area   := w - 2 * left - gutter
+	height := (SHEET_BOTTOM - 8 - 126) / rows
+
+	for part, row in course.PARTS { engrave(left + 4, 126 + row * height + height / 2 - 18, 19, wine, i18n.tr(part)) }
+
+	for i in 0..<count {
+		lesson := course.lesson(i)
+		x      := left + gutter + i % LESSON_COLUMNS * area / LESSON_COLUMNS
+		y      := 126 + i / LESSON_COLUMNS * height
+		width  := area / LESSON_COLUMNS - 8
+		tall   := height - 8
+		hot    := !dial_blocked() && inside(x, y, width, tall)
+		shadow(x + 1, y + 2, width, tall, 4, 3, 0x46250440)
+		rect(x, y, width, tall, 4, hot ?0xa57940: 0xcbb594)
+		rect(x + 1, y + 1, width - 2, tall - 2, 3, hot ?0xfffaec: 0xf8efd9)
+		engrave(x + 9, y + 3, 27, 0xb08d57, fmt.temp("{}", i + 1))
+		fit_engraving(x + 38, y + 7, width - 44, 19, hot ?wine: ink, i18n.tr(lesson.title))
+
+		for exercise in 0..<len(lesson.exercises) {
+			mark := x + 38 + exercise * 15
+			rect(mark, y + tall - 17, 10, 10, 5, 0xa58f70)
+			rect(mark + 1, y + tall - 16, 8, 8, 4, school_is_done(i, exercise) ?green: 0xf1e4c8)
+		}
+
+		region(x, y, width, tall, .School_Card, i)
+	}
+}

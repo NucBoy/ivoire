@@ -37,8 +37,13 @@ toolbar :: proc(w: int) {
 		sustain_switch(right + 80, y + 16)
 	} else {
 		feedback_panel(mid, y + 12)
-		switch_plate(right, y + 8, right_width, p.in_french ?"MAINS": "HANDS")
-		hand_selection(right + 13, y + 28)
+		if p.course {
+			switch_plate(right, y + 8, right_width, i18n.tr("LESSON"))
+			school_controls(right + 13, y + 28)
+		} else {
+			switch_plate(right, y + 8, right_width, p.in_french ?"MAINS": "HANDS")
+			hand_selection(right + 13, y + 28)
+		}
 	}
 }
 

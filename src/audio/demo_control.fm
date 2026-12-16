@@ -1,12 +1,14 @@
 #module audio
 
 #import "demo"
+#import "../jazz"
 #import "../midi"
 #import "std:threads"
 
 Demo_Request :: demo.Request
 Demo_Step :: demo.Step
 Demo_Hand :: demo.Hand
+Demo_Phrase :: jazz.Phrase
 
 Demo_Position :: struct {
 	generation: u64,

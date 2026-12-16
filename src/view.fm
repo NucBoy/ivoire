@@ -68,10 +68,10 @@ header :: proc(w: int) {
 	}
 	draw.image(&surface.drawing, wordmark, box(center - 88, 12, 176, 40))
 	header_plate(19, HEADER_PORTS_RIGHT - 19)
-	header_switch(24, 103, i18n.tr("Free Play"), .Free, p.free)
-	header_switch(128, 123, i18n.tr("Workshop"), .Guide, !p.free)
-	slotted_pin(258, 32)
-	header_switch(265, 100, "MIDI / OSC", .Ports)
+	header_switch(24, 82, i18n.tr("Free Play"), .Free, p.free)
+	header_switch(107, 84, i18n.tr("Workshop"), .Guide, !p.free && !p.course)
+	header_switch(192, 80, i18n.tr("Lessons"), .Course, p.course)
+	header_switch(275, 90, "MIDI / OSC", .Ports)
 	recording := p.mode == .Record
 	record_x  := w - HEADER_RECORD_INSET
 	header_plate(record_x - 27, 287)
@@ -180,36 +180,41 @@ hand_selection :: proc(x, y: int) {
 	}
 }
 
-page_clip :: proc(x: int) {
-	shadow(x + 1, 258, 8, 39, 4, 5, 0x3916028a)
-	shade(x - 1, 254, 8, 44, 4, 0x946538ff, 0x452a15ff)
-	shade(x, 255, 6, 40, 3, 0xe7bd70ff, 0x805122ff, true)
-	shade(x + 1, 256, 2, 38, 1, 0xffefb8ff, 0xe9b864ff)
-	shade(x, 256, 6, 38, 2, 0x5f230000, 0x562b0099)
-	slotted_pin(x + 3, 293)
+page_clip :: proc(x: int, drop: int = 0) {
+	shadow(x + 1, 258 + drop, 8, 39, 4, 5, 0x3916028a)
+	shade(x - 1, 254 + drop, 8, 44, 4, 0x946538ff, 0x452a15ff)
+	shade(x, 255 + drop, 6, 40, 3, 0xe7bd70ff, 0x805122ff, true)
+	shade(x + 1, 256 + drop, 2, 38, 1, 0xffefb8ff, 0xe9b864ff)
+	shade(x, 256 + drop, 6, 38, 2, 0x5f230000, 0x562b0099)
+	slotted_pin(x + 3, 293 + drop)
 }
 
-workshop :: proc(w: int, c: jazz.Chord) {
-	rect(20, 61, w - 40, 242, 3, 0x190d07)
-	shade(21, 62, w - 42, 239, 2, 0x7b5631ff, 0xd6ac70ff)
-	brushed(22, 116, w - 44, 183, 0xbfb5acff)
-	shadow(28, 120, w - 55, 176, 3, 6, 0x080502dc)
-	rect(28, 118, w - 56, 180, 2, 0xab9273)
-	rect(29, 117, w - 58, 180, 2, 0xe2d1af)
-	paper_sheet(30, 117, w - 60, 178, 2)
+// The workshop and the lessons share one brass frame and one sheet of paper.
+score_frame :: proc(w: int, drop: int = 0) {
+	rect(20, 61, w - 40, 242 + drop, 3, 0x190d07)
+	shade(21, 62, w - 42, 239 + drop, 2, 0x7b5631ff, 0xd6ac70ff)
+	brushed(22, 116, w - 44, 183 + drop, 0xbfb5acff)
+	shadow(28, 120, w - 55, 176 + drop, 3, 6, 0x080502dc)
+	rect(28, 118, w - 56, 180 + drop, 2, 0xab9273)
+	rect(29, 117, w - 58, 180 + drop, 2, 0xe2d1af)
+	paper_sheet(30, 117, w - 60, 178 + drop, 2)
 	shade(30, 117, w - 60, 15, 0, 0x341e0940, 0x341e0900)
-	shade(31, 118, 22, 175, 0, 0xfff8e473, 0xfff8e400, true)
-	shade(w - 68, 118, 36, 175, 0, 0x80552700, 0x80552722, true)
-	shade(31, 287, w - 62, 8, 1, 0xfff8e900, 0xfffcf4b0)
-	page_clip(31)
-	page_clip(w - 37)
-	shade(21, 300, w - 42, 3, 0, 0x6a4621ff, 0x130905ff)
+	shade(31, 118, 22, 175 + drop, 0, 0xfff8e473, 0xfff8e400, true)
+	shade(w - 68, 118, 36, 175 + drop, 0, 0x80552700, 0x80552722, true)
+	shade(31, 287 + drop, w - 62, 8, 1, 0xfff8e900, 0xfffcf4b0)
+	page_clip(31, drop)
+	page_clip(w - 37, drop)
+	shade(21, 300 + drop, w - 42, 3, 0, 0x6a4621ff, 0x130905ff)
 	shade(21, 62, w - 42, 55, 2, 0x58493bff, 0x241e1aff)
 	brushed(22, 63, w - 44, 51, 0xe3e1dcff)
 	shade(23, 64, w - 46, 2, 0, 0x8e7962bb, 0x3f352b00)
 	shade(21, 114, w - 42, 3, 0, 0xb69460ff, 0x402912ff)
 	slotted_pin(31, 89)
 	slotted_pin(w - 31, 89)
+}
+
+workshop :: proc(w: int, c: jazz.Chord) {
+	score_frame(w)
 	button(43, 72, 125, i18n.tr("Songbook"), .Menu)
 	rail_divider(179, 66)
 	name       := song(p.lesson)
@@ -364,7 +369,8 @@ frame :: proc(width, height: int) {
 	cabinet(w, h)
 	header(w)
 	c := target()
-	if !p.free { workshop(w, c) }
+	if p.course { school_page(w) }
+	else if !p.free { workshop(w, c) }
 	toolbar(w)
 	paint_keys(c)
 	status := ""

@@ -47,6 +47,22 @@ In **Both hands**, hold the amber chord while you play the green notes one at a 
 Release all keys to advance. The melody follows transposition.
 For imported chord charts, Ivoire generates a study. The chart does not contain the original melody.
 
+### Follow the lessons
+
+Select **Lessons**. Twelve lessons go from the first interval to altered chords, with 64 exercises.
+Start anywhere. Select **Continue the course** to open the first exercise you have not completed.
+Select **Listen** to hear the exercise. Use **−** and **+** to move it to another key.
+
+- **Play.** Follow the amber keys. Keep the common notes down between two chords. With a mouse, click the notes one by one.
+- **Echo.** Listen, then play the phrase by ear. After two mistakes, the next key lights up. **Hint** shows every note.
+- **Listen and answer.** Press **1**, **2** or **3**, or click the answer.
+- **Rhythm.** Select **Start the band**. Let one bar go by, then play on the marks. Ivoire says if you are early or late.
+- **Improvise.** Select **Start the band**. Green keys belong to the scale. Amber keys are the third and seventh of the current chord.
+
+Press **Enter** to move on after a completed exercise. Ivoire remembers your progress on this computer.
+
+### Set the sound and tempo
+
 Drag **Volume** or **Tempo** up or right to increase its value. Drag down or left to decrease it.
 Turn the mouse wheel over either dial to adjust it.
 

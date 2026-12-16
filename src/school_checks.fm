@@ -1,0 +1,393 @@
+#module main
+
+#import "audio"
+#import "course"
+fmt :: #import "std:format"
+#import "std:os"
+#import "trame:config"
+#import "trame:i18n"
+
+// Name the check that failed.
+failed :: proc(location := #caller_location) -> bool {
+	_ = os.write_standard_error(fmt.temp("Lesson check at line {}.\n", location.line))
+	return false
+}
+
+// Play a written note from a separate source, as a MIDI keyboard would.
+school_press :: proc(note: int) {
+	p.external[note] = 1
+	refresh(note, 90)
+}
+
+school_lift :: proc(note: int) {
+	p.external[note] = 0
+	refresh(note, 0)
+}
+
+school_play_cell :: proc(index: int) {
+	cell, shift := school.score.cells[index], school_shift()
+
+	for note in cell.notes[:cell.count] { school_press(note.pitch + shift) }
+
+	for note in cell.notes[:cell.count] { school_lift(note.pitch + shift) }
+}
+
+test_school :: proc() -> bool {
+	before, before_school := p, school
+	defer {
+		halt()
+		school = before_school
+		config.set_string(&settings.prefs, PROGRESS_PREF, "")
+		p = before
+	}
+	school = {}
+	activate(.Free, 0)
+	p.tempo, p.suggested_tempo = 137, false
+	activate(.Course, 0)
+	if !p.course || p.free || school.open || workshop_meter() != 4 do return failed()
+
+	// Every exercise must be playable from its score alone, in several keys.
+	for shift in ([3]int { 0, 5, -6 }) {
+		for lesson in 0..<course.lesson_count() {
+			for exercise in 0..<len(course.lesson(lesson).exercises) {
+				school_open(lesson, exercise)
+				entry := school_exercise()
+				if entry.kind != .Play && entry.kind != .Echo do continue
+				school.shift = shift
+				halt()
+
+				for cell in 0..<school.score.count {
+					if school.solved || school.cell != cell do return failed()
+					school_play_cell(cell)
+				}
+
+				if !school.solved || !school_is_done(lesson, exercise) do return failed()
+			}
+		}
+	}
+
+	if !test_school_mistakes() || !test_school_quiz() || !test_school_rhythm() || !test_school_improvisation() { return failed() }
+
+	if !test_school_sound() do return failed()
+
+	// Progress survives a restart, whatever the order of the lessons.
+	saved := config.string_of(&settings.prefs, PROGRESS_PREF)
+	done  := school.done
+	if saved == "" || school_write_progress() != saved do return failed()
+	school_read_progress("")
+	if school_total() != 0 do return failed()
+	school_read_progress("unknown=3;swing=x;intervals=255;blues-scale=5")
+	if school_done_count(0) != 6 || school_done_count(1) != 0 || school_done_count(7) != 2 do return failed()
+	school_read_progress(saved)
+	if school.done != done do return failed()
+
+	if !test_school_texts() do return failed()
+	activate(.Guide, 0)
+	return !p.course && !p.free && p.tempo == 137 && !p.suggested_tempo
+}
+
+test_school_mistakes :: proc() -> bool {
+	// A wrong note stays red until release and does not move the exercise.
+	school_open(0, 0)
+	school_press(61)
+	if p.outside != 1 || school.cell != 0 || school.misses != 1 do return failed()
+	school_lift(61)
+	if p.outside != 0 do return failed()
+
+	// Legato: the next note can start before the last one ends.
+	school_press(60)
+	school_press(64)
+	if school.cell != 2 do return failed()
+	school_lift(60)
+	school_lift(64)
+
+	// An echo hides its notes, then helps after two mistakes.
+	school_open(0, 5)
+	if p.mode != .Example || school_light(60) != .Target do return failed()
+	school_play_cell(0)
+	if school.cell != 1 || school_light(64) != .None do return failed()
+
+	for _ in 0..<2 {
+		school_press(61)
+		school_lift(61)
+	}
+
+	if school_light(64) != .Target do return failed()
+
+	// The same chord needs a new attack. Common notes can stay down.
+	school_open(6, 1)
+	school_play_cell(0)
+	if school.cell != 1 do return failed()
+	school_release()
+	if school.cell != 1 do return failed()
+	school_open(3, 1)
+	notes := [62, 65, 69, 72]
+
+	for note in notes { school_press(note) }
+
+	if school.cell != 1 do return failed()
+	school_lift(69)
+	school_lift(72)
+	school_press(67)
+	school_press(71)
+	if school.cell != 2 || p.outside != 0 do return failed()
+	clear_notes()
+
+	// One mouse can build a chord note by note.
+	school_open(0, 1)
+
+	for note in ([2]int { 60, 67 }) {
+		p.mouse = note
+		refresh(note, 90)
+		p.mouse = 0
+		refresh(note, 0)
+	}
+
+	return school.cell == 1
+}
+
+test_school_quiz :: proc() -> bool {
+	school_open(0, 4)
+	if p.mode != .Example || school.answer != -1 do return failed()
+	wrong := (school.choice + 1) % school.score.count
+	_      = school_key(2 + wrong)
+	if school.answer != wrong || school.hits != 0 || school.next_at == 0 do return failed()
+	halt()
+	school_tick(school.next_at)
+	if school.answer != -1 do return failed()
+
+	for _ in 0..<school_exercise().goal {
+		if school.solved do return failed()
+		activate(.School_Answer, school.choice)
+		if !school.solved { halt(); school_tick(school.next_at) }
+	}
+
+	return school.solved && school.hits == school_exercise().goal
+}
+
+test_school_rhythm :: proc() -> bool {
+	school_open(1, 2)
+	activate(.Sequence, 0)
+	if !school_running() do return failed()
+	beat_ms := 60000 / p.tempo
+	score   := school.score
+
+	// Advance the audible clock by hand and play each onset a little early or late.
+	for bar in 0..<3 {
+		for beat in 0..<4 {
+			at := (bar * 4 + beat) * beat_ms
+			school_beat(bar * 4 + beat, at)
+
+			for onset in score.onsets[:score.onset_count] {
+				if bar == 0 || onset / course.QUARTER != beat do continue
+				school_strike(60, at + onset % course.QUARTER * beat_ms / course.QUARTER + (bar == 1 ?30: 0))
+			}
+		}
+	}
+
+	if !school.solved || school.hits != 12 || abs(school.last_error) > 10 do return failed()
+
+	// Straight eighths are not swung ones.
+	activate(.Sequence, 0)
+	school_restart()
+	activate(.Sequence, 0)
+
+	for beat in 0..=4 { school_beat(beat, beat * beat_ms) }
+
+	school_strike(60, 4 * beat_ms)
+	if school.hits != 1 do return failed()
+	school_strike(60, 4 * beat_ms + beat_ms / 2)
+	if school.hits != 0 || school.last_error > -TIMING_WINDOW_MS do return failed()
+
+	// Silence costs points but never goes below zero. A key does not stop the band.
+	school_beat(8, 8 * beat_ms)
+	school_tick(8 * beat_ms)
+	if school.hits != 0 do return failed()
+	key(30, true)
+	key(30, false)
+	if !school_running() do return failed()
+	halt()
+	return p.mode == .Idle
+}
+
+test_school_improvisation :: proc() -> bool {
+	school_open(9, 4)
+	school_press(60)
+	school_lift(60)
+	if school.hits != 0 do return failed()
+	activate(.Sequence, 0)
+	school_beat(0, 0)
+	// F is the third of D minor. D is only its root.
+	school_improvise(62, 0)
+	if school.hits != 0 do return failed()
+	school_improvise(65, 0)
+	school_improvise(65, 100)
+	if school.hits != 1 || school.targets != 1 do return failed()
+	school_improvise(61, 100)
+	if school.outside != 1 || p.matched do return failed()
+	school_beat(4, 1000)
+	school_improvise(71, 1000)
+	if school.hits != 2 do return failed()
+	halt()
+	return true
+}
+
+// The audio worker must receive playable notes in every key.
+test_school_sound :: proc() -> bool {
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			school_open(lesson, exercise)
+			halt()
+
+			for shift in -6..=5 {
+				school.shift = shift
+				request     := audio.Demo_Request {lesson = school_request_id(), shift = school_shift()}
+
+				for step in 0..<school_example_count() {
+					if !playable(school_example(&request, step)) do return failed()
+				}
+
+				for step in 0..<school.score.bar_count * 4 {
+					if !playable(school_backing(&request, step)) do return failed()
+				}
+			}
+		}
+	}
+
+	return true
+}
+
+playable :: proc(step: audio.Demo_Step) -> bool {
+	sounds := false
+
+	for note in step.harmony {
+		if note != 0 && (note < 28 || note > 96) do return false
+		if note != 0 { sounds = true }
+	}
+
+	for note in step.phrase.notes {
+		if note != 0 && (note < 48 || note > 96) do return false
+		if note != 0 { sounds = true }
+	}
+
+	return sounds && step.quarters > 0
+}
+
+// Each English text has a French version, and each page fits its column.
+test_school_texts :: proc() -> bool {
+	french := p.in_french
+	if !french { activate(.Language, 0) }
+	ok := true
+	missing :: proc(text: string) -> bool {
+		if text == "" || i18n.tr(text) != text do return false
+		_ = os.write_standard_error("Missing French text: ")
+		_ = os.write_standard_error(text)
+		_ = os.write_standard_error("\n")
+		return true
+	}
+
+	for part in course.PARTS { if missing(part) do ok = false }
+
+	for lesson in 0..<course.lesson_count() {
+		entry := course.lesson(lesson)
+		if missing(entry.title) || missing(entry.listen) do ok = false
+
+		for exercise in entry.exercises {
+			if missing(exercise.title) || missing(exercise.text) do ok = false
+			if exercise.kind != .Quiz do continue
+			score := course.read_score(exercise)
+
+			for cell in score.cells[:score.count] { if missing(cell.symbol) do ok = false }
+		}
+	}
+
+	for _ in 0..<2 {
+		for lesson in 0..<course.lesson_count() {
+			title := i18n.tr(course.lesson(lesson).title)
+			if serif_width(title, 14) > (MINIMUM_SIZE.x - 88 - 122) / LESSON_COLUMNS - 52 {
+				_  = os.write_standard_error(fmt.temp("This title is too long for its card: {}\n", title))
+				ok = false
+			}
+
+			for exercise in course.lesson(lesson).exercises {
+				if school_text_lines(i18n.tr(exercise.text)) > 6 {
+					_  = os.write_standard_error("This text is too long for the lesson page: ")
+					_  = os.write_standard_error(i18n.tr(exercise.text))
+					_  = os.write_standard_error("\n")
+					ok = false
+				}
+			}
+		}
+
+		activate(.Language, 0)
+	}
+
+	if !french { activate(.Language, 0) }
+	return ok
+}
+
+school_text_lines :: proc(text: string) -> int {
+	width := (MINIMUM_SIZE.x - 96) * 43 / 100 - 22
+	return paragraph(-4000, 0, width, 18, 1, ink, text)
+}
+
+render_school :: proc() -> bool {
+	layout := layout_for(MINIMUM_SIZE)
+	activate(.Course, 0)
+	defer activate(.Guide, 0)
+	school.open = false
+	render_piano(MINIMUM_SIZE, layout, false)
+
+	// Draw each kind once. The text checks cover the other pages.
+	drawn: bit_set[course.Kind]
+
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			kind := course.exercise(lesson, exercise).kind
+			if kind in drawn do continue
+			drawn += {kind}
+			school_open(lesson, exercise)
+			render_piano(MINIMUM_SIZE, layout, false)
+		}
+	}
+
+	if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) != "1" do return true
+	shots := [6]School_Shot {
+		{"build/school-play.png", 3, 1, 0}, {"build/school-echo.png", 7, 2, 0}, {"build/school-quiz.png", 2, 4, 0},
+		{"build/school-rhythm.png", 5, 3, 0}, {"build/school-blues.png", 7, 5, 0}, {"build/school-line.png", 10, 3, 3},
+	}
+	activate(.Language, 0)
+	defer activate(.Language, 0)
+	school_read_progress("intervals=63;swing=31;sevenths=7;two-five-one=1")
+	school.open = false
+	if !render_offscreen("build/school-contents.png", { 1200, 825 }, 1.25) do return failed()
+
+	for shot in shots {
+		school_open(shot.lesson, shot.exercise)
+		halt()
+		school.shift = shot.shift
+		kind        := school_exercise().kind
+		if kind == .Play || kind == .Echo { school_play_cell(0) }
+		if kind == .Quiz { school_answer(school.choice); halt() }
+		if kind == .Rhythm || kind == .Improvise {
+			activate(.Sequence, 0)
+			school_beat(0, now_ms())
+			school_beat(5, now_ms() - 200)
+			school.hits, school.targets = 9, 2
+		}
+		if !render_offscreen(shot.path, { 1200, 825 }, 1.25) do return failed()
+	}
+
+	school_open(0, 0)
+
+	for cell in 0..<school.score.count { school_play_cell(cell) }
+
+	if !render_offscreen("build/school-complete.png", WINDOW_SIZE) do return failed()
+	school_read_progress("")
+	return true
+}
+
+School_Shot :: struct {
+	path: string,
+	lesson, exercise, shift: int,
+}

@@ -1,5 +1,6 @@
 #module main
 
+#import "course"
 #import "jazz"
 #import "library"
 #import "osc"
@@ -11,7 +12,7 @@ Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Close,
 	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
-	Review,
+	Review, Course, School, School_Card, School_Step, School_Answer,
 }
 Hit :: struct {
 	x, y, w, h: int,
@@ -46,7 +47,18 @@ activate :: proc(a: Action, v: int) {
 		config.set_string(&settings.prefs, prefs_page.LANGUAGE_PREF, p.in_french ?"en": "fr")
 	case .Keyboard:
 		config.set_bool(&settings.prefs, AZERTY_PREF, !p.azerty)
+	case .Course: school_enter()
+	case .School: school_action(School_Action(v))
+	case .School_Card:
+		first := 0
+
+		for first < len(course.lesson(v).exercises) && school_is_done(v, first) { first += 1 }
+
+		school_open(v, first == len(course.lesson(v).exercises) ?0: first)
+	case .School_Step: school_open(school.lesson, v)
+	case .School_Answer: school_answer(v)
 	case .Free, .Guide:
+		school_leave()
 		halt()
 		p.free   = a == .Free
 		p.octave = 0
@@ -84,6 +96,7 @@ activate :: proc(a: Action, v: int) {
 		book.cursor = max(0, book_position(p.lesson))
 		book.reveal = true
 	case .Lesson:
+		school_leave()
 		halt()
 		cancel_search_input()
 		category_menu = {}
@@ -95,6 +108,7 @@ activate :: proc(a: Action, v: int) {
 		p.shift = 0
 		update_metronome()
 	case .Shift:
+		if p.course { school_transpose(v); return }
 		halt()
 		p.shift = (p.shift + v + 18) % 12 - 6
 	case .Tempo:

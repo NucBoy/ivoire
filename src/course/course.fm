@@ -1,0 +1,307 @@
+#module course
+
+#import "std:strings"
+fmt :: #import "std:format"
+
+// A quarter note has twelve ticks, so a swung offbeat falls on the eighth one.
+QUARTER :: 12
+BAR :: 4 * QUARTER
+SWING :: 8
+CELLS :: 16
+VOICES :: 4
+
+Kind :: enum { Play, Echo, Quiz, Rhythm, Improvise }
+Pace :: enum { Quarter, Swing, Half, Whole }
+
+// The score syntax keeps each exercise readable: `Dm7: D4 F4 A4 C5 | G7: D4 F4 G4 B4`.
+Exercise :: struct {
+	kind:    Kind,
+	title:   string,
+	text:    string,
+	score:   string,
+	pace:    Pace,
+	backing: string, // One chord symbol per bar.
+	palette: string, // Suggested notes for an improvisation.
+	rhythm:  string, // Beats from 1 to 4. A plus sign marks the swung offbeat.
+	goal:    int,
+	tempo:   int,
+	// Keep the written bass, count only guide tones on a change, or silence the chords.
+	bass, targets, solo: bool,
+}
+
+Lesson :: struct {
+	slug, title, listen: string,
+	exercises: []Exercise,
+}
+
+Note :: struct {
+	pitch: int,
+	step:  int, // Staff position counted from middle C.
+}
+
+Cell :: struct {
+	symbol:   string,
+	notes:    [VOICES]Note,
+	count:    int,
+	duration: int,
+}
+
+Harmony :: struct {
+	root:      Note,
+	intervals: [4]int,
+	ninth:     int,
+}
+
+Score :: struct {
+	cells:     [CELLS]Cell,
+	count:     int,
+	bars:      [CELLS]Harmony,
+	symbols:   [CELLS]string,
+	bar_count: int,
+	palette:   [12]Note,
+	palette_count: int,
+	onsets:        [8]int,
+	onset_count:   int,
+	low: int,
+}
+
+@(private)
+NATURAL :: [0, 2, 4, 5, 7, 9, 11]
+@(private)
+LETTERS :: "CDEFGAB"
+// Diatonic steps of each key above C. F sharp avoids double flats on the sixth degree.
+@(private)
+KEY_STEPS :: [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6]
+
+lesson_count :: proc() -> int { return len(LESSONS) }
+
+lesson :: proc(index: int) -> Lesson {
+	if index < 0 || index >= len(LESSONS) do return {}
+	return LESSONS[index]
+}
+
+exercise :: proc(lesson_index, index: int) -> Exercise {
+	entry := lesson(lesson_index)
+	if index < 0 || index >= len(entry.exercises) do return {}
+	return entry.exercises[index]
+}
+
+exercise_count :: proc() -> int {
+	total := 0
+
+	for entry in LESSONS { total += len(entry.exercises) }
+
+	return total
+}
+
+@(private)
+read_root :: proc(text: string) -> (note: Note, length: int) {
+	if text == "" do return
+	letter := strings.index_byte(LETTERS, text[0])
+	if letter < 0 do return
+	note   = {NATURAL[letter], letter}
+	length = 1
+
+	for length < len(text) && (text[length] == 'b' || text[length] == '#') {
+		note.pitch += text[length] == 'b' ? - 1: 1
+		length     += 1
+	}
+
+	return
+}
+
+// Read scientific pitch, where C4 is middle C.
+read_note :: proc(text: string) -> (note: Note, ok: bool) {
+	root, length := read_root(text)
+	if length == 0 || length >= len(text) do return
+	octave := int(text[length]) - '0'
+	if octave < 0 || octave > 8 || length + 1 != len(text) do return
+	return {root.pitch + (octave + 1) * 12, root.step + (octave - 4) * 7}, true
+}
+
+read_harmony :: proc(symbol: string) -> Harmony {
+	root, length := read_root(symbol)
+	suffix       := symbol[length:]
+	result       := Harmony {root, {0, 4, 7, 10}, 2}
+	if strings.has_prefix(suffix, "maj") { result.intervals = { 0, 4, 7, 11 } }
+	else if strings.has_prefix(suffix, "m7b5") { result.intervals = { 0, 3, 6, 10 }; result.ninth = 0 }
+	else if strings.has_prefix(suffix, "m") { result.intervals = { 0, 3, 7, 10 } }
+	if strings.contains(suffix, "(b9)") { result.ninth = 1 }
+	return result
+}
+
+@(private)
+next_word :: proc(rest: ^string) -> string {
+	text := strings.trim_space(rest^)
+	if text == "" { rest^ = ""; return "" }
+	end := strings.index_byte(text, ' ')
+	if end < 0 { rest^ = ""; return text }
+	rest^ = text[end + 1:]
+	return text[:end]
+}
+
+read_score :: proc(entry: Exercise) -> Score {
+	result: Score
+	result.low = 128
+	rest      := entry.score
+
+	for rest != "" && result.count < CELLS {
+		end  := strings.index_byte(rest, '|')
+		part := end < 0 ?rest: rest[:end]
+		rest  = end < 0 ?"": rest[end + 1:]
+		cell: Cell
+		if colon := strings.index_byte(part, ':'); colon >= 0 {
+			cell.symbol = strings.trim_space(part[:colon])
+			part        = part[colon + 1:]
+		}
+
+		for word := next_word(&part); word != ""; word = next_word(&part) {
+			note, ok := read_note(word)
+			if !ok || cell.count == VOICES do return {}
+			cell.notes[cell.count] = note
+			cell.count += 1
+			result.low  = min(result.low, note.pitch)
+		}
+
+		switch entry.pace {
+		case .Quarter: cell.duration = QUARTER
+		case .Swing: cell.duration = result.count % 2 == 0 ?SWING: QUARTER - SWING
+		case .Half: cell.duration = 2 * QUARTER
+		case .Whole: cell.duration = BAR
+		}
+		result.cells[result.count] = cell
+		result.count += 1
+	}
+
+	rest = entry.backing
+
+	for word := next_word(&rest); word != "" && result.bar_count < CELLS; word = next_word(&rest) {
+		result.bars[result.bar_count]    = read_harmony(word)
+		result.symbols[result.bar_count] = word
+		result.bar_count += 1
+	}
+
+	rest = entry.palette
+
+	for word := next_word(&rest); word != "" && result.palette_count < 12; word = next_word(&rest) {
+		note, length := read_root(word)
+		if length == 0 do return {}
+		result.palette[result.palette_count] = {note.pitch + 60, note.step}
+		result.palette_count += 1
+	}
+
+	rest = entry.rhythm
+
+	for word := next_word(&rest); word != "" && result.onset_count < 8; word = next_word(&rest) {
+		onset := (int(word[0]) - '1') * QUARTER
+		if len(word) > 1 { onset += SWING }
+		result.onsets[result.onset_count] = onset
+		result.onset_count += 1
+	}
+
+	return result
+}
+
+transpose :: proc(note: Note, shift: int) -> Note {
+	octave := shift >= 0 ?shift / 12: -((11 - shift) / 12)
+	return {note.pitch + shift, note.step + KEY_STEPS[shift - octave * 12] + octave * 7}
+}
+
+// Keep the whole exercise on the visible keyboard after a transposition.
+fit_shift :: proc(score: Score, shift, low: int) -> int {
+	return score.low + shift < low ?shift + 12: shift
+}
+
+// The staff position and the pitch leave one possible accidental.
+spell :: proc(note: Note) -> (letter: int, alteration: int) {
+	letter     = (note.step % 7 + 7) % 7
+	octave    := (note.step - letter) / 7
+	alteration = note.pitch - 60 - octave * 12 - NATURAL[letter]
+	return
+}
+
+symbol_text :: proc(symbol: string, shift: int) -> string {
+	root, length := read_root(symbol)
+	if length == 0 do return symbol
+	signs :: [5]string {"bb", "b", "", "#", "##"}
+	letter, alteration := spell(transpose({root.pitch + 60, root.step}, shift))
+	if abs(alteration) > 2 do return symbol
+	suffix := symbol[length:]
+	if slash := strings.index_byte(suffix, '/'); slash >= 0 {
+		return fmt.temp("{}{}{}/{}", LETTERS[letter:letter + 1], signs[alteration + 2], suffix[:slash], symbol_text(suffix[slash + 1:], shift))
+	}
+	return fmt.temp("{}{}{}", LETTERS[letter:letter + 1], signs[alteration + 2], suffix)
+}
+
+in_palette :: proc(score: ^Score, note, shift: int) -> bool {
+	for entry in score.palette[:score.palette_count] {
+		if (entry.pitch + shift - note) % 12 == 0 do return true
+	}
+
+	return false
+}
+
+// The third and the seventh tell the listener which chord is sounding.
+is_guide_tone :: proc(harmony: Harmony, note, shift: int) -> bool {
+	interval := ((note - harmony.root.pitch - shift) % 12 + 12) % 12
+	return interval == harmony.intervals[1] || interval == harmony.intervals[3]
+}
+
+is_chord_tone :: proc(harmony: Harmony, note, shift: int) -> bool {
+	interval := ((note - harmony.root.pitch - shift) % 12 + 12) % 12
+
+	for expected in harmony.intervals { if expected == interval do return true }
+
+	return false
+}
+
+// Walk through the chord, then lean a half step into the next root.
+walking_bass :: proc(score: ^Score, beat, shift: int) -> int {
+	bar  := beat / 4 % score.bar_count
+	now  := score.bars[bar]
+	next := score.bars[(bar + 1) % score.bar_count]
+	root := 36 + ((now.root.pitch + shift) % 12 + 12) % 12
+	step := beat % 4
+	if step < 3 do return root + now.intervals[step]
+	arrival := 36 + ((next.root.pitch + shift) % 12 + 12) % 12
+	if arrival == root { return root + (now.intervals[3] == 11 ?9: 10) }
+	return arrival > root + now.intervals[2] ?arrival - 1: arrival + 1
+}
+
+// Leave the root to the bass. Keep the chord below the player's hand.
+comping :: proc(harmony: Harmony, shift: int) -> [3]int {
+	root   := ((harmony.root.pitch + shift) % 12 + 12) % 12
+	voices := [3]int {harmony.intervals[1], harmony.intervals[3], harmony.ninth}
+	result: [3]int
+
+	for interval, i in voices { result[i] = 52 + (root + interval + 8) % 12 }
+
+	return result
+}
+
+Verdict :: enum { Waiting, Correct, Wrong }
+
+// Accept any octave. A written bass must stay below the other voices.
+judge_chord :: proc(cell: Cell, held: [128]bool, shift: int, bass: bool) -> Verdict {
+	wanted, sounding: [12]bool
+
+	for note in cell.notes[:cell.count] { wanted[(note.pitch + shift) % 12] = true }
+
+	lowest := -1
+
+	for down, pitch in held {
+		if !down do continue
+		if !wanted[pitch % 12] do return .Wrong
+		if lowest < 0 { lowest = pitch }
+		sounding[pitch % 12] = true
+	}
+
+	if wanted != sounding do return .Waiting
+	if bass && lowest % 12 != (cell.notes[0].pitch + shift) % 12 do return .Waiting
+	return .Correct
+}
+
+onset_time :: proc(score: ^Score, index: int) -> int {
+	// The first bar is a count-in.
+	return BAR * (1 + index / score.onset_count) + score.onsets[index % score.onset_count]
+}

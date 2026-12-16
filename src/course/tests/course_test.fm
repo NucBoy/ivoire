@@ -1,0 +1,124 @@
+#module course_test
+
+course :: #import ".."
+#import "std:testing"
+
+@(test)
+test_scores :: proc(t: ^testing.T) {
+	testing.expect_value(t, course.lesson_count(), 12)
+
+	for index in 0..<course.lesson_count() {
+		lesson := course.lesson(index)
+		testing.expect(t, len(lesson.exercises) >= 4 && len(lesson.exercises) <= 6, lesson.slug)
+
+		for entry in lesson.exercises {
+			score := course.read_score(entry)
+			testing.expect(t, entry.title != "" && entry.text != "" && entry.tempo > 0, entry.title)
+			if entry.kind != .Improvise { testing.expect(t, score.count > 0, entry.title) }
+			if entry.kind == .Improvise {
+				testing.expect(t, score.bar_count > 0 && score.palette_count > 0 && entry.goal > 0, entry.title)
+			}
+			if entry.kind == .Rhythm {
+				testing.expect(t, score.onset_count > 0 && score.bar_count % score.count == 0 && entry.goal > 0, entry.title)
+			}
+
+			for cell in score.cells[:score.count] {
+				testing.expect(t, cell.count > 0, entry.title)
+
+				for note in cell.notes[:cell.count] {
+					testing.expect(t, note.pitch >= 53 && note.pitch <= 76, entry.title)
+
+					for shift in -6..<6 {
+						fitted        := course.fit_shift(score, shift, 53)
+						moved         := course.transpose(note, fitted)
+						_, alteration := course.spell(moved)
+						testing.expect(t, abs(alteration) <= 2, entry.title)
+						testing.expect(t, moved.pitch >= 53 && moved.pitch <= 88, entry.title)
+					}
+				}
+			}
+		}
+	}
+}
+
+@(test)
+test_spelling :: proc(t: ^testing.T) {
+	note, ok := course.read_note("Cb5")
+	testing.expect(t, ok && note.pitch == 71 && note.step == 7, "C flat belongs to the upper octave")
+	_, ok = course.read_note("H4")
+	testing.expect(t, !ok, "unknown letter")
+	letter, alteration := course.spell(course.transpose({63, 2}, 2))
+	testing.expect(t, letter == 3 && alteration == 0, "a minor third above D is F")
+	letter, alteration = course.spell(course.transpose({64, 2}, -1))
+	testing.expect(t, letter == 1 && alteration == 1, "a major third above B is D sharp")
+	testing.expect_value(t, course.symbol_text("Dm7b5", 2), "Em7b5")
+	testing.expect_value(t, course.symbol_text("Cmaj7/E", -2), "Bbmaj7/D")
+	testing.expect_value(t, course.symbol_text("G7(b9)", 5), "C7(b9)")
+}
+
+@(test)
+test_voice_leading :: proc(t: ^testing.T) {
+	// The text promises that one finger moves between these chords.
+	colours := course.read_score(course.exercise(11, 0))
+	moved   := 0
+
+	for note, i in colours.cells[0].notes { if note.pitch != colours.cells[1].notes[i].pitch do moved += 1 }
+
+	testing.expect_value(t, moved, 1)
+	rootless := course.read_score(course.exercise(5, 2))
+	moved     = 0
+
+	for note, i in rootless.cells[0].notes { if note.pitch != rootless.cells[1].notes[i].pitch do moved += 1 }
+
+	testing.expect_value(t, moved, 1)
+
+	// Chord tones fall on every beat of the descending bebop scale.
+	line := course.read_score(course.exercise(10, 0))
+
+	for i in 0..<line.count {
+		if i % 2 == 0 {
+			testing.expect(t, course.is_chord_tone(course.read_harmony("G7"), line.cells[i].notes[0].pitch, 0), "strong beat")
+		}
+	}
+}
+
+@(test)
+test_judge :: proc(t: ^testing.T) {
+	score := course.read_score({score = "C4 E4 G4"})
+	held: [128]bool
+	held[64], held[67] = true, true
+	testing.expect_value(t, course.judge_chord(score.cells[0], held, 0, false), course.Verdict.Waiting)
+	held[72] = true
+	testing.expect_value(t, course.judge_chord(score.cells[0], held, 0, false), course.Verdict.Correct)
+	testing.expect_value(t, course.judge_chord(score.cells[0], held, 0, true), course.Verdict.Waiting)
+	held[60] = true
+	testing.expect_value(t, course.judge_chord(score.cells[0], held, 0, true), course.Verdict.Correct)
+	held[61] = true
+	testing.expect_value(t, course.judge_chord(score.cells[0], held, 0, false), course.Verdict.Wrong)
+}
+
+@(test)
+test_backing :: proc(t: ^testing.T) {
+	score := course.read_score({backing = "Dm7 G7 Cmaj7 Cmaj7", rhythm = "1 2+"})
+	testing.expect_value(t, score.bar_count, 4)
+	testing.expect_value(t, course.onset_time(&score, 0), 48)
+	testing.expect_value(t, course.onset_time(&score, 3), 96 + 20)
+
+	for shift in -6..<6 {
+		for beat in 0..<16 {
+			bass := course.walking_bass(&score, beat, shift)
+			testing.expect(t, bass >= 35 && bass <= 60, "bass range")
+			if beat % 4 == 3 && beat < 8 {
+				next := course.walking_bass(&score, beat + 1, shift)
+				testing.expect_value(t, abs(next - bass), 1)
+			}
+		}
+
+		for harmony in score.bars[:score.bar_count] {
+			for voice in course.comping(harmony, shift) {
+				testing.expect(t, course.is_chord_tone(harmony, voice, shift) || (voice - harmony.root.pitch - shift) % 12 == 2 ||
+					(voice - harmony.root.pitch - shift + 120) % 12 == 2, "voicing")
+			}
+		}
+	}
+}

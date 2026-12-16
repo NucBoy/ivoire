@@ -20,7 +20,7 @@ computer_pitch :: proc(code: int) -> int {
 			if code == expected do return LOWER_KEY_LOW + i
 		}
 	}
-	if !p.free && p.hand != .Left {
+	if !p.free && !p.course && p.hand != .Left {
 		line := melody(practice_step())
 
 		for expected, i in melody_codes {
@@ -40,7 +40,7 @@ computer_label :: proc(note: int, line: jazz.Melody) -> string {
 	index := note - 60 - p.octave * 12
 	if index >= 0 && index < len(letters) do return key_name(index)
 	if !p.free && note >= LOWER_KEY_LOW && note < 60 { return lower_letters[note - LOWER_KEY_LOW] }
-	if !p.free && p.hand != .Left {
+	if !p.free && !p.course && p.hand != .Left {
 		for pitch, i in line {
 			if pitch == note do return melody_letters[i]
 		}
@@ -52,7 +52,8 @@ names :: ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", 
 solfege :: ["Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"]
 
 pitch_name :: proc(note: int) -> string {
-	if !p.free && jazz.uses_sharps(p.lesson, p.shift) {
+	if p.course && school.open do return school_key_name(note)
+	if !p.free && !p.course && jazz.uses_sharps(p.lesson, p.shift) {
 		sharp_names :: [12]string {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"}
 		sharp_solfege :: [12]string {"Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"}
 		return p.in_french ?sharp_solfege[note % 12]: sharp_names[note % 12]
@@ -72,12 +73,15 @@ score_pitch_name :: proc(note, step: int) -> string {
 white_notes :: [5, 7, 9, 11, 12, 14, 16]
 KeyRect :: struct { x, y, w, h, pitch: int }
 
-key_top :: proc() -> int { return p.free ?195: 395 }
+// The lesson page holds more text than the score.
+COURSE_DROP :: 40
+
+key_top :: proc() -> int { return p.free ?195: p.course ?395 + COURSE_DROP: 395 }
 
 key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
 white_key_count :: proc() -> int {
-	return !p.free && jazz.is_piece(p.lesson) ?24: 21
+	return !p.free && !p.course && jazz.is_piece(p.lesson) ?24: 21
 }
 
 key_box :: proc(i: int, black: bool) -> KeyRect {
@@ -164,7 +168,7 @@ paint_keys :: proc(current: jazz.Chord) {
 	c       := current
 	playing := p.mode == .Example || p.mode == .Sequence
 	line: jazz.Melody
-	if !p.free {
+	if !p.free && !p.course {
 		step := playing ?p.step: practice_step()
 		if step != p.step { c = chart(step) }
 		if p.hand != .Left { line = melody(step) }
@@ -183,13 +187,19 @@ paint_keys :: proc(current: jazz.Chord) {
 			x, y, w := k.x, k.y, k.w
 			mid     := x + w / 2
 			guide   := false
-			if !p.free && p.hand != .Right {
+			if !p.free && !p.course && p.hand != .Right {
 				for note in c.notes { if note == n { guide = true } }
 			}
-			melodic := !p.free && !playing && p.hand != .Left && p.melody_step < len(line) &&
+			melodic := !p.free && !p.course && !playing && p.hand != .Left && p.melody_step < len(line) &&
 			line[p.melody_step] == n
-			active      := p.held[n] || p.automatic[n]
-			melody_demo := playing && p.automatic[n] && (n >= melody_floor() || c.notes[0] == 0 || n == line[0])
+			if p.course {
+				light  := school_light(n)
+				guide   = light == .Target
+				melodic = light == .Palette
+			}
+			automatic   := p.automatic[n] && !school_hides_example()
+			active      := p.held[n] || automatic || (p.course && school.latched[n])
+			melody_demo := playing && !p.course && p.automatic[n] && (n >= melody_floor() || c.notes[0] == 0 || n == line[0])
 			fg: u32      = 0x635b50
 			light: u32   = 0xe9b657
 			if melodic || melody_demo {
@@ -207,8 +217,11 @@ paint_keys :: proc(current: jazz.Chord) {
 			if guide || melodic || active {
 				inset := black ?2: 1
 				shade(x + inset, y, w - 2 * inset, front - y - 2, 3, (light << 8) | 12, (light << 8) | (black ?116: 171))
-				rect(mid - 5, front - 53, 10, 10, 5, black ?0x15120f: 0x77583a)
-				shade(mid - 4, front - 52, 8, 8, 4, black ?0xfff8ddff: 0x422a10ff, black ?0xe9ca8aff: 0x86602aff)
+				// Short white keys have room for the name only.
+				if black || front - 53 >= top + key_height() * 60 / 100 + 16 {
+					rect(mid - 5, front - 53, 10, 10, 5, black ?0x15120f: 0x77583a)
+					shade(mid - 4, front - 52, 8, 8, 4, black ?0xfff8ddff: 0x422a10ff, black ?0xe9ca8aff: 0x86602aff)
+				}
 			}
 			if p.ringing[n] && !active {
 				shade(mid - 9, front - 39, 18, 3, 1, 0x43688eff, 0x87bce8ff)

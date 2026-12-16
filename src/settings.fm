@@ -24,11 +24,13 @@ INSTRUMENT_PREF :: "piano.instrument"
 ZOOM_PREF :: "appearance.zoom"
 
 INSTRUMENTS :: ["Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"]
-PIANO_PREFS := [2]config.Def {
+PIANO_PREFS := [3]config.Def {
 	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
 		bounded = true, min = 0, max = 100, description = "Set the instrument volume."},
 	{name = AZERTY_PREF, title = "AZERTY", kind = .Bool,
 		description = "Use Q and Z instead of A and W."},
+	{name = PROGRESS_PREF, kind = .String, hidden = true,
+		description = "The completed exercises of each lesson."},
 }
 
 SETTINGS_PAGES := [9]prefs_page.Page_Info {
@@ -85,9 +87,9 @@ settings_read :: proc(_: rawptr) {
 
 		for problem in collections.to_slice(&problems) { _ = os.write_standard_error(fmt.temp("{}\n", problem)) }
 	}
-	catalogs := [3]i18n.Catalog {
+	catalogs := [4]i18n.Catalog {
 		{"fr", #load("lang/fr.txt", string)}, {"fr", #load("lang/lessons.txt", string)},
-		{"fr", #load("lang/updates-fr.txt", string)},
+		{"fr", #load("lang/updates-fr.txt", string)}, {"fr", #load("lang/course.txt", string)},
 	}
 	prefs_page.language_start(&s.prefs, catalogs)
 }
@@ -103,6 +105,7 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 
 		p.azerty = config.bool_of(prefs, AZERTY_PREF)
 	}
+	if name == "" || name == PROGRESS_PREF { school_read_progress(config.string_of(prefs, PROGRESS_PREF)) }
 	if name == "" || name == VOLUME_PREF {
 		p.volume = int(config.int_of(prefs, VOLUME_PREF))
 		audio.configure(p.instrument, p.volume)

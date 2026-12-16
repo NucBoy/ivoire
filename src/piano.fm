@@ -18,10 +18,10 @@ Piano :: struct {
 	piano_choice:    int,
 	piano_cursor:    Maybe(int),
 	suggested_tempo: bool,
-	free, pedal, matched, licence, menu, full: bool,
-	held, ringing, computer, automatic:        [128]bool,
-	ports, listen, output, exporting: bool,
-	in_french, azerty, metronome:     bool,
+	free, course, pedal, matched, licence, menu, full: bool,
+	held, ringing, computer, automatic: [128]bool,
+	ports, listen, output, exporting:   bool,
+	in_french, azerty, metronome:       bool,
 	outside: int,
 	hand:    Hand,
 	hand_selected: bool,
@@ -177,7 +177,7 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 }
 
 workshop_meter :: proc() -> int {
-	if p.free do return 4
+	if p.free || p.course do return 4
 	if p.lesson < jazz.lesson_count() do return jazz.meter(p.lesson)
 	meter := library.meter_at(p.lesson - jazz.lesson_count(), p.step)
 	return meter > 0 ?meter: 4
@@ -185,11 +185,13 @@ workshop_meter :: proc() -> int {
 
 update_metronome :: proc() {
 	unit := 4
-	if !p.free && p.lesson >= jazz.lesson_count() {
+	if !p.free && !p.course && p.lesson >= jazz.lesson_count() {
 		written := library.meter_denominator_at(p.lesson - jazz.lesson_count(), p.step)
 		if written > 0 { unit = written }
 	}
-	audio.set_metronome(p.tempo, workshop_meter(), unit, p.metronome)
+	// Rhythm exercises need an audible beat.
+	click := p.metronome || (school_running() && school_exercise().kind == .Rhythm)
+	audio.set_metronome(p.tempo, workshop_meter(), unit, click)
 }
 
 set_lesson_tempo :: proc(lesson: int) {
@@ -262,7 +264,10 @@ refresh :: proc(note, velocity: int) {
 	} else {
 		if !p.pedal && p.sustained[note] == 0 { damp(note) }
 	}
-	if !p.free { practice(note, down) }
+	if p.course {
+		school_note(note, down)
+		if !down { school_release() }
+	} else if !p.free { practice(note, down) }
 }
 
 release_pedal :: proc() {
@@ -296,7 +301,11 @@ clear_notes :: proc() {
 
 halt :: proc() {
 	if p.mode == .Record && p.length > 0 { p.duration = now_ms() - p.started }
-	if p.mode == .Example || p.mode == .Sequence {
+	if p.course && (p.mode == .Example || p.mode == .Sequence) {
+		p.demo_id = 0
+		p.mode    = .Idle
+		update_metronome()
+	} else if p.mode == .Example || p.mode == .Sequence {
 		if position, ok := audio.demo_position(p.demo_id); ok { p.step = position.step }
 		if p.lesson >= jazz.lesson_count() {
 			next := practice_step()
@@ -349,6 +358,8 @@ blur :: proc() {
 }
 
 interrupt :: proc() {
+	// The player improvises over the running band.
+	if school_running() do return
 	if p.mode != .Idle && p.mode != .Record { halt() }
 }
 
@@ -373,6 +384,7 @@ key :: proc(code: int, down: bool) {
 		if down { activate(.Pedal, 0) }
 		return
 	}
+	if down && school_key(code) do return
 	note := computer_pitch(code)
 	if note == 0 do return
 	if down { interrupt() }
@@ -396,7 +408,9 @@ transport :: proc(mode: Mode) {
 		p.duration  = 0
 		p.full      = false
 	}
-	if mode == .Example || mode == .Sequence {
+	if p.course && (mode == .Example || mode == .Sequence) {
+		school_start(mode)
+	} else if mode == .Example || mode == .Sequence {
 		count := steps()
 		if p.step < 0 || p.step >= count { p.mode = .Idle; return }
 		update_metronome()
@@ -425,19 +439,22 @@ tick :: proc(at: int) {
 	}
 	if p.mode == .Example || p.mode == .Sequence {
 		if position, ok := audio.demo_position(p.demo_id); ok {
-			p.step      = position.step
+			if !p.course { p.step = position.step }
+			else if p.mode == .Sequence { school_beat(position.step, at) }
+			else { school.playhead = position.step }
 			p.cursor    = position.playing_melody
 			p.automatic = position.notes
 			if !position.active { halt_finished_example() }
 		}
 		if p.demo_id != 0 && !headless && !audio.demo_running(p.demo_id) { halt() }
 	}
+	school_tick(at)
 }
 
 halt_finished_example :: proc() {
 	p.mode    = .Idle
 	p.demo_id = 0
-	if p.lesson >= jazz.lesson_count() {
+	if !p.course && p.lesson >= jazz.lesson_count() {
 		next := practice_step()
 		if next >= 0 { p.step = next }
 	}

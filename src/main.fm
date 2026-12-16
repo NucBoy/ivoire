@@ -417,6 +417,10 @@ run :: proc(options: Options) -> bool {
 				_ = os.write_standard_error("Ivoire: piano selector check failed.\n")
 				return false
 			}
+			if !test_school() || !render_school() {
+				_ = os.write_standard_error("Ivoire: lesson check failed.\n")
+				return false
+			}
 			if !test_settings() {
 				_ = os.write_standard_error("Ivoire: settings check failed.\n")
 				return false
