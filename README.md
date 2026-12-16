@@ -139,7 +139,7 @@ You choose when to install a signed update and restart. For Nix installations, u
 Ivoire is paid software. The desktop trial starts on first launch and includes all features for 30 consecutive days.
 After the trial, open a valid `.ivoirelicence` file with Ivoire to keep playing.
 Ivoire checks the licence offline. A personal, perpetual licence costs €29 including tax.
-See the [Ivoire website](https://ivoire.froment.software/pricing/) for availability. Preview 5 predates the trial.
+[Download Ivoire](https://ivoire.froment.software/#atelier) or [buy a licence](https://ivoire.froment.software/pricing/).
 To activate Ivoire, open **Settings → License**. Choose the downloaded file or paste the key.
 
 ## Development

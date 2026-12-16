@@ -132,8 +132,8 @@ perpetual licence for €29 including tax. Use Ivoire User License for the Paddl
 Display Personal License for the edition and keep the signed
 edition ID `supporter`. Generate the production Worker mapping from the checkout price.
 The product ID identifies the catalogue entry, not a purchase or an entitlement.
-The website shows the offer before checkout opens. Enable payment only after the
-Ivoire Worker can issue and deliver a licence. Keep the receipt page available if sales
+The website links to the stable archives and opens Paddle for a new purchase.
+The Ivoire Worker issues and delivers the licence. Keep the receipt page available if sales
 pause after a payment. The desktop never handles payment data.
 
 The shared Paddle account has one default payment link for several products.

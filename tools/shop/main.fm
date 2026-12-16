@@ -17,6 +17,7 @@ SHOP :: site.Shop {
 	price        = "29&nbsp;&euro;",
 	price_note   = "Ivoire 0.1.0 includes a 30-day trial. A license lets you keep playing after the trial.",
 	environment  = "production",
+	client_token = "live_c6aa40ecbd9a1df2d8325917f6a",
 	worker       = "https://ivoire-licence.sacha-42a.workers.dev",
 	edition      = product.SUPPORTER,
 	thanks       = product.SITE_URL + "thanks/",
