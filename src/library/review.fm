@@ -1,8 +1,11 @@
 #module library
 
-Source :: enum { File, Online, Private, Managed }
+Source :: enum { File, Online, Private, Managed, Melody }
 Stage :: enum { Closed, Loading, Review, Saving, Done, Failed }
-Problem :: enum { None, File, Empty, Network, Storage, Busy, Configuration, Authentication }
+Problem :: enum {
+	None, File, Empty, Network, Storage, Busy, Configuration, Authentication,
+	Melody_Chart, Melody_File, Melody_Length, Melody_Exists, Melody_Storage,
+}
 
 Entry :: struct {
 	id, title, composer, playlist, raw: string,

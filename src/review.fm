@@ -1,5 +1,6 @@
 #module main
 
+#import "audio"
 #import "jazz"
 #import "library"
 #import "std:collections"
@@ -13,7 +14,9 @@ fmt :: #import "std:format"
 Review_Action :: enum { Pick, Online, Private, Manage, All, None, Continue, Confirm, Back, Sign_Out, Reset, Save_Tags, Pianos, Yamaha, Knight, Kawai }
 Review_Panel :: struct {
 	picking, confirming, editing, pianos, from_register: bool,
-	error: string,
+	melody_return: bool,
+	melody_error:  library.Problem,
+	error:         string,
 }
 panel: Review_Panel
 
@@ -37,13 +40,31 @@ poll_songbook :: proc(window: ^platform.Window) {
 		}
 	}
 	if panel.picking { _ = ui.drain_posts(&search.state) }
-	before := library.review().stage
-	if library.poll_review() {
-		// Slots contain voicings indexed by the old chart numbers.
+	before         := library.review().stage
+	chart, pending := library.pending_snapshot()
+	adopt := false
+	if pending {
+		audio.pause_demo_lookup()
+		adopt = audio.demo_lookup_idle()
+		if adopt { halt() }
+	}
+	if library.poll_review(adopt) {
+		defer audio.resume_demo_lookup()
+		// Cached study phrases belong to the previous snapshot.
 		p.studies = {}
-		if p.lesson >= jazz.lesson_count() {
-			p.lesson = 0
-			halt()
+		if chart >= 0 {
+			if p.lesson == chart && p.suggested_tempo { set_lesson_tempo(chart) }
+			if library.review().stage == .Done && !play_blocked() {
+				shift := p.shift
+				discard_review()
+				activate(.Lesson, chart)
+				p.shift = shift
+			} else if p.lesson == chart {
+				p.step = 0
+				update_metronome()
+			}
+		} else if p.lesson >= jazz.lesson_count() {
+			p.lesson        = 0
 			p.step, p.shift = 0, 0
 			if !p.hand_selected { p.hand = .Left }
 			set_lesson_tempo(0)
@@ -76,6 +97,11 @@ drop_export :: proc(window: ^platform.Window) {
 	path := collections.to_slice(&data.files)[0]
 	dot  := strings.last_index_byte(path, '.')
 	if data.files.count == 1 && dot >= 0 &&
+	(strings.ascii_equal_fold(path[dot:], ".mid") || strings.ascii_equal_fold(path[dot:], ".midi")) {
+		drop_melody(path)
+		return
+	}
+	if data.files.count == 1 && dot >= 0 &&
 	(strings.ascii_equal_fold(path[dot:], ".html") || strings.ascii_equal_fold(path[dot:], ".htm")) {
 		open_review(.File, path)
 		return
@@ -83,7 +109,18 @@ drop_export :: proc(window: ^platform.Window) {
 	blur()
 	p.menu      = true
 	hit_count   = 0
-	panel.error = i18n.tr("Drop one iReal Pro HTML file at a time.")
+	panel.error = i18n.tr("Drop one iReal Pro HTML or MIDI file at a time.")
+}
+
+drop_melody :: proc(path: string) {
+	workshop := !p.menu && !p.free
+	problem  := library.Problem.Melody_Chart
+	if workshop && p.lesson >= jazz.lesson_count() { problem = library.begin_melody(path, p.lesson) }
+	panel.melody_return = !p.menu
+	panel.melody_error  = problem
+	blur()
+	p.menu    = true
+	hit_count = 0
 }
 
 picked_export :: proc(result: platform.Dialog_Result, _: rawptr) {
@@ -168,6 +205,7 @@ review_action :: proc(action: Review_Action) {
 		}
 		if panel.editing { finish_tags(false); return }
 		if panel.confirming { panel.confirming = false; return }
+		if panel.melody_return { p.menu = false }
 		discard_review()
 		reset_search()
 	}
@@ -207,7 +245,8 @@ route_review :: proc(event: platform.Event) -> bool {
 			if !event.repeat { review_action(.Back) }
 			return true
 		}
-		if event.key == .Return && event.mods == {} && (panel.confirming || panel.error != "" || stage == .Done || stage == .Failed) {
+		if event.key == .Return && event.mods == {} &&
+		(panel.confirming || panel.error != "" || panel.melody_error != .None || stage == .Done || stage == .Failed) {
 			if !event.repeat { review_action(panel.confirming ? .Confirm: .Back) }
 			return true
 		}
@@ -242,6 +281,7 @@ review_title :: proc(source: library.Source) -> string {
 	case .Online: return i18n.tr("Online catalog")
 	case .Private: return i18n.tr("Personal server")
 	case .Managed: return i18n.tr("Manage imports")
+	case .Melody: return i18n.tr("Add a MIDI melody")
 	}
 }
 
@@ -257,6 +297,11 @@ review_problem :: proc(review: library.Review) -> string {
 	case .Storage: return i18n.tr("Cannot update the Songbook. Check disk space and permissions.")
 	case .Busy: return i18n.tr("The Songbook is busy. Try again in a moment.")
 	case .Configuration: return i18n.tr("Set the catalog address before downloading songs.")
+	case .Melody_Chart: return i18n.tr("Open an imported chart in Workshop, then drop the MIDI file again.")
+	case .Melody_File: return i18n.tr("Use a readable MIDI file with one melody track and one note at a time.")
+	case .Melody_Length: return i18n.tr("The melody does not fit the chart’s beat grid.")
+	case .Melody_Exists: return i18n.tr("This chart already has a personal MIDI file.")
+	case .Melody_Storage: return i18n.tr("Cannot save the MIDI file. Check disk space and permissions.")
 	case .None: return i18n.tr("Could not complete the operation.")
 	}
 }
@@ -269,11 +314,13 @@ paint_review :: proc(right, y, height: int) -> bool {
 	mid   := y + height / 2
 	title := review_title(review.source)
 	if panel.picking || panel.error != "" { title = review_title(.File) }
+	if panel.melody_error != .None { title = review_title(.Melody) }
 	engrave(x + 24, y + 16, 30, ink, title)
 	managed := review.source == .Managed
 	message := panel.error
 	switch {
 	case panel.picking: message = i18n.tr("Choose an iReal Pro HTML file…")
+	case panel.melody_error != .None: message = review_problem({source = .Melody, problem = panel.melody_error})
 	case panel.error != "":
 	case panel.confirming:
 		text := managed ?i18n.tr("Remove from the Songbook?"): i18n.tr("Add to the Songbook?")
@@ -293,6 +340,7 @@ paint_review :: proc(right, y, height: int) -> bool {
 		message = review.source == .Online || review.source == .Private ?i18n.tr("Loading the catalog…"): i18n.tr("Reading songs…")
 	case review.stage == .Saving:
 		message = managed ?i18n.tr("Removing songs…"): i18n.tr("Saving songs…")
+		if review.source == .Melody { message = i18n.tr("Checking and saving the MIDI melody…") }
 		if review.device_code != "" {
 			center_label(x + 22, mid - 96, 660, 38, 19, ink, i18n.tr("Check this code in your browser to sign in."))
 			center_label(x + 22, mid - 48, 660, 60, 38, wine, review.device_code)
@@ -306,7 +354,9 @@ paint_review :: proc(right, y, height: int) -> bool {
 	case review.stage == .Done:
 		message = fmt.temp("{} {}", managed ?i18n.tr("Songs removed:"): i18n.tr("Songs imported:"), review.completed)
 	}
-	center_label(x + 22, mid - 55, 660, 40, 18, ink, message)
+	size := 18
+	if review.source == .Melody || panel.melody_error != .None { size = 16 }
+	center_label(x + 22, mid - 55, 660, 40, size, ink, message)
 	if review.problem == .Configuration {
 		center_label(x + 22, mid - 12, 660, 28, 16, quiet, "ivoire/catalogue-url")
 	}
@@ -320,7 +370,8 @@ paint_review :: proc(right, y, height: int) -> bool {
 			rect(x + 202 + abs(now_ms() / 5 % 480 - 240), mid + 4, 60, 4, 2, wine)
 		}
 	}
-	review_button(x + 252, mid + 46, 200, busy ?i18n.tr("Cancel"): i18n.tr("Back to Songbook"), .Back)
+	back := panel.melody_return ?i18n.tr("Back"): i18n.tr("Back to Songbook")
+	review_button(x + 252, mid + 46, 200, busy ?i18n.tr("Cancel"): back, .Back)
 	return true
 }
 

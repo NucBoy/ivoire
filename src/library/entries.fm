@@ -81,7 +81,7 @@ entries_from_html :: proc(html: string, allocator, scratch: Allocator, cancel: ^
 }
 
 songs_from_entries :: proc(
-	entries: []Entry, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil,
+	entries: []Entry, allocator, scratch: Allocator, cancel: ^Atomic(bool) = nil, melody: ^Melody_Import = nil,
 ) -> ([]Song, []Category_Info, bool) {
 	catalog := collections.array_make(Song, allocator = allocator)
 	cache   := collections.map_make(string, ^Voicings, allocator = scratch)
@@ -95,10 +95,12 @@ songs_from_entries :: proc(
 	chart_arena := memory.growing_arena_make(os.page_allocator())
 	defer memory.growing_arena_destroy(&chart_arena)
 
+	folder := melody_folder(scratch)
+
 	for entry in entries {
 		if cancel != nil && cancel.load(.Acquire) do return nil, nil, false
 		id := catalog.count
-		import_song(entry.raw, &catalog, &cache, &chart_arena, allocator)
+		import_song(entry, folder, &catalog, &cache, &chart_arena, allocator, melody)
 		if catalog.count == id do continue
 		category, ok := import_category(entry.playlist, &names, &groups, allocator)
 		if !ok do return nil, nil, false

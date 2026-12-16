@@ -105,7 +105,7 @@ encode_records :: proc(entries: []Entry, allocator: Allocator) -> ([]u8, bool) {
 }
 
 @(private)
-prepare_snapshot :: proc(book: ^Snapshot, data: []u8, cancel: ^Atomic(bool)) -> bool {
+prepare_snapshot :: proc(book: ^Snapshot, data: []u8, cancel: ^Atomic(bool), melody: ^Melody_Import = nil) -> bool {
 	allocator   := memory.growing_arena_allocator(&book.arena)
 	scratch     := context.temp_allocator
 	book.records = data
@@ -158,7 +158,7 @@ prepare_snapshot :: proc(book: ^Snapshot, data: []u8, cancel: ^Atomic(bool)) -> 
 
 	if n > 0 {
 		ok: bool
-		book.songs, book.categories, ok = songs_from_entries(visible[:n], allocator, scratch, cancel)
+		book.songs, book.categories, ok = songs_from_entries(visible[:n], allocator, scratch, cancel, melody)
 		if !ok || len(book.songs) != n do return false
 	}
 
@@ -192,9 +192,17 @@ write_locked :: proc(dir, stage, target: string, data: []u8, cancellable: bool) 
 	// The lock also protects the staging name left by an interrupted write.
 	temp := fsx.path_join(dir, stage)
 	_     = os.remove(temp)
-	file, err := os.open(temp, {.Write, .Create, .Excl}, {.Read_User, .Write_User})
-	if err != .None do return .Storage
 	defer _ = os.remove(temp)
+	if !write_stage(temp, data) do return .Storage
+	if cancellable && interrupted() do return .Busy
+	if os.rename(temp, fsx.path_join(dir, target)) != .None do return .Storage
+	return .None
+}
+
+@(private)
+write_stage :: proc(temp: string, data: []u8) -> bool {
+	file, err := os.open(temp, {.Write, .Create, .Excl}, {.Read_User, .Write_User})
+	if err != .None do return false
 	at := 0
 
 	for at < len(data) {
@@ -204,8 +212,5 @@ write_locked :: proc(dir, stage, target: string, data: []u8, cancellable: bool) 
 	}
 
 	flushed := at == len(data) && os.sync(file) == .None
-	if os.close(file) != .None || !flushed do return .Storage
-	if cancellable && interrupted() do return .Busy
-	if os.rename(temp, fsx.path_join(dir, target)) != .None do return .Storage
-	return .None
+	return os.close(file) == .None && flushed
 }

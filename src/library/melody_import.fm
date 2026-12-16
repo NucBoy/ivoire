@@ -1,0 +1,88 @@
+#module library
+
+#import "../jazz"
+#import "../lead"
+fmt :: #import "std:format"
+#import "std:memory"
+#import "std:os"
+#import "trame:fsx"
+
+@(private)
+Melody_Import :: struct {
+	digest: string,
+	data:   []u8,
+	notes:  []lead.Note,
+	matched, does_not_fit: bool,
+}
+
+begin_melody :: proc(path: string, chart: int) -> Problem {
+	if worker == nil || !ready() || status.stage != .Closed ||
+	owner.load(.Acquire) != .Interface || tags_busy() do return .Busy
+	book := &snapshots[active]
+	if chart < jazz.LESSON_COUNT || chart >= len(book.digests) do return .Melody_Chart
+	if len(path) == 0 || len(path) > len(queued.path) do return .Melody_File
+	digest := book.digests[chart]
+	if len(digest) != len(queued.digest) do return .Melody_Chart
+	queued = {action = .Attach_Melody, source = .Melody, .chart, length = len(path)}
+	_      = copy(queued.path[:], path)
+	_      = copy(queued.digest[:], digest)
+	status = {source = .Melody, stage = .Saving}
+	return .None
+}
+
+@(private)
+save_melody :: proc() -> Problem {
+	if interrupted() do return .Busy
+	current := &snapshots[active]
+	digest  := string(job.digest[:])
+	if job.chart < jazz.LESSON_COUNT || job.chart >= len(current.digests) || current.digests[job.chart] != digest {
+		return .Melody_Chart
+	}
+	scratch        := context.temp_allocator
+	home, home_err := os.user_home_dir(scratch)
+	if home_err != .None || home == "" do return .Melody_Storage
+	folder      := fsx.path_join(home, "Music/Ivoire/Melodies")
+	destination := fsx.path_join(folder, fmt.temp("{}.mid", digest))
+	if folder == "" || destination == "" do return .Melody_Storage
+	_, exists := os.lstat(destination, scratch)
+	if exists == .None do return .Melody_Exists
+	if exists != .Not_Found do return .Melody_Storage
+	file, read := read_export(string(job.path[:job.length]), scratch)
+	if !read do return .Melody_File
+	data := transmute([]u8) file
+	notes, decoded := decode_line(digest, data, scratch)
+	if !decoded || len(notes) == 0 do return .Melody_File
+
+	book      := &snapshots[1 - active]
+	book.arena = memory.growing_arena_make(os.page_allocator())
+	defer if sheet.status.stage != .Done do destroy_snapshot(book)
+	allocator := memory.growing_arena_allocator(&book.arena)
+	records, alloc_err := memory.make_slice_non_zeroed(u8, len(current.records), allocator)
+	if alloc_err != .None do return .Melody_Storage
+	_         = copy(records, current.records)
+	midi     := Melody_Import {.digest, .data, .notes}
+	prepared := prepare_snapshot(book, records, &cancelled, &midi)
+	if interrupted() do return .Busy
+	if midi.does_not_fit do return .Melody_Length
+	if !prepared do return .Melody_Storage
+	if !midi.matched || job.chart >= len(book.digests) || book.digests[job.chart] != digest do return .Melody_Chart
+	if problem := persist_melody(folder, destination, data); problem != .None do return problem
+	sheet.status = {source = .Melody, stage = .Done, completed = 1}
+	return .None
+}
+
+@(private)
+persist_melody :: proc(folder, destination: string, data: []u8) -> Problem {
+	if !fsx.make_dirs(folder) do return .Melody_Storage
+	stage, err := os.make_directory_temp(folder, ".ivoire-melody-*", context.temp_allocator)
+	if err != .None do return .Melody_Storage
+	defer _ = os.remove(stage)
+	temp := fsx.path_join(stage, "melody.mid")
+	defer _ = os.remove(temp)
+	if !write_stage(temp, data) do return .Melody_Storage
+	if interrupted() do return .Busy
+	// An editor or another Ivoire instance can create the destination during validation.
+	if publish_melody(temp, destination) do return .None
+	_, exists := os.lstat(destination, context.temp_allocator)
+	return exists == .None ? .Melody_Exists: .Melody_Storage
+}

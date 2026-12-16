@@ -151,6 +151,7 @@ package_linux :: proc(trame, bank: string) -> bool {
 	if !execute({ "install", "-m", "644", "src/assets/SourceSans3-OFL.txt", fmt.temp("{}/licenses/SourceSans3-OFL.txt", directory) }) { return false }
 	if !execute({ "install", "-m", "644", "src/assets/Bravura-LICENSE.txt", fmt.temp("{}/licenses/Bravura-LICENSE.txt", directory) }) { return false }
 	if !execute({ "install", "-m", "644", "src/assets/Salamander-LICENSE.txt", fmt.temp("{}/licenses/Salamander-LICENSE.txt", directory) }) { return false }
+	if !execute({ "install", "-m", "644", "src/assets/OpenEWLD-LICENSE.txt", fmt.temp("{}/licenses/OpenEWLD-LICENSE.txt", directory) }) { return false }
 	if !execute({ "install", "-m", "644", "src/assets/dr_flac-LICENSE.txt", fmt.temp("{}/licenses/dr_flac-LICENSE.txt", directory) }) { return false }
 	if !execute({ "tar", "--dereference", "-I", "pigz -1", "-cf", temporary_archive, "-C", stage, name }) { return false }
 	return finish_package(temporary_archive, archive)
@@ -185,7 +186,7 @@ test :: proc(trame: string) -> bool {
 	} else #if target.OS == .Windows {
 		if !test_audio_windows(trame) do return false
 	}
-	tests := []string {"src/jazz/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
+	tests := []string {"src/jazz/tests", "src/lead/tests", "src/library/tests", "src/midi/tests", "src/osc/tests", "src/takefile/tests"}
 
 	for path in tests {
 		if !execute({ "formula", "test", path, "--mode", "debug", "--define", "THREADS_PTHREAD=true", "--collection",

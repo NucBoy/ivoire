@@ -45,7 +45,8 @@ Select **Right hand** to play a study. Follow the green notes with **8**, **9** 
 For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The melody follows transposition.
-For imported chord charts, Ivoire generates a study. The chart does not contain the original melody.
+**Chord study** starts with the chords. Select **Right hand** or **Both hands** to hear a generated exercise.
+**Written melody** uses a score. **Adaptation** identifies a partial arrangement.
 
 Drag **Volume** or **Tempo** up or right to increase its value. Drag down or left to decrease it.
 Turn the mouse wheel over either dial to adjust it.
@@ -97,7 +98,10 @@ If the chart has no tempo, Ivoire uses an arrangement or style suggestion, or 90
 Reopening the current piece keeps your tempo. Selecting a different piece uses that piece's starting tempo.
 The demonstration keeps written rests and meter changes. The metronome follows the same audio clock.
 On swing charts, the right hand delays offbeat eighth notes.
-The right hand plays a study based on the chord changes. The export contains no original melody.
+The Jazz 1400 charts for **Danny Boy**, **Fascination**, **Bill Bailey** and **Down by the Riverside**
+include instrumental melodies from [OpenEWLD](src/assets/OpenEWLD-LICENSE.txt).
+To add a personal melody, open an imported chart in Workshop. Drop a single-line MIDI file into the window.
+See [MIDI melodies and the So What excerpt](src/library/README.md#local-midi-melodies).
 For Bobby Timmons’ **Moanin’**, choose **Both hands** and start **Loop** at the first **Call**.
 The matching swing chart includes a piano exercise with an opening pickup, four calls and syncopated responses.
 The responses rise from G to A flat over B flat and F minor.

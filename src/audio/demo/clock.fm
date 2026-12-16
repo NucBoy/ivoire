@@ -12,6 +12,7 @@ Step :: struct {
 	accompaniment: jazz.Accompaniment,
 	quarters, bar_offset: f64,
 	beats, beat_unit, harmony_gate: int,
+	tied, continued: bool,
 }
 
 Request :: struct {
@@ -130,9 +131,18 @@ load_step :: proc(state: ^State, events: ^Events) {
 	state.accompaniment        = {}
 	state.accompaniment_cursor = 0
 	if state.request.hand != .Left { state.phrase = step.phrase }
+	if step.tied && state.step != 0 && state.melody_note != 0 && state.melody_note == state.phrase.notes[0] {
+		state.melody_cursor  = 1
+		state.playing_melody = 1
+		state.melody_release = phrase_time(state, state.phrase.release[0])
+	} else {
+		release_melody(state, events)
+	}
 	if state.request.hand != .Right {
 		if step.accompaniment == {} {
-			play_harmony(state, events, step.harmony, step.harmony_velocity)
+			if !step.continued || state.harmony != step.harmony {
+				play_harmony(state, events, step.harmony, step.harmony_velocity)
+			}
 			if step.harmony_gate > 0 { state.harmony_release = phrase_time(state, step.harmony_gate) }
 		} else {
 			state.accompaniment       = step.accompaniment
@@ -245,9 +255,9 @@ advance :: proc(state: ^State, bpm, frames: int) -> (events: Events, span: int) 
 	if !state.active do return {}, frames
 	due := state.phase + TOLERANCE
 	if state.duration <= due {
-		release_melody(state, &events)
 		state.phase -= state.duration
 		if state.duration != 0 && !state.request.loop {
+			release_melody(state, &events)
 			play_harmony(state, &events, {})
 			state.active = false
 			return events, frames

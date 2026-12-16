@@ -146,6 +146,26 @@ chord :: proc(id: int, step: int, transpose: int) -> jazz.Chord {
 	if voicings == nil do return { symbol = "N.C." }
 	result := voicings[pitch_class(transpose)]
 	cell   := songs[id].steps[step]
+	if cell.line != nil {
+		if cell.line.excerpt {
+			shift       := pitch_class(transpose + 6) - 6
+			base        := cell.line.phrase.notes[0] - 19 + shift
+			result.notes = {base, base + 5, base + 10, base + 15}
+			return result
+		}
+		// Give the tune its own keys even when it crosses the accompaniment.
+		line := written_phrase(id, step, transpose)
+
+		for &note in result.notes {
+			if note == 0 do continue
+			note = 54 + pitch_class(note - 54)
+
+			for _ in 0..<len(line.notes) {
+				if note != line.notes[0] && note != line.notes[1] && note != line.notes[2] do break
+				note += 12
+			}
+		}
+	}
 	if cell.response {
 		shift       := response_shift(transpose)
 		result.notes = {(cell.anticipation > 0 ?56: 58) + shift, (cell.anticipation > 0 ?60: 62) + shift, 65 + shift, 0}

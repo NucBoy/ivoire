@@ -18,7 +18,7 @@ Sheet :: struct {
 }
 
 @(private)
-Action :: enum { None, Open, Update, Save, Close }
+Action :: enum { None, Open, Update, Save, Attach_Melody, Close }
 
 @(private)
 Request :: struct {
@@ -26,6 +26,8 @@ Request :: struct {
 	source: Source,
 	path:   [4096]u8,
 	length: int,
+	chart:  int,
+	digest: [64]u8,
 	filter: Query,
 	select_all, selected: bool,
 }
@@ -138,13 +140,23 @@ cancel_review :: proc() {
 	filter = {}
 }
 
-poll_review :: proc() -> bool {
+pending_snapshot :: proc() -> (chart: int, pending: bool) {
+	if owner.load(.Acquire) != .Returned || sheet.status.stage != .Done do return -1, false
+	switch job.action {
+	case .Save: return -1, true
+	case .Attach_Melody: return job.chart, true
+	case .None, .Open, .Update, .Close: return -1, false
+	}
+}
+
+poll_review :: proc(allow_snapshot: bool = true) -> bool {
 	replaced := false
 	phase    := owner.load(.Acquire)
 	if phase == .Worker do return false
 	if phase == .Returned {
 		// Once the atomic write succeeded, even a late close must adopt the new book.
-		if job.action == .Save && sheet.status.stage == .Done {
+		if (job.action == .Save || job.action == .Attach_Melody) && sheet.status.stage == .Done {
+			if !allow_snapshot do return false
 			adopt_snapshot(1 - active)
 			search("")
 			replaced = true
@@ -199,6 +211,9 @@ process_review :: proc() -> bool {
 		problem = update_sheet()
 	case .Save:
 		problem = save_sheet()
+	case .Attach_Melody:
+		sheet.status = {source = .Melody, stage = .Saving}
+		problem      = save_melody()
 	case .Close:
 		sheet.status = {}
 	}
@@ -210,7 +225,7 @@ process_review :: proc() -> bool {
 		sheet = {status = sheet.status}
 	}
 	memory.free_all(context.temp_allocator)
-	retire := job.action == .Save && problem == .None
+	retire := (job.action == .Save || job.action == .Attach_Melody) && problem == .None
 	old    := active
 	owner.store(.Returned, .Release)
 	if retire {
@@ -248,6 +263,7 @@ open_sheet :: proc(allocator: Allocator) -> Problem {
 		if problem != .None do return problem
 	case .Managed:
 		entries = managed
+	case .Melody: return .Melody_Chart
 	}
 	if len(entries) == 0 do return .Empty
 	known := collections.map_make(string, bool, allocator = scratch)

@@ -1,0 +1,174 @@
+#module lead
+
+#import "std:memory"
+
+Note :: struct {
+	start, end:      f64,
+	pitch, velocity: int,
+}
+
+@(private)
+MAX_BYTES :: 16 * 1024 * 1024
+@(private)
+MAX_CHUNKS :: 1024
+@(private)
+MAX_EVENTS :: 1_000_000
+@(private)
+PERCUSSION_CHANNEL :: 9
+
+// Return the written pitches in quarter-note time. Keep data unchanged during decode.
+// The caller owns the returned slice. On failure, return nil and false.
+decode :: proc(data: []u8, allocator: Allocator, bass_and_trumpet := false) -> ([]Note, bool) {
+	if len(data) < 14 || len(data) > MAX_BYTES do return nil, false
+	if transmute(string) data[:4] != "MThd" do return nil, false
+	header_size := big_endian(data[4:8])
+	if header_size < 6 || header_size > u32(len(data) - 8) do return nil, false
+
+	format := big_endian(data[8:10])
+	tracks := int(big_endian(data[10:12]))
+	ppq    := int(big_endian(data[12:14]))
+	if format > 1 || tracks == 0 || tracks > MAX_CHUNKS do return nil, false
+	if format == 0 && tracks != 1 do return nil, false
+	if ppq == 0 || ppq >= 0x8000 do return nil, false
+
+	remaining := data[8 + int(header_size):]
+	seen      := 0
+	events    := MAX_EVENTS
+	selected: []u8
+	count := 0
+
+	for chunks := 0; len(remaining) > 0; chunks += 1 {
+		if chunks == MAX_CHUNKS || len(remaining) < 8 do return nil, false
+		tag  := transmute(string) remaining[:4]
+		size := big_endian(remaining[4:8])
+		if size > u32(len(remaining) - 8) do return nil, false
+		limit    := 8 + int(size)
+		body     := remaining[8:limit]
+		remaining = remaining[limit:]
+		if tag == "MThd" do return nil, false
+		if tag != "MTrk" do continue
+		seen += 1
+		if seen > tracks do return nil, false
+
+		notes := scan_track(body, ppq, &events, nil, bass_and_trumpet)
+		if notes < 0 do return nil, false
+		if notes == 0 do continue
+		if count != 0 do return nil, false
+		selected = body
+		count    = notes
+	}
+
+	if seen != tracks || count == 0 do return nil, false
+	// Validate the whole file before allocating an exact-size result on the caller's allocator.
+	notes, err := memory.make_slice_non_zeroed(Note, count, allocator)
+	if err != .None do return nil, false
+	events = MAX_EVENTS
+	_      = scan_track(selected, ppq, &events, notes, bass_and_trumpet)
+	return notes, true
+}
+
+@(private)
+scan_track :: proc(data: []u8, ppq: int, events: ^int, notes: []Note, bass_and_trumpet: bool) -> int {
+	remaining := data
+	running   := 0
+	ticks     := i64(0)
+	active    := -1
+	start     := i64(0)
+	velocity  := 0
+	count     := 0
+
+	for len(remaining) > 0 {
+		if events^ == 0 do return -1
+		events^ -= 1
+		delta   := read_vlq(&remaining)
+		if delta < 0 || len(remaining) == 0 do return -1
+		ticks += i64(delta)
+
+		status := running
+		if remaining[0] >= 0x80 do status = read_byte(&remaining)
+		if status == 0xff {
+			running = 0
+			kind   := read_byte(&remaining)
+			if kind < 0 || kind >= 0x80 do return -1
+			size := read_vlq(&remaining)
+			if size < 0 || size > len(remaining) do return -1
+			if kind == 0x2f {
+				if size != 0 || len(remaining) != 0 || active != -1 do return -1
+				return count
+			}
+			remaining = remaining[size:]
+			continue
+		}
+		if status == 0xf0 || status == 0xf7 {
+			running = 0
+			size   := read_vlq(&remaining)
+			if size < 0 || size > len(remaining) do return -1
+			remaining = remaining[size:]
+			continue
+		}
+		if status < 0x80 || status >= 0xf0 do return -1
+		running = status
+
+		kind  := status >> 4
+		first := read_byte(&remaining)
+		if first < 0 || first >= 0x80 do return -1
+		if kind == 0xc || kind == 0xd do continue
+		value := read_byte(&remaining)
+		if value < 0 || value >= 0x80 do return -1
+		channel := status & 0x0f
+		if channel == PERCUSSION_CHANNEL || (kind != 0x8 && kind != 0x9) do continue
+		key := channel * 128 + first
+		if bass_and_trumpet && channel != 1 && channel != 3 do continue
+		attack := kind == 0x9 && value != 0
+		if !attack && key != active {
+			if bass_and_trumpet do continue
+			return -1
+		}
+		if active != -1 {
+			if (attack && !bass_and_trumpet) || ticks == start do return -1
+			if notes != nil {
+				notes[count] = {f64(start) / f64(ppq), f64(ticks) / f64(ppq), active % 128, velocity}
+			}
+			count += 1
+			active = -1
+		}
+		if attack {
+			active   = key
+			start    = ticks
+			velocity = value
+		}
+	}
+
+	return -1
+}
+
+@(private)
+big_endian :: proc(data: []u8) -> u32 {
+	value := u32(0)
+
+	for byte in data do value = (value << 8) | u32(byte)
+
+	return value
+}
+
+@(private)
+read_byte :: proc(data: ^[]u8) -> int {
+	if len(data^) == 0 do return -1
+	value := int(data^[0])
+	data^  = data^[1:]
+	return value
+}
+
+@(private)
+read_vlq :: proc(data: ^[]u8) -> int {
+	value := 0
+
+	for _ in 0..<4 {
+		byte := read_byte(data)
+		if byte < 0 do return -1
+		value = (value << 7) | (byte & 0x7f)
+		if byte < 0x80 do return value
+	}
+
+	return -1
+}

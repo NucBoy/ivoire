@@ -165,6 +165,18 @@ fr Valse
 en {} · excerpt
 fr {} · extrait
 
+en Chord study
+fr Étude d’accords
+
+en Adaptation
+fr Adaptation
+
+en Written melody
+fr Mélodie écrite
+
+en 12-bar excerpt
+fr Extrait (12 mes.)
+
 en Uncategorized
 fr Sans catégorie
 
@@ -261,8 +273,32 @@ fr Catalogue en ligne
 en Manage imports
 fr Gérer les imports
 
-en Drop one iReal Pro HTML file at a time.
-fr Dépose un seul fichier HTML iReal Pro à la fois.
+en Drop one iReal Pro HTML or MIDI file at a time.
+fr Dépose un seul fichier HTML iReal Pro ou MIDI à la fois.
+
+en Drop a MIDI file to add a melody.
+fr Dépose un fichier MIDI pour ajouter une mélodie.
+
+en Add a MIDI melody
+fr Ajouter une mélodie MIDI
+
+en Open an imported chart in Workshop, then drop the MIDI file again.
+fr Ouvre un morceau importé dans l’Atelier, puis dépose le fichier MIDI.
+
+en Use a readable MIDI file with one melody track and one note at a time.
+fr Utilise un fichier MIDI avec une piste mélodique et une note à la fois.
+
+en The melody does not fit the chart’s beat grid.
+fr La mélodie ne tient pas dans la grille d’accords.
+
+en This chart already has a personal MIDI file.
+fr Ce morceau a déjà un fichier MIDI personnel.
+
+en Cannot save the MIDI file. Check disk space and permissions.
+fr Échec de l’enregistrement MIDI. Vérifie l’espace libre et les droits d’accès.
+
+en Checking and saving the MIDI melody…
+fr Vérification et enregistrement de la mélodie MIDI…
 
 en The file picker is unavailable. Drop the HTML file into Ivoire.
 fr Sélecteur indisponible. Dépose le fichier HTML dans Ivoire.

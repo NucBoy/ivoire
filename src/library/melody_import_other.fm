@@ -1,0 +1,8 @@
+#module library
+
+#import "base:target"
+
+#if target.OS != .Linux && target.OS != .Windows {
+	@(private)
+	publish_melody :: proc(_: string, _: string) -> bool { return false }
+}

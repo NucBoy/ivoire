@@ -147,6 +147,7 @@ package_windows :: proc(trame, bank: string) -> bool {
 		{"src/assets/SourceSans3-OFL.txt", "licenses/SourceSans3-OFL.txt"},
 		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
 		{"src/assets/Salamander-LICENSE.txt", "licenses/Salamander-LICENSE.txt"},
+		{"src/assets/OpenEWLD-LICENSE.txt", "licenses/OpenEWLD-LICENSE.txt"},
 		{"src/assets/dr_flac-LICENSE.txt", "licenses/dr_flac-LICENSE.txt"},
 		{"build/D3D12/LICENSE-Agility-SDK.txt", "licenses/LICENSE-Agility-SDK.txt"},
 		{fmt.temp("{}/LICENSE", formula_root), "licenses/Formula-LICENSE.txt"},

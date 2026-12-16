@@ -8,17 +8,26 @@
 @(private)
 Song :: struct {
 	title, composer, search_text: string,
-	steps: []Step,
-	meter: Meter,
+	steps:  []Step,
+	source: Melody_Source,
+	meter:  Meter,
 	tempo, style_tempo: int,
 	swing:    bool,
 	category: Category,
 	category_position: int,
 }
 
+Melody_Source :: enum { Study, Adaptation, Written }
+
+melody_source :: proc(id: int) -> Melody_Source {
+	if id < 0 || id >= total() do return .Study
+	return songs[id].source
+}
+
 @(private)
 Step :: struct {
 	voicings: ^Voicings,
+	line:     ^Lead_Cell,
 	beats, bar_offset: f64,
 	anticipation:      f64,
 	response: bool,
@@ -302,10 +311,10 @@ index_changes :: proc(steps: []Step) -> bool {
 
 @(private)
 import_song :: proc(
-	part: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
-	chart_arena: ^memory.Growing_Arena, allocator: Allocator,
+	entry: Entry, folder: string, catalog: ^collections.Array(Song), cache: ^collections.Map(string, ^Voicings),
+	chart_arena: ^memory.Growing_Arena, allocator: Allocator, melody: ^Melody_Import,
 ) {
-	export := split_song(part)
+	export := split_song(entry.raw)
 	if export.music == "" do return
 	scratch := memory.growing_arena_allocator(chart_arena)
 	defer memory.growing_arena_clear(chart_arena)
@@ -313,7 +322,15 @@ import_song :: proc(
 	if export.scrambled do music = unscramble(music, scratch)
 	steps, opening_meter, ok := parse_chart(music, export.meter, cache, allocator, scratch)
 	if !ok do return
-	steps = apply_arrangement(steps, &export, cache, allocator, scratch)
+	source := Melody_Source.Study
+	if written, found := score_steps(entry.id, folder, steps, cache, allocator, scratch, melody); found {
+		steps  = written
+		source = .Written
+		if steps[0].line.excerpt { export.style_tempo = 160 }
+	} else {
+		steps = apply_arrangement(steps, &export, cache, allocator, scratch)
+		if len(steps) > 0 && steps[0].call != 0 { source = .Adaptation }
+	}
 	if !index_changes(steps) do return
 
 	name, name_err         := strings.clone(export.title, allocator)
@@ -324,7 +341,7 @@ import_song :: proc(
 	saved_steps, steps_err  := slice.clone(steps, allocator)
 	if name_err != .None || search_err != .None || steps_err != .None do return
 	_ = collections.append(catalog, Song {
-			title = name, .composer, .search_text, steps = saved_steps,
+			title = name, .composer, .search_text, steps = saved_steps, .source,
 			meter = opening_meter, tempo = export.tempo, style_tempo = export.style_tempo, swing = export.swing,
 		})
 }

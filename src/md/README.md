@@ -120,7 +120,19 @@ Short, labelled study passages keep harmonic changes visible without scrolling a
 Imported charts carry changes, not recorded performances or lead melodies. Follow the written bars,
 meter and tempo where available. Base the exercise on nearby harmony and voice leading rather than
 restarting the same arpeggio at every change. Preserve the written first chord even if several songs share it.
-Start imported charts with both hands so the study is audible. Respect an explicit hand choice across songs.
+Do not pass an invented line off as the theme. Identify chord studies, adaptations and
+written melodies in the Songbook and Workshop. A chord-only chart starts with harmony;
+the player can explicitly select a right-hand study. Respect an explicit hand choice across songs.
+
+Attach a written melody to the exact chart digest, never just a matching title.
+The library worker can read a personal monophonic Standard MIDI file in quarter-note
+time. Keep it local. Align its notes to the chart clock, preserving rests and durations.
+Reject ambiguous polyphony instead of guessing which track is the theme.
+For the exact Hit Trax HO0449 preview and So What chart, use the known bass and
+trumpet channels. Remove the count-in. End each bass note at the next attack
+when the voices overlap. Keep the two chord responses and loop only the 12 bars
+in the preview. Neither the file nor its performance belongs in the catalogue.
+For bundled melodies, check the source, form and key before enabling a match.
 
 Ivoire requires a licence after 30 consecutive days from first launch. A verified licence
 takes priority over trial data. Keep the trial offline and per user across upgrades.

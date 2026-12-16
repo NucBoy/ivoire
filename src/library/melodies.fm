@@ -1,0 +1,220 @@
+#module library
+
+#import "../jazz"
+#import "../lead"
+#import "std:collections"
+#import "std:memory"
+#import "std:os"
+#import "std:strings"
+
+@(private)
+Lead_Cell :: struct {
+	phrase: jazz.Phrase,
+	tied, continued, excerpt: bool,
+	next_line, next_either:   int,
+}
+
+@(private)
+melody_folder :: proc(allocator: Allocator) -> string {
+	home, err := os.user_home_dir(allocator)
+	if err != .None do return ""
+	path, joined := strings.concatenate([]string {home, "/Music/Ivoire/Melodies/"}, allocator)
+	if joined != .None do return ""
+	_, status := os.stat(path, allocator)
+	return status == .None ?path: ""
+}
+
+// Pickups precede beat one of the corresponding chart. Match the decoded record,
+// since another chart of the same standard can use a different key or ending.
+@(private)
+lead_file :: proc(id, folder: string, scratch: Allocator) -> ([]u8, f64) {
+	if folder != "" {
+		path, err := strings.concatenate([]string {folder, id, ".mid"}, scratch)
+		if err == .None {
+			if data, ok := read_export(path, scratch); ok { return transmute([]u8) data, 0 }
+		}
+	}
+	switch id {
+	case "e4ff5e9ce1df471d3216f2af05c31249653c0785f82a51a5615ff37240f3bc25":
+		return #load("../assets/melodies/fascination.mid", []u8), 2
+	case "82172c5da09e89feba01eea7d7316455d6608afbab5d1523506880717f1b7129":
+		return #load("../assets/melodies/danny-boy.mid", []u8), 4
+	case "18839a5cba0ccb0121363805efe396a70ca27930056fb7e2a83fa847ea5b8773":
+		return #load("../assets/melodies/bill-bailey.mid", []u8), 0
+	case "0a7a1ac0b218ed92151f5eefcbc4771643c8731c405e3441f15f1da9a146fb81":
+		return #load("../assets/melodies/riverside.mid", []u8), 4
+	}
+	return nil, 0
+}
+
+@(private)
+SO_WHAT :: "dbaa1917a2ba7aabbea739625517908d7b068de3624bc594dd42ef7cd2d3175f"
+
+@(private)
+preview :: proc(id: string, data: []u8, allocator: Allocator) -> bool {
+	return id == SO_WHAT && len(data) == 2758 &&
+	entry_id(transmute(string) data, allocator) == "f7bc00afef96eae901f39971963f413c3cd75097bd69a5bd0ff0ff3bbd2543e5"
+}
+
+@(private)
+decode_line :: proc(id: string, data: []u8, allocator: Allocator) -> ([]lead.Note, bool) {
+	if !preview(id, data, allocator) do return lead.decode(data, allocator)
+	notes, ok := lead.decode(data, allocator, true)
+	if !ok || len(notes) != 59 do return nil, false
+
+	for &note in notes {
+		note.start -= 4
+		note.end    = min(48.0, note.end - 4)
+	}
+
+	return notes, true
+}
+
+@(private)
+score_steps :: proc(id, folder: string, grid: []Step, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator, melody: ^Melody_Import) -> ([]Step, bool) {
+	if melody != nil && melody.digest == id {
+		result, ok         := arrange_line(grid, melody.notes, 0, preview(id, melody.data, scratch), cache, allocator, scratch)
+		melody.matched      = ok
+		melody.does_not_fit = !ok
+		return result, ok
+	}
+	data, pickup := lead_file(id, folder, scratch)
+	if len(data) == 0 || len(grid) == 0 do return nil, false
+	notes, ok := decode_line(id, data, scratch)
+	if !ok || len(notes) == 0 do return nil, false
+	return arrange_line(grid, notes, pickup, preview(id, data, scratch), cache, allocator, scratch)
+}
+
+@(private)
+arrange_line :: proc(grid: []Step, notes: []lead.Note, pickup: f64, excerpt: bool, cache: ^collections.Map(string, ^Voicings), allocator, scratch: Allocator) -> ([]Step, bool) {
+	if excerpt {
+		replies, err := memory.make_slice_non_zeroed(Step, 24, scratch)
+		if err != .None || len(grid) < 12 do return nil, false
+		first := chord_voicings({root = "E", quality = "-11"}, cache, allocator, scratch)
+		if first == nil do return nil, false
+
+		for i in 0..<6 {
+			group   := replies[i * 4:i * 4 + 4]
+			group[0] = {meter = {4, 4}, beats = 4}
+			offset  := f64(i * 8 + 4)
+			start   := 0.0
+
+			for n in notes {
+				if n.start < offset || n.start >= offset + 4 || n.pitch < 69 do continue
+				at := n.start - offset
+				if n.pitch == 71 {
+					group[1] = {meter = {4, 4}, beats = at}
+					start    = at
+				} else {
+					group[2] = {meter = {4, 4}, beats = at - start, bar_offset = start, voicings = first}
+					group[3] = {meter = {4, 4}, beats = 4 - at, bar_offset = at, voicings = grid[0].voicings}
+				}
+			}
+		}
+
+		return fit_score(replies, notes, 0, allocator, scratch, true)
+	}
+	return fit_score(grid, notes, pickup, allocator, scratch)
+}
+
+is_excerpt :: proc(id: int) -> bool {
+	if melody_source(id) != .Written do return false
+	return songs[id].steps[0].line.excerpt
+}
+
+@(private)
+fit_score :: proc(grid: []Step, notes: []lead.Note, pickup: f64, allocator, scratch: Allocator, excerpt := false) -> ([]Step, bool) {
+	steps    := collections.array_make(Step, allocator = scratch)
+	lines    := collections.array_make(Lead_Cell, allocator = scratch)
+	cursor   := 0
+	position := 0.0
+	epsilon :: 0.0000001
+
+	// A phrase fits three computer shortcuts. Split dense measures without
+	// striking the same chord again or changing the phase of the metronome.
+	for index := pickup > 0 ? - 1: 0; index < len(grid); index += 1 {
+		cell: Step
+		if index < 0 {
+			cell.meter      = grid[0].meter
+			cell.beats      = pickup
+			cell.bar_offset = f64(cell.meter.numerator) * 4 / f64(cell.meter.denominator) - pickup
+		} else {
+			cell = grid[index]
+		}
+		start := position
+		limit := start + cell.beats
+
+		for position < limit - epsilon {
+			for cursor < len(notes) && notes[cursor].end <= position + epsilon { cursor += 1 }
+
+			line := Lead_Cell {.excerpt, continued = position > start, tied = cursor < len(notes) && notes[cursor].start < position - epsilon}
+			end  := limit
+			next := cursor + len(line.phrase.notes)
+			if next < len(notes) && notes[next].start < end - epsilon { end = notes[next].start }
+			if end - position < 0.001 do return nil, false
+			segment      := cell
+			segment.beats = end - position
+			segment.bar_offset += position - start
+
+			for i := cursor; i < len(notes) && notes[i].start < end - epsilon; i += 1 {
+				n := notes[i]
+				if n.pitch == 0 do return nil, false
+				at    := i - cursor
+				scale := f64(jazz.PHRASE_LENGTH) / segment.beats
+				line.phrase.notes[at]    = n.pitch
+				line.phrase.velocity[at] = n.velocity
+				line.phrase.onset[at]    = clamp(int((n.start - position) * scale + 0.5), 0, jazz.PHRASE_LENGTH - 1)
+				line.phrase.release[at]  = clamp(int((n.end - position) * scale + 0.5), line.phrase.onset[at] + 1, jazz.PHRASE_LENGTH)
+			}
+
+			if collections.append(&steps, segment) != .None || collections.append(&lines, line) != .None do return nil, false
+			position = end
+		}
+	}
+
+	if notes[len(notes) - 1].end > position + epsilon || lines.count == 0 do return nil, false
+	saved, err := memory.make_slice_non_zeroed(Lead_Cell, lines.count, allocator)
+	if err != .None do return nil, false
+	_ = copy(saved, lines.data[:lines.count])
+	next_line, next_either := -1, -1
+
+	for i := 2 * lines.count - 1; i >= 0; i -= 1 {
+		j := i % lines.count
+		if saved[j].phrase.notes[0] != 0 { next_line = j }
+		if saved[j].phrase.notes[0] != 0 || steps.data[j].voicings != nil { next_either = j }
+		saved[j].next_line, saved[j].next_either = next_line, next_either
+		steps.data[j].line = &saved[j]
+	}
+
+	return steps.data[:steps.count], true
+}
+
+written_phrase :: proc(id, step, shift: int) -> jazz.Phrase {
+	if step < 0 || step >= count(id) do return {}
+	line := songs[id].steps[step].line
+	if line == nil do return {}
+	result := line.phrase
+
+	for &note in result.notes {
+		if note == 0 do continue
+		note += pitch_class(shift + 6) - 6
+		if note <= 0 { note += 12 }
+		if note > 127 { note -= 12 }
+	}
+
+	return result
+}
+
+written_links :: proc(id, step: int) -> (tied, continued: bool) {
+	if step < 0 || step >= count(id) do return
+	line := songs[id].steps[step].line
+	if line != nil do return line.tied, line.continued
+	return
+}
+
+written_target :: proc(id, step: int, right_only: bool) -> int {
+	if step < 0 || step >= count(id) do return -1
+	line := songs[id].steps[step].line
+	if line == nil do return -1
+	return right_only ?line.next_line: line.next_either
+}
