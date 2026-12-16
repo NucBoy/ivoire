@@ -232,7 +232,7 @@ route_review :: proc(event: platform.Event) -> bool {
 review_button :: proc(x, y, w: int, text: string, action: Review_Action, enabled: bool = true) {
 	hot     := enabled && !category_menu.open && inside(x, y, w, 34)
 	primary := action == .Continue || action == .Confirm || action == .Save_Tags
-	register_key(x, y, w, text, false, hot, enabled, light = !primary)
+	register_key(x, y, w, text, false, hot, enabled, material = primary ? .Brass: .Ivory)
 	if enabled { region(x, y, w, 34, .Review, int(action)) }
 }
 

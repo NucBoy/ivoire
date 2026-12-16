@@ -375,6 +375,7 @@ run :: proc(options: Options) -> bool {
 	defer render.destroy_texture(&surface.renderer, walnut)
 	defer render.destroy_texture(&surface.renderer, wordmark)
 	defer render.destroy_texture(&surface.renderer, materials)
+	defer render.destroy_texture(&surface.renderer, brass_face)
 	defer render.destroy_texture(&surface.renderer, rotor)
 	defer render.destroy_texture(&surface.renderer, lamps)
 	defer render.destroy_texture(&surface.renderer, key_surfaces)

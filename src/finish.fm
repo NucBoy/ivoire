@@ -20,6 +20,10 @@ LAMP_CELL :: 120
 materials: render.Texture
 material_pixels :: #load("assets/paper-ivory.rgba")
 #assert(len(material_pixels) == 2048 * 512 * 4)
+brass_face: render.Texture
+BRASS_WIDTH :: 256
+BRASS_HEIGHT :: 64
+brass_pixels :: #run bake_brass()
 key_surfaces: render.Texture
 key_pixels :: #load("assets/key-surfaces.rgba")
 #assert(len(key_pixels) == 1536 * 896 * 4)
@@ -44,9 +48,45 @@ load_finish :: proc() -> bool {
 	render.update_texture_rgba(&surface.renderer, lamps, 0, 0, 3 * LAMP_CELL, 2 * LAMP_CELL, lamp_pixels)
 	materials = render.create_texture_rgba(&surface.renderer, 2048, 512, false)
 	render.update_texture_rgba(&surface.renderer, materials, 0, 0, 2048, 512, material_pixels)
+	brass_face = render.create_texture_rgba(&surface.renderer, BRASS_WIDTH, BRASS_HEIGHT, mips = true)
+	render.update_texture_rgba(&surface.renderer, brass_face, 0, 0, BRASS_WIDTH, BRASS_HEIGHT, brass_pixels[:])
 	key_surfaces = render.create_texture_rgba(&surface.renderer, 1536, 896, false)
 	render.update_texture_rgba(&surface.renderer, key_surfaces, 0, 0, 1536, 896, key_pixels)
 	return true
+}
+
+bake_brass :: proc() -> [BRASS_WIDTH * BRASS_HEIGHT * 4]u8 {
+	// Use the existing brushed grain under the site's oblique reflection.
+	positions :: [6]f32 {0, 0.18, 0.29, 0.58, 0.71, 0.95}
+	colors :: [6][3]f32 {
+		{171, 134, 80}, {225, 196, 139}, {245, 223, 172},
+		{195, 160, 100}, {180, 145, 87}, {225, 195, 138},
+	}
+	pixels: [BRASS_WIDTH * BRASS_HEIGHT * 4]u8
+
+	for y in 0..<BRASS_HEIGHT {
+		for x in 0..<BRASS_WIDTH {
+			across := f32(x) / (BRASS_WIDTH - 1)
+			down   := f32(y) / (BRASS_HEIGHT - 1)
+			light  := min(0.95, 0.88 * across + 0.12 * down)
+			stop   := 0
+
+			for light > positions[stop + 1] { stop += 1 }
+
+			mix   := (light - positions[stop]) / (positions[stop + 1] - positions[stop])
+			color := colors[stop] + (colors[stop + 1] - colors[stop]) * mix
+			grain := f32(material_pixels[(2048 * y + 1792 + x) * 4]) - (60 - 9 * down - 3 * across)
+			pixel := (y * BRASS_WIDTH + x) * 4
+
+			for channel in 0..<3 {
+				pixels[pixel + channel] = u8(clamp(color[channel] + 1.65 * grain, 0, 255))
+			}
+
+			pixels[pixel + 3] = 255
+		}
+	}
+
+	return pixels
 }
 
 box :: proc(x, y, w, h: int) -> draw.Rect {
@@ -116,11 +156,12 @@ amber :: Lamp {0, 0xffb63699}
 sapphire :: Lamp {1, 0x77caff99}
 ruby :: Lamp {2, 0xff533499}
 
-lamp :: proc(x, y: int, tint: Lamp, lit: bool) {
-	if lit { shadow(x - 7, y - 7, 14, 14, 7, 12, tint.glow) }
+lamp :: proc(x, y: int, tint: Lamp, lit: bool, radius: int = 12) {
+	glow := radius * 7 / 12
+	if lit { shadow(x - glow, y - glow, glow * 2, glow * 2, glow, f32(radius), tint.glow) }
 	cell   := box(tint.column * LAMP_CELL, lit ?LAMP_CELL: 0, LAMP_CELL, LAMP_CELL)
 	center := bezel_center(x, y)
-	draw.image(&surface.drawing, lamps, {center - 12, center + 12}, cell)
+	draw.image(&surface.drawing, lamps, {center - f32(radius), center + f32(radius)}, cell)
 }
 
 center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
@@ -128,7 +169,9 @@ center_label :: proc(x, y, w, h, size: int, color: u32, text: string) {
 	label(x + (w - width) / 2, y + (h - size) / 2 - 1, size, color, text)
 }
 
-Lettering :: enum { Cut, Inlay, Brass }
+Lettering :: enum { Cut, Brass, Champagne }
+champagne :: 0xd9c499
+ivory_ink :: 0x382419
 
 inscription :: proc(x, y, size: int, color: u32, text: string, style: Lettering,
 	width: int = 0, face: font.Font_Id = surface.face) {
@@ -139,8 +182,11 @@ inscription :: proc(x, y, size: int, color: u32, text: string, style: Lettering,
 	left   := f32(x) + (width > 0 ? (f32(width) - run.width) / 2: 0)
 	origin := [2]f32 {left, f32(y) + font.metrics(&surface.fonts, face, em).ascent}
 	if style == .Cut {
-		draw.glyph_run(dc, em, origin + {0, 1}, draw.hex(0xfffff3ea), run.glyphs)
-		draw.glyph_run(dc, em, origin + {-0.25, -0.65}, draw.hex(0x56371862), run.glyphs)
+		draw.glyph_run(dc, em, origin + {0, 0.8}, draw.hex(0xfff5daa6), run.glyphs)
+		draw.glyph_run(dc, em, origin + {0, -0.5}, draw.hex(0x56371865), run.glyphs)
+	} else if style == .Champagne {
+		draw.glyph_run(dc, em, origin + {0, -0.65}, draw.hex(0x090604d9), run.glyphs)
+		draw.glyph_run(dc, em, origin + {0, 0.7}, draw.hex(0xf4dcc13d), run.glyphs)
 	} else {
 		draw.glyph_run(dc, em, origin + {0.5, 1.45}, draw.hex(0x090301da), run.glyphs)
 		draw.glyph_run(dc, em, origin + {0, 0.82}, draw.hex(0x63370bd9), run.glyphs)
@@ -212,60 +258,75 @@ paper_sheet :: proc(x, y, w, h: int, radius: f32 = 0) {
 	shade(x + w - 13, y, 13, h, 0, 0x46250400, 0x4625041e, true)
 }
 
-// Keep the rim fixed. Only the cap, its engraving and its contact shadow travel.
-ivory_cap :: proc(x, y, w, h: int, down, hover: bool) -> int {
-	top    := y + (down ?4: 1)
-	height := h - 5
-	bottom := top + height
-	if !down { shadow(x + 1, y + 3, w - 2, h - 2, 4, 3, 0x120a0480) }
-	shade(x, y, w, h, 4, 0x1a100bff, 0x72583cff)
-	rect(x + 1, y + 1, w - 2, h - 2, 3, 0x241811)
-	if !down {
-		shade(x + 2, bottom - 4, w - 4, 8, 3, 0xe9dcc1ff, 0x746044ff)
-		shade(x + 3, bottom, w - 6, 3, 1, 0xcdbc9bff, 0x746048ff)
+Cap_Material :: enum { Ebony, Ivory, Brass }
+
+cap_down :: proc(on, hover: bool) -> bool {
+	return on || (hover && pointer_down && !dragging && dial_drag == nil)
+}
+
+// Keep the socket fixed so the face and engraving travel within the hit region.
+control_cap :: proc(x, y, w, h: int, material: Cap_Material, down, hover: bool, enabled: bool = true) -> int {
+	top         := y + (down ?4: 1)
+	height      := h - 5
+	bottom      := top + height
+	left, width := x + 1, w - 2
+	if !down { shadow(x + 1, y + 3, w - 1, h - 1, 3, 1.6, 0x0e0704a0) }
+	rect(x, y, w, h, 3, 0x1b120d)
+
+	bevel_top, bevel_bottom, edge_top, edge_bottom: u32
+	switch material {
+	case .Ebony: bevel_top, bevel_bottom, edge_top, edge_bottom = 0x84776aff, 0x211c19ff, 0x4d423aff, 0x171210ff
+	case .Ivory: bevel_top, bevel_bottom, edge_top, edge_bottom = 0xfff5dfff, 0xb9a487ff, 0xb9a487ff, 0x77634dff
+	case .Brass: bevel_top, bevel_bottom, edge_top, edge_bottom = 0xffe7b5ff, 0x8e6e44ff, 0xab8453ff, 0x5e442aff
 	}
-	shade(x + 1, top, w - 2, height, 3, 0xfffef2ff, 0xab997cff)
-	band     := abs(x / 7 + y / 3) % 8
-	tint: u32 = down ?0xdcd2c2ff: hover ?0xffffffff: 0xfaf8f3ff
-	draw.image(&surface.drawing, materials, box(x + 2, top + 1, w - 4, height - 2),
-		box(1537, 1 + 64 * band, 254, 62), draw.hex(tint), 2)
-	shade(x + 2, top + 1, 4, height - 3, 1, 0xfffdf59a, 0xfffdf500, true)
-	shade(x + w - 6, top + 1, 5, height - 2, 1, 0x60442200, 0x6044224d, true)
-	shade(x + 3, bottom - 4, w - 6, 3, 1, 0xfffbee00, 0xfffbeebd)
+	if !down { shade(left, bottom - 2, width, 5, 2, edge_top, edge_bottom) }
+	shade(left, top, width, height, 3, bevel_top, bevel_bottom)
+
+	face := box(left + 1, top + 1, width - 2, height - 2)
+	dc   := &surface.drawing
+	switch material {
+	case .Ebony:
+		stops := [4]draw.Gradient_Stop {
+			{color = draw.hex(0x413b36ff), pos = 0},
+			{color = draw.hex(0x2d2723ff), pos = 0.44},
+			{color = draw.hex(0x211b18ff), pos = 0.92},
+			{color = draw.hex(0x352c26ff), pos = 1},
+		}
+		draw.gradient(dc, face, {end = {0, f32(height - 2)}, stops = stops[:]}, {2, 2, 2, 2})
+	case .Ivory:
+		band := abs(x / 7 + y / 3) % 8
+		draw.image(dc, materials, face, box(1537, 1 + 64 * band, 254, 62), draw.hex(0xfff7eaff), 2)
+		shade(left + 1, bottom - 7, width - 2, 6, 2, 0x7d553500, 0x7d553550)
+	case .Brass:
+		draw.image(dc, brass_face, face, radius = 2)
+	}
+	if !enabled { shade(left, top, width, height, 3, 0x695a484a, 0x2c211960) }
+	else if hover && !down { shade(left + 1, top + 1, width - 2, height - 2, 2, 0xffeac925, 0xffeac90b) }
 	if down {
-		shade(x + 1, top, w - 2, 7, 2, 0x24140580, 0x24140500)
-		shade(x + 2, top, 5, height - 1, 2, 0x291e1033, 0x291e1000, true)
-	} else {
-		shade(x + 4, top, w - 8, 2, 1, 0xfffdfaff, 0xfffdfa00)
+		shade(left, top, width, 8, 2, 0x180d08a6, 0x180d0800)
+		shade(left, top + 2, 5, height - 3, 1, 0x180d0858, 0x180d0800, true)
 	}
 	return top
 }
 
-register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true, light: bool = false, symbol: Maybe(Action) = nil) {
-	down   := on || (enabled && hover && pointer_down && !dragging && dial_drag == nil)
-	top    := y + (down ?5: 2)
-	fg: u32 = enabled ?0xe9b86a: 0xb9a894
-	if light || on {
-		top = ivory_cap(x + 1, y + 1, w - 2, 32, down, hover)
-		fg  = on ?0x55231d: ink
-	} else {
-		shadow(x + 2, y + 5, w - 4, 27, 3, 3, 0x0d070499)
-		rect(x + 1, y + 1, w - 2, 33, 3, 0x180f0b)
-		shade(x + 2, top, w - 4, y + 33 - top, 2, 0x645447ff, 0x1b1410ff)
-		brushed(x + 2, top, w - 4, 26, hover ?0xfff3e5ff: 0xe9e3ddff)
-		shade(x + 2, top + 22, w - 4, 4, 2, 0x100b0600, 0x100b0655)
-		if down { shade(x + 3, top, w - 6, 6, 1, 0x301c174f, 0x301c1700) }
-		else { rect(x + 4, top, w - 8, 1, 0, 0x6a5546) }
-	}
-	style := light || on ?Lettering.Cut: enabled ?Lettering.Brass: Lettering.Inlay
+ivory_cap :: proc(x, y, w, h: int, down, hover: bool) -> int {
+	return control_cap(x, y, w, h, .Ivory, down, hover)
+}
+
+register_key :: proc(x, y, w: int, text: string, on, hover: bool, enabled: bool = true,
+	material: Cap_Material = .Ebony, symbol: Maybe(Action) = nil) {
+	top    := control_cap(x + 1, y + 1, w - 2, 32, material, cap_down(on, enabled && hover), hover, enabled)
+	dark   := material == .Ebony
+	fg: u32 = dark ? (enabled ?champagne: 0x958677): (enabled ?ivory_ink: 0x665445)
+	style  := dark ?Lettering.Champagne: Lettering.Cut
 	if text == "−" || text == "+" {
-		cut_sign(x + w / 2, top + 13, text == "+", light || on)
+		cut_sign(x + w / 2, top + 13, text == "+", !dark)
 		return
 	}
 	if action, ok := symbol.?; ok && (action == .Menu || action == .Metronome) {
 		size := font.text_width(&surface.fonts, surface.face, 14, text) > f32(w - 26) ?12: 14
 		left := x + (w - int(font.text_width(&surface.fonts, surface.face, f32(size), text)) - 20) / 2
-		control_icon(action, left + 7, top + 14, light || on ?0xfffef4: 0x15100b)
+		control_icon(action, left + 7, top + 14, dark ?0x15100b: 0xe1b980)
 		control_icon(action, left + 7, top + 13, fg)
 		cap_label(x + 20, top, w - 20, 26, size, fg, text, style)
 	} else {

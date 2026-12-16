@@ -18,10 +18,13 @@ muted :: 0xd1bfa4
 wine :: 0x822f35
 
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
-	light := a == .Menu || a == .Tempo || a == .Shift || a == .Back ||
-	a == .Close || a == .Output || a == .Listen || a == .Export
-	hover := inside(x, y, w, 34) && (light || !(p.menu || p.licence || p.ports))
-	register_key(x, y, w, text, on, hover, light = light, symbol = a)
+	material: Cap_Material = switch a {
+	case .Menu, .Export: .Brass
+	case .Tempo, .Shift, .Octave, .Back, .Close, .Output, .Listen, .Keyboard, .Language: .Ivory
+	case: .Ebony
+	}
+	hover := inside(x, y, w, 34) && (material != .Ebony || !(p.menu || p.licence || p.ports))
+	register_key(x, y, w, text, on, hover, material = material, symbol = a)
 	region(x, y, w, 34, a, v)
 }
 
@@ -51,22 +54,9 @@ header_plate :: proc(x, w: int) {
 }
 
 header_switch :: proc(x, w: int, text: string, action: Action, on: bool = false, enabled: bool = true) {
-	hot  := enabled && !(p.menu || p.licence || p.ports) && inside(x, HEADER_CONTROL_Y, w, 34)
-	down := on || (hot && pointer_down && !dragging && dial_drag == nil)
-	top  := down ?20: 16
-	rect(x, 15, w, 34, 2, 0x100c09)
-	if !down { shade(x + 1, 42, w - 2, 6, 1, 0x574d40ff, 0x13100dff) }
-	brushed(x + 1, top, w - 2, 28, hot ?0xfff8efff: 0xe9e9ebff, 1)
-	if down {
-		shade(x + 1, top, w - 2, 9, 1, 0x070402eb, 0x07040200)
-		shade(x + 1, top, 5, 28, 1, 0x090502a1, 0x09050200, true)
-	} else {
-		shade(x + 2, top, w - 4, 1, 0, 0xd3c5a4a1, 0x85745e55, true)
-		shade(x + 1, top + 1, 2, 26, 0, 0xffefd436, 0xffefd400, true)
-	}
-	shade(x + 2, top + 24, w - 4, 4, 0, 0x0a080400, 0x0a080472)
-	color: u32 = !enabled ?0x918673: on ?0xffd576: 0xe9b86a
-	cap_label(x, top, w, 28, 15, color, text, enabled ? .Brass: .Inlay)
+	hot := enabled && !(p.menu || p.licence || p.ports) && inside(x, HEADER_CONTROL_Y, w, 34)
+	top := control_cap(x, HEADER_CONTROL_Y, w, 34, .Ebony, cap_down(on, hot), hot, enabled)
+	cap_label(x, top, w, 28, 15, enabled ?champagne: 0x958677, text, .Champagne)
 	if enabled { region(x, HEADER_CONTROL_Y, w, 34, action, 0) }
 }
 
@@ -185,7 +175,7 @@ hand_selection :: proc(x, y: int) {
 		left  := x + int(hand) * 90
 		on    := p.hand == hand
 		hover := !dial_blocked() && inside(left, y, 88, 34)
-		register_key(left, y, 88, p.in_french ?french_names[hand]: english[hand], on, hover, light = true, symbol = .Hand)
+		register_key(left, y, 88, p.in_french ?french_names[hand]: english[hand], on, hover, material = .Ivory, symbol = .Hand)
 		region(left, y, 88, 34, .Hand, int(hand))
 	}
 }

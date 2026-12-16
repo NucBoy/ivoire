@@ -13,8 +13,12 @@ Categories describe the music, not the controls. Preserve collection names suppl
 player, across searches and transpositions. Never infer jazz from a chord or the export format.
 Mount the title and transposition above the score. Hold the curved edges of the sheet under
 brass clips. Keep the notation on warm pressed paper.
-Use low polished ivory caps in recessed sockets. Their contact shadows, edge highlights and
-engraving must move together. Reserve the richest contrast for the keyboard and current notes.
+Use the same light and materials as the website. Give primary actions such as Songbook
+a satin brass face, playback and header switches an ebony face, and hand and instrument
+selectors a warm ivory face. Pressing a key changes its depth, never its material.
+Light the caps from the upper left. Keep the bevel thin and soften the contact shadow.
+Move the engraving with the face. Let the glass lamps show playback. Reserve the richest
+contrast for the keyboard and current notes.
 Show the active ivory key by its recessed position and shadow. Leave the socket unmarked.
 Seat the header switches in two shared metal plates. Open the Trame licence card
 from Settings. Show activation instructions only when needed.
@@ -192,8 +196,8 @@ voicing. The heads show pitches, not durations. The site opens with a concert ph
 The Ivoire mark combines the curved rim of a grand piano with an ivory initial and brass strings.
 At tab size, the outline and initial carry the design without the fine strings.
 Its walnut keyboard highlights each sounding pitch. Recessed register switches distinguish the cabinet
-controls from the printed score. Matte faces leave reflections to the glass and piano keys.
-The lower edge shows the travel of each switch. A selected switch sits lower and exposes ivory. Small glass lenses
+controls from the printed score. Keep reflections softer than those on the glass and piano keys.
+The lower edge shows the travel of each switch. Small glass lenses
 show the key colors without drawing a filament at a scale where it looks like a symbol.
 Amber requests a chord, blue confirms it and ruby warns of an outside note. Only the player's
 held keys drive the feedback. Playback and sustain cannot earn a correct chord.
