@@ -169,8 +169,9 @@ paint_book :: proc(x, y, height: int) {
 			draw.hex(((value.favorite ?paper: favorite_hot ?wine: 0x997e5e) << 8) | 255), lucide.STAR)
 		_ = draw.text(&surface.drawing, ui.lucide_icons(), 16, {f32(v.x + 616), f32(row + 26)},
 			draw.hex(((value.names != "" || tag_hot ?wine: 0x997e5e) << 8) | 255), lucide.TAG)
-		search_label(v.x + 40, row + 9, author == "" ?422: 250, 16, selected ?wine: ink, song(id), selected, hover)
-		if author != "" { search_label(v.x + 300, row + 10, 162, 14, quiet, author) }
+		search_label(v.x + 40, row + 1, 422, 16, selected ?wine: ink, song(id), selected, hover)
+		label(v.x + 40, row + 22, 14, quiet, melody_source_label(id))
+		if author != "" { search_label(v.x + 176, row + 22, 286, 14, quiet, author) }
 		speed, beats, unit, _ := library.song_details(id)
 		suggested := !jazz.is_piece(id) && library.tempo(id - jazz.lesson_count()) == 0
 		center_label(v.x + 469, row, 82, ROW_HEIGHT, 14, quiet, fmt.temp("{}{} bpm", suggested ?"≈": "", speed))

@@ -61,7 +61,7 @@ start :: proc() {
 		state := lifecycle.load(.Acquire)
 		switch state {
 		case .Idle:
-			demo_closing.store(false, .Seq_Cst)
+			resume_demo_lookup()
 			commands, _ = sync.spsc_make(command_storage)
 			lifecycle.store(.Starting, .Release)
 			if !start_worker() {

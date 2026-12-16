@@ -199,7 +199,7 @@ paint_keys :: proc(current: jazz.Chord) {
 			}
 			automatic   := p.automatic[n] && !school_hides_example()
 			active      := p.held[n] || automatic || (p.course && school.latched[n])
-			melody_demo := playing && !p.course && p.automatic[n] && (n >= melody_floor() || c.notes[0] == 0 || n == line[0])
+			melody_demo := playing && !p.course && p.automatic[n] && (n == line[0] || n == line[1] || n == line[2])
 			fg: u32      = 0x635b50
 			light: u32   = 0xe9b657
 			if melodic || melody_demo {

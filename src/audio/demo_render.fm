@@ -58,11 +58,13 @@ render_demo :: proc(playback: ^Demo_Render, mixer: ^synth.Synth, practice_clock:
 	state := &playback.state
 	// Acquire a short read section independently of device I/O.
 	demo_reading.store(true, .Seq_Cst)
-	defer demo_reading.store(false, .Seq_Cst)
-	if demo_closing.load(.Seq_Cst) {
+	// A block can hold an old request even after the interface resumes lookups.
+	if demo_lookups_paused.load(.Seq_Cst) || playback.id != demo_generation.load(.Acquire) {
+		demo_reading.store(false, .Seq_Cst)
 		synth.render(mixer, samples, volume)
 		return
 	}
+	defer demo_reading.store(false, .Seq_Cst)
 	if !enabled { playback.click_frame = metronome.CLICK_FRAMES }
 
 	for frame := 0; frame < len(samples); {

@@ -103,7 +103,10 @@ activate :: proc(a: Action, v: int) {
 		p.menu        = false
 		if p.lesson != v { set_lesson_tempo(v) }
 		p.lesson = v
-		if !p.hand_selected { p.hand = v >= jazz.lesson_count() || jazz.is_piece(v) ? .Both: .Left }
+		if !p.hand_selected {
+			has_line := jazz.is_piece(v) || library.melody_source(v - jazz.lesson_count()) != .Study
+			p.hand    = has_line ? .Both: .Left
+		}
 		p.step  = 0
 		p.shift = 0
 		update_metronome()

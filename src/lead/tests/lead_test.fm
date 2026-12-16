@@ -1,0 +1,190 @@
+#module lead_test
+
+#import ".."
+#import "std:memory"
+#import "std:testing"
+
+@(test)
+test_overlapping_response :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	track := u8.[0, 0x91, 48, 96, 64, 0x92, 60, 80, 64, 0x93, 72, 90,
+		32, 0x81, 48, 0, 32, 0x82, 60, 0, 64, 0x83, 72, 0, 0, 0xff, 0x2f, 0]
+	data := midi(buffer[:], 0, track)
+	reject(t, data, "only an identified arrangement can reduce overlapping voices")
+	notes, ok := lead.decode(data, context.allocator, true)
+	if !testing.expect(t, ok, "reduce bass and trumpet") do return
+	defer memory.free_slice(notes, context.allocator)
+	if !testing.expect(t, len(notes) == 2, "omit the piano doubling") do return
+	check_note(t, notes[0], {0, 1, 48, 96})
+	check_note(t, notes[1], {1, 2, 72, 90})
+}
+
+@(test)
+test_format_zero :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	track := u8.[
+		0, 0xc2, 4,
+		0x81, 0, 0x92, 60, 100,
+		64, 60, 0,
+		64, 67, 55,
+		32, 0x82, 67, 12,
+		0, 0x92, 71, 79,
+		32, 0x82, 71, 0,
+		10, 0xff, 0x2f, 0,
+	]
+	data      := midi(buffer[:], 0, track)
+	notes, ok := lead.decode(data, context.allocator)
+	if !testing.expect(t, ok, "decode format zero") do return
+	defer memory.free_slice(notes, context.allocator)
+	if !testing.expect(t, len(notes) == 3, "decode all three notes") do return
+	check_note(t, notes[0], {1, 1.5, 60, 100})
+	check_note(t, notes[1], {2, 2.25, 67, 55})
+	check_note(t, notes[2], {2.25, 2.5, 71, 79})
+}
+
+@(test)
+test_format_one :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	conductor := u8.[
+		0, 0xff, 0x51, 3, 0x07, 0xa1, 0x20,
+		64, 0xff, 0x58, 4, 3, 2, 24, 8,
+		0, 0xff, 0x2f, 0,
+	]
+	percussion := u8.[0, 0x99, 35, 100, 0, 38, 100, 64, 35, 0, 0, 38, 0, 0, 0xff, 0x2f, 0]
+	track := u8.[
+		0, 0xff, 0x03, 4, 'L', 'e', 'a', 'd',
+		0, 0xf0, 2, 0x01, 0xf7,
+		32, 0x90, 72, 90,
+		32, 0xf7, 3, 0xb0, 7, 100,
+		64, 0x80, 72, 0,
+		0, 0xff, 0x2f, 0,
+	]
+	data      := midi(buffer[:], 1, conductor, track, percussion)
+	notes, ok := lead.decode(data, context.temp_allocator)
+	if !testing.expect(t, ok && len(notes) == 1, "find the pitched track") do return
+	check_note(t, notes[0], {0.25, 1, 72, 90})
+}
+
+@(test)
+test_ambiguous_or_incomplete_notes :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	note := u8.[0, 0x90, 60, 80, 64, 60, 0, 0, 0xff, 0x2f, 0]
+	reject(t, midi(buffer[:], 1, note, note), "reject a second pitched track")
+
+	bad := ([]u8).[
+		[]u8 {0, 0x90, 60, 90, 1, 0x91, 67, 60, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0x90, 60, 90, 1, 60, 60, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0x90, 60, 90, 1, 0x81, 60, 0, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0x90, 60, 90, 1, 0x80, 63, 0, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0x90, 60, 90, 0, 60, 0, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0x90, 60, 90, 1, 0xff, 0x2f, 0},
+		[]u8 {0, 0x80, 60, 0, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0xff, 0x2f, 0},
+	]
+
+	for body in bad do reject(t, midi(buffer[:], 0, body), "reject an invalid pitched sequence")
+}
+
+@(test)
+test_broken_events :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	note := u8.[0, 0x90, 60, 80, 64, 60, 0, 0, 0xff, 0x2f, 0]
+	bad := ([]u8).[
+		[]u8 {0x81, 0x80, 0x80, 0x80, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0xff, 0x01, 0x81, 0x80, 0x80, 0x80, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0xf0, 0x7f, 0x01},
+		[]u8 {0, 0xff, 0x01, 5, 'x'},
+		[]u8 {0, 0xff, 0x2f, 1, 0},
+		[]u8 {0, 0xff, 0x2f, 0, 0},
+		[]u8 {0, 0xf8, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0xb0, 0xff, 0},
+		[]u8 {0, 0xc0, 1},
+		[]u8 {0, 0xc0, 1, 0, 0xff, 0x01, 0, 0, 1, 0, 0xff, 0x2f, 0},
+		[]u8 {0, 0xc0, 1, 0, 0xf7, 0, 0, 1, 0, 0xff, 0x2f, 0},
+	]
+
+	for body in bad {
+		reject(t, midi(buffer[:], 1, note, body), "reject broken events after the lead track")
+	}
+}
+
+@(test)
+test_chunk_bounds :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	track := u8.[0, 0x90, 60, 80, 64, 60, 0, 0, 0xff, 0x2f, 0]
+	data  := midi(buffer[:], 0, track)
+
+	for size in 0..<len(data) do reject(t, data[:size], "reject every truncated prefix")
+
+	data[19] = 0xff
+	reject(t, data, "reject a chunk that extends past the file")
+	data = midi(buffer[:], 2, track)
+	reject(t, data, "reject format two")
+	data     = midi(buffer[:], 0, track)
+	data[11] = 2
+	reject(t, data, "reject format zero with two declared tracks")
+	data[9] = 1
+	reject(t, data, "reject a missing track in format one")
+	data[11] = 1
+	data[12] = 0x80
+	reject(t, data, "reject SMPTE timing")
+	data[12] = 0
+	data[13] = 0
+	reject(t, data, "reject zero PPQ")
+}
+
+@(test)
+test_allocation_failure :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	track := u8.[0, 0x90, 60, 80, 64, 60, 0, 0, 0xff, 0x2f, 0]
+	storage: [1]u8
+	arena     := memory.arena_make(storage)
+	notes, ok := lead.decode(midi(buffer[:], 0, track), memory.arena_allocator(&arena))
+	testing.expect(t, !ok && notes == nil, "return no notes when allocation fails")
+}
+
+@(test)
+test_large_tick_total :: proc(t: ^testing.T) {
+	buffer: [128]u8
+	body: [74]u8
+	gap    := u8.[0xff, 0xff, 0xff, 0x7f, 0xff, 0x01, 0]
+	ending := u8.[0, 0x90, 60, 80, 64, 60, 0, 0, 0xff, 0x2f, 0]
+	offset := 0
+
+	for _ in 0..<9 do offset += memory.bytes_copy(body[offset:], gap)
+
+	offset    += memory.bytes_copy(body[offset:], ending)
+	notes, ok := lead.decode(midi(buffer[:], 0, body[:offset]), context.temp_allocator)
+	if !testing.expect(t, ok && len(notes) == 1, "preserve large tick totals") do return
+	start := f64(9 * 0x0fff_ffff) / 128
+	check_note(t, notes[0], {start, start + 0.5, 60, 80})
+}
+
+@(private)
+midi :: proc(buffer: []u8, format: u8, tracks: ..[]u8) -> []u8 {
+	header := u8.['M', 'T', 'h', 'd', 0, 0, 0, 6, 0, format, 0, u8(len(tracks)), 0, 128]
+	offset := memory.bytes_copy(buffer, header)
+
+	for track in tracks {
+		size   := len(track)
+		chunk  := u8.['M', 'T', 'r', 'k', u8(size >> 24), u8(size >> 16), u8(size >> 8), u8(size)]
+		offset += memory.bytes_copy(buffer[offset:], chunk)
+		offset += memory.bytes_copy(buffer[offset:], track)
+	}
+
+	return buffer[:offset]
+}
+
+@(private)
+check_note :: proc(t: ^testing.T, note, expected: lead.Note) {
+	testing.expect_value(t, note.start, expected.start)
+	testing.expect_value(t, note.end, expected.end)
+	testing.expect_value(t, note.pitch, expected.pitch)
+	testing.expect_value(t, note.velocity, expected.velocity)
+}
+
+@(private)
+reject :: proc(t: ^testing.T, data: []u8, reason: string) {
+	notes, ok := lead.decode(data, context.temp_allocator)
+	testing.expect(t, !ok && notes == nil, reason)
+}

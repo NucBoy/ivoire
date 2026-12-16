@@ -306,8 +306,14 @@ check_jazz_export :: proc(t: ^testing.T) {
 	testing.expect_value(t, library.result(1399), 1399)
 	tempo_counts: [241]int
 	total_changes, total_clicks, total_note_events: int
+	written := 0
 
 	for chart in 0..<library.total() {
+		if library.melody_source(chart) == .Written {
+			written += 1
+			check_written_score(t, chart)
+		}
+		if library.title(chart) == "So What" { testing.expect(t, library.melody_source(chart) == .Study, "no invented theme") }
 		suggested := library.style_tempo(chart)
 		testing.expect_value(t, library.tempo(chart), 0)
 		if !testing.expect(t, suggested > 0 && suggested < len(tempo_counts), library.title(chart)) do return
@@ -318,6 +324,7 @@ check_jazz_export :: proc(t: ^testing.T) {
 		total_note_events += notes
 	}
 
+	testing.expect_value(t, written, 4)
 	format.println("Jazz 1400: {} steps, {} clicks, {} note events", total_changes, total_clicks, total_note_events)
 
 	expected_counts := [241]int {
@@ -340,6 +347,43 @@ check_jazz_export :: proc(t: ^testing.T) {
 	_, offset, response := library.performance(id, step + 1)
 	testing.expect(t, response && abs(offset - 11.0 / 3) < 0.00001, "Fm anticipates the downbeat")
 	check_moanin_events(t, id)
+}
+
+@(private)
+check_written_score :: proc(t: ^testing.T, id: int) {
+	opening: [4]int
+	count, quarters: int
+	switch library.title(id) {
+	case "Danny Boy": opening, count, quarters = {71, 72, 74, 76}, 93, 132
+	case "Fascination": opening, count, quarters = {71, 72, 76, 79}, 80, 98
+	case "Bill Bailey, Won't You Please Come Home": opening, count, quarters = {74, 76, 79, 83}, 75, 128
+	case "Down By The Riverside": opening, count, quarters = {80, 81, 80, 81}, 78, 132
+	}
+
+	// Count attacks from the audio clock. A tie across a change must not repeat a note.
+	for shift in (int.[-6, 0, 5]) {
+		state: demo.State
+		demo.start(&state, {count = library.count(id), lesson = id, imported = true, loop = true,
+				.shift, hand = .Right, lookup = imported_step})
+		frame, attacks := 0, 0
+
+		for _ in 0..<2000 {
+			if frame >= quarters * 24000 do break
+			events, span := demo.advance(&state, 120, 10000000)
+
+			for note in events.notes[:events.count] {
+				if note.velocity == 0 do continue
+				if attacks < len(opening) { testing.expect_value(t, note.pitch, opening[attacks] + shift) }
+				if attacks == 0 && library.title(id) == "Danny Boy" { testing.expect_value(t, frame, 24000) }
+				attacks += 1
+			}
+
+			frame += span
+		}
+
+		testing.expect_value(t, attacks, count)
+		testing.expect_value(t, frame, quarters * 24000)
+	}
 }
 
 @(private)
@@ -603,7 +647,10 @@ imported_step :: proc(request: ^demo.Request, step: int) -> demo.Step {
 		beats = library.meter_at(id, step), beat_unit = library.meter_denominator_at(id, step),
 		harmony_gate = library.response_gate(id, step),
 	}
-	if library.has_call(id, step) {
+	if library.melody_source(id) == .Written {
+		cell.phrase = library.written_phrase(id, step, request.shift)
+		cell.tied, cell.continued = library.written_links(id, step)
+	} else if library.has_call(id, step) {
 		cell.phrase = library.call_phrase(id, step, request.shift)
 	} else if response {
 		cell.phrase = library.response_phrase(id, step, request.shift)

@@ -120,6 +120,7 @@ phrase :: proc(step: int) -> jazz.Phrase {
 }
 
 imported_phrase :: proc(id, step, count, shift: int) -> jazz.Phrase {
+	if library.melody_source(id) == .Written do return library.written_phrase(id, step, shift)
 	if library.has_call(id, step) { return library.call_phrase(id, step, shift) }
 	previous := library.chord(id, step - 1, shift)
 	next     := library.chord(id, (step + 1) % count, shift)
@@ -159,6 +160,12 @@ demo_step :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 	cell.beats        = max(1, library.meter_at(id, step))
 	cell.beat_unit    = max(1, library.meter_denominator_at(id, step))
 	rest := library.is_rest(id, step)
+	if library.melody_source(id) == .Written {
+		if request.hand != .Left { cell.phrase = library.written_phrase(id, step, request.shift) }
+		cell.tied, cell.continued = library.written_links(id, step)
+		cell.harmony_velocity     = {64, 54, 57, 55}
+		return cell
+	}
 	if request.hand != .Left && (!rest || library.has_call(id, step)) {
 		cell.phrase = imported_phrase(id, step, request.count, request.shift)
 	}

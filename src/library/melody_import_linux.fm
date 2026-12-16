@@ -1,0 +1,13 @@
+#module library
+
+#import "std:strings"
+#import "std:sys/linux"
+
+@(private)
+publish_melody :: proc(source, destination: string) -> bool {
+	from, from_err := strings.clone_to_cstring(source, context.temp_allocator)
+	if from_err != .None do return false
+	to, to_err := strings.clone_to_cstring(destination, context.temp_allocator)
+	if to_err != .None do return false
+	return linux.renameat2(linux.AT_FDCWD, from, linux.AT_FDCWD, to, {.NOREPLACE}) == .NONE
+}

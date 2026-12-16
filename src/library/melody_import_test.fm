@@ -1,0 +1,107 @@
+#module library
+
+#import "../jazz"
+#import "base:target"
+fmt :: #import "std:format"
+#import "std:os"
+#import "std:temporal"
+#import "std:testing"
+#import "std:threads"
+#import "trame:fsx"
+
+@(private)
+await_melody_save :: proc(allow_snapshot: bool) -> (published: bool) {
+	deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
+	for os.monotonic_nanoseconds() < deadline {
+		if poll_review(allow_snapshot) do return true
+		if _, pending := pending_snapshot(); pending || review().stage == .Failed do return false
+		threads.yield()
+	}
+
+	return false
+}
+
+@(test)
+test_melody_import :: proc(t: ^testing.T) {
+	dir, err := os.make_directory_temp("", "ivoire-melody-test-*", context.temp_allocator)
+	if !testing.expect(t, err == .None, "create a test profile") do return
+	defer _ = os.remove_all(dir)
+	keys := string.[target.OS == .Windows ?"USERPROFILE":"HOME",
+		target.OS == .Windows ?"LOCALAPPDATA": "XDG_DATA_HOME"]
+	previous: [2]string
+	present: [2]bool
+	defer {
+		for key, i in keys {
+			if present[i] { _ = os.set_env(key, previous[i]) }
+			else { _ = os.unset_env(key) }
+		}
+	}
+
+	for key, i in keys { previous[i], present[i] = os.lookup_env(key, context.temp_allocator) }
+
+	for key in keys {
+		if !testing.expect(t, os.set_env(key, dir) == .None, "isolate the profile") do return
+	}
+
+	music := fmt.temp("{}/Music/Ivoire", dir)
+	if !testing.expect(t, os.make_directory_all(music) == .None, "create the music folder") do return
+	export := fsx.path_join(music, "Songbook.html")
+	html :: "<a href='irealbook://Blue=Author=Swing=C=44=C%7CG7===First'>First</a>" +
+	"<a href='irealbook://Blue=Author=Swing=C=44=C%7CF7===Second'>Second</a>"
+	if !testing.expect(t, os.write_entire_file(export, transmute([]u8) html) == .None, "write two charts with the same title") do return
+	start()
+	defer stop()
+	if !testing.expect(t, await_index() && total() == 2, "load both charts") do return
+
+	chart :: jazz.LESSON_COUNT + 1
+	folder      := fsx.path_join(music, "Melodies")
+	digest      := snapshots[active].digests[chart]
+	destination := fsx.path_join(folder, fmt.temp("{}.mid", digest))
+	file        := fsx.path_join(dir, "dropped.MIDI")
+	header :: "MThd\x00\x00\x00\x06\x00\x00\x00\x01\x00\x60MTrk"
+	valid :: header + "\x00\x00\x00\x0c\x00\x90\x3c\x64\x60\x80\x3c\x00\x00\xff\x2f\x00"
+	long :: header + "\x00\x00\x00\x0d\x00\x90\x3c\x64\x86\x60\x80\x3c\x00\x00\xff\x2f\x00"
+	invalid :: header + "\x00\x00\x00\x0c\x00\x90\x3c\x64\x60\x90\x40\x64\x00\xff\x2f\x00"
+	inputs   := []string {invalid, long}
+	problems := []Problem {.Melody_File, .Melody_Length}
+	testing.expect_value(t, begin_melody(file, chart + 1), Problem.Melody_Chart)
+
+	for data, i in inputs {
+		if !testing.expect(t, os.write_entire_file(file, transmute([]u8) data) == .None, "write the dropped file") do return
+		if !testing.expect(t, begin_melody(file, chart) == .None, "queue validation") do return
+		if !testing.expect(t, !await_melody_save(true) && review().problem == problems[i], "reject an invalid lead before persistence") do return
+		_, status := os.lstat(destination, context.temp_allocator)
+		testing.expect_value(t, status, os.Error.Not_Found)
+		testing.expect_value(t, melody_source(1), Melody_Source.Study)
+		cancel_review()
+		_         = poll_review()
+		deadline := os.monotonic_nanoseconds() + i64(3 * temporal.Second)
+
+		for owner.load(.Acquire) != .Interface && os.monotonic_nanoseconds() < deadline {
+			_ = poll_review()
+			threads.yield()
+		}
+	}
+
+	if !testing.expect(t, os.write_entire_file(file, transmute([]u8) valid) == .None, "write a short melody") do return
+	if !testing.expect(t, begin_melody(file, chart) == .None, "queue the melody") do return
+	testing.expect_value(t, await_melody_save(false), false)
+	pending_chart, pending := pending_snapshot()
+	if !testing.expect(t, pending && pending_chart == chart && melody_source(1) == .Study, "wait for safe snapshot adoption") do return
+	if !testing.expect(t, poll_review() && review().stage == .Done, "adopt the saved melody") do return
+	testing.expect_value(t, melody_source(0), Melody_Source.Study)
+	testing.expect_value(t, melody_source(1), Melody_Source.Written)
+	testing.expect_value(t, written_phrase(1, 0, 0).notes[0], 60)
+	saved, load_err := os.read_entire_file(destination, context.temp_allocator)
+	testing.expect(t, load_err == .None && transmute(string) saved == valid, "persist the original MIDI bytes")
+	stop()
+	start()
+	if !testing.expect(t, await_index() && melody_source(1) == .Written, "reload the same arrangement") do return
+	if !testing.expect(t, begin_melody(file, chart) == .None, "queue a second drop") do return
+	if !testing.expect(t, !await_melody_save(true) && review().problem == .Melody_Exists, "refuse to overwrite the personal file") do return
+	if !testing.expect(t, os.write_entire_file(file, transmute([]u8) long) == .None, "prepare different bytes for the rename") do return
+	testing.expect(t, !publish_melody(file, destination), "refuse a destination created before the final rename")
+	saved, load_err = os.read_entire_file(destination, context.temp_allocator)
+	testing.expect(t, load_err == .None && transmute(string) saved == valid, "preserve the existing file")
+}

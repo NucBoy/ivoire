@@ -44,6 +44,10 @@ Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
 Share the stereo mixer, metronome and note transport between Linux and Windows. Only the device
 adapter and native window operations depend on the host. Ship the same offline recordings.
+On Windows, send the mixer's float stereo blocks directly to shared WASAPI. The engine
+converts to the endpoint format. Prime the queue before playback and after each reset.
+Reserve three device periods so a late wake need not interrupt the next period.
+Use actual queued frames for the score clock, not the requested buffer size.
 Build and test each desktop package on its target system before publishing it.
 The piano register opens a dropdown. Start with the Steinway B. Let the player switch between
 the Steinway B, Yamaha C5, Knight upright and Kawai grand during a song. Keep each sounding
@@ -116,7 +120,20 @@ Short, labelled study passages keep harmonic changes visible without scrolling a
 Imported charts carry changes, not recorded performances or lead melodies. Follow the written bars,
 meter and tempo where available. Base the exercise on nearby harmony and voice leading rather than
 restarting the same arpeggio at every change. Preserve the written first chord even if several songs share it.
-Start imported charts with both hands so the study is audible. Respect an explicit hand choice across songs.
+Do not pass an invented line off as the theme. Identify chord studies, adaptations and
+written melodies in the Songbook and Workshop. A chord-only chart starts with harmony;
+the player can explicitly select a right-hand study. Respect an explicit hand choice across songs.
+
+Attach a written melody to the exact chart digest, never just a matching title.
+The library worker can read a personal monophonic Standard MIDI file in quarter-note
+time. Keep it local. Align its notes to the chart clock, preserving rests and durations.
+Reject ambiguous polyphony instead of guessing which track is the theme.
+Accept it only in the workshop, where the player sees the chart that will receive it.
+For the exact Hit Trax HO0449 preview and So What chart, use the known bass and
+trumpet channels. Remove the count-in. End each bass note at the next attack
+when the voices overlap. Keep the two chord responses and loop only the 12 bars
+in the preview. Neither the file nor its performance belongs in the catalogue.
+For bundled melodies, check the source, form and key before enabling a match.
 
 The lessons teach jazz by playing it. The workshop drills any chart; a lesson explains one idea,
 then asks for it on the keys. Keep them in a third mode so neither page carries the other's controls.
@@ -152,7 +169,20 @@ external authority that remembers trial starts.
 Development builds show the same countdown and expiry card but always allow play.
 Keep their records separate. Select enforcement at compile time for distributed builds.
 On expiry, stop sound and playback and keep licence instructions, the site and exit available.
-Use Trame's offline signature check and a separate product identity. Keep checkout disabled until the shop is configured.
+Use Trame's offline signature check and a separate product identity. Sell one personal,
+perpetual licence for €29 including tax. Use Ivoire User License for the Paddle product.
+Display Personal License for the edition and keep the signed
+edition ID `supporter`. Generate the production Worker mapping from the checkout price.
+The product ID identifies the catalogue entry, not a purchase or an entitlement.
+The website links to the stable archives and opens Paddle for a new purchase.
+Publish the exact CI archives used for the checksums and signed executable manifests.
+A tag build must never replace a release asset, even when the source revision matches.
+The Ivoire Worker issues and delivers the licence. Keep the receipt page available if sales
+pause after a payment. The desktop never handles payment data.
+
+The shared Paddle account has one default payment link for several products.
+Resume an existing Ivoire transaction on the Ivoire domain so completion returns
+to the right licence service. Never start a new order from the resume page.
 
 The Songbook keeps browsing separate from changes to the library. A dropped iReal file
 opens a review sheet. Local imports, online downloads and removal share the same selection
@@ -231,13 +261,17 @@ Keep the piano within reach on the opening screen. The same voicings drive the c
 the highlighted keys and the listening exercise. The heading names the II–V–I family.
 In the exercise, lowercase ii denotes the minor chord. Use firm, tapered serifs for chord symbols
 so the Roman numerals stay distinct at small sizes.
+Use the English Workshop test capture for both the website preview and its enlarged view.
+Keep the native aspect ratio so the score and keyboard match the desktop layout.
+
 Website controls use the instrument's materials to distinguish actions. Brushed brass
 marks downloads and navigation. Ebony switches have a glass lamp for playback.
 Ivory chord keys sink into the walnut without changing colour. Light comes from above
 and to the left. The contact shadow closes as the key travels. Reserve the travel
 inside the frame so the keyboard never moves.
-The website offers the Linux preview directly. The archive contains the application and its font
-licenses, not the Nix build environment. Keep the shop separate from the download.
+Engrave the platform symbol beside each download name. Keep the names as the accessible
+labels and the arrows as the action. The archive contains the application and its font
+licenses, not the Nix build environment. Describe the trial for the linked build only.
 
 MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
 so releasing one never silences another. Only local gestures and playback go to MIDI out to prevent feedback.

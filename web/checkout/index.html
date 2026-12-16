@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="strict-origin">
+  <title>Resume checkout · Ivoire</title>
+  <link rel="stylesheet" href="../style.css">
+  <style>
+    main { max-width: 38rem; margin: 15vh auto; padding: 2rem; }
+    main h1 { font-size: 2.5rem; }
+    main p { margin: 1.5rem 0; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Ivoire User License</h1>
+    <p id="status" role="status">Open the payment link for your Ivoire order.</p>
+    <a href="../pricing/">License details</a>
+  </main>
+  <script>
+    const transaction = new URLSearchParams(location.search).get("_ptxn");
+    const message = document.getElementById("status");
+    if (/^txn_[a-z0-9]{26}$/.test(transaction)) {
+      message.textContent = "Opening your order…";
+      const script = document.createElement("script");
+      script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+      script.onerror = () => { message.textContent = "Paddle did not load. Reload this page to try again."; };
+      // Paddle.js opens the transaction from _ptxn during initialization.
+      script.onload = () => Paddle.Initialize({
+        token: "live_c6aa40ecbd9a1df2d8325917f6a",
+        eventCallback(event) {
+          const data = event.data;
+          if (event.name === "checkout.loaded") {
+            if (data.transaction_id !== transaction || data.items.length !== 1 ||
+                data.items[0].price_id !== "pri_01m9z7004ny1rr7fy0gjsmyy3e") {
+              Paddle.Checkout.close();
+              message.textContent = "Check your order link. This page only accepts Ivoire orders.";
+              return;
+            }
+            message.textContent = "Complete your order in Paddle to receive your license.";
+          } else if (event.name === "checkout.completed" && data.transaction_id === transaction) {
+            location.replace("../thanks/?txn=" + transaction);
+          } else if (event.name === "checkout.error" || event.name === "checkout.closed") {
+            message.textContent = "Check your order status before you try again.";
+          }
+        }
+      });
+      document.head.append(script);
+    }
+  </script>
+</body>
+</html>

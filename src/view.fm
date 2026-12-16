@@ -5,6 +5,7 @@
 fmt :: #import "std:format"
 #import "audio"
 #import "jazz"
+#import "library"
 #import "support"
 #import "trame:font"
 #import "trame:draw"
@@ -128,7 +129,7 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 	score   := phrase(index)
 	line    := score.notes
 	left    := p.hand == .Both ?w / 2: w / 5
-	written := jazz.is_piece(p.lesson)
+	written := jazz.is_piece(p.lesson) || library.melody_source(p.lesson - jazz.lesson_count()) == .Written
 	playing := p.mode == .Example || p.mode == .Sequence
 	step    := playing ?p.cursor - 1: p.melody_step
 
@@ -138,6 +139,11 @@ staff :: proc(x, w, index: int, chord: jazz.Chord, current: bool) {
 		if written { head = x + left + score.onset[i] * (w - left - 12) / jazz.PHRASE_LENGTH }
 		position, alteration := staff_pitch(note, index)
 		tint: u32 = 0x31634e
+		if position < -4 || position > 20 {
+			// A ledger line outside the staff panel crosses the piano controls.
+			label(head - 3, 265, 12, tint, fmt.temp("{}{}", pitch_name(note), note / 12 - 1))
+			continue
+		}
 		if current && i == step && (!playing || p.automatic[note]) {
 			rect(head - 4, 278 - 3 * position, 20, 13, 3, 0xd4e8ce)
 			tint = 0x185239
@@ -154,7 +160,11 @@ staff_harmony :: proc(center, index: int, chord: jazz.Chord, color: u32) {
 	for n in chord.notes {
 		if n == 0 do continue
 		step, alteration := staff_pitch(n, index)
-		displaced         = step - last <= 1 && !displaced
+		if step < -4 {
+			label(center - 12, 282, 12, color, fmt.temp("{}{}", pitch_name(n), n / 12 - 1))
+			continue
+		}
+		displaced   = step - last <= 1 && !displaced
 		head       := center - 6 + (displaced ?11: 0)
 		accidental := 0
 		if alteration != 0 {
@@ -187,6 +197,18 @@ page_clip :: proc(x: int, drop: int = 0) {
 	shade(x + 1, 256 + drop, 2, 38, 1, 0xffefb8ff, 0xe9b864ff)
 	shade(x, 256 + drop, 6, 38, 2, 0x5f230000, 0x562b0099)
 	slotted_pin(x + 3, 293 + drop)
+}
+
+melody_source_label :: proc(id: int) -> string {
+	if library.is_excerpt(id - jazz.lesson_count()) do return i18n.tr("12-bar excerpt")
+	source: library.Melody_Source = .Study
+	if id >= jazz.lesson_count() { source = library.melody_source(id - jazz.lesson_count()) }
+	else if jazz.is_piece(id) { source = .Written }
+	switch source {
+	case .Study: return i18n.tr("Chord study")
+	case .Adaptation: return i18n.tr("Adaptation")
+	case .Written: return i18n.tr("Written melody")
+	}
 }
 
 // The workshop and the lessons share one brass frame and one sheet of paper.
@@ -230,7 +252,8 @@ workshop :: proc(w: int, c: jazz.Chord) {
 
 		title = short_text(name, low)
 	}
-	inscription(197, 73, 27, 0xe6b464, title, .Brass, face = serif)
+	inscription(197, 65, 27, 0xe6b464, title, .Brass, face = serif)
+	inscription(197, 94, 14, 0xe6b464, melody_source_label(p.lesson), .Brass)
 	unit := i18n.tr(abs(p.shift), "{} semitone", "{} semitones")
 	adjust(w - 468, 72, 168, fmt.temp(unit, p.shift), .Shift, 1)
 	transport_keys(w - 284, 72)
@@ -248,8 +271,11 @@ workshop :: proc(w: int, c: jazz.Chord) {
 		if p.mode == .Idle {
 			tip = p.in_french ?"Jouez l’accord suivant": "Play the next change"
 		}
-	} else if p.lesson >= jazz.lesson_count() && p.hand != .Left {
-		tip = p.in_french ?"Étude mélodique d’après les accords": "Melodic study from the chords"
+	} else if p.lesson >= jazz.lesson_count() && p.mode == .Idle &&
+	library.melody_source(p.lesson - jazz.lesson_count()) != .Written {
+		tip = i18n.tr("Drop a MIDI file to add a melody.")
+	} else if p.lesson >= jazz.lesson_count() && p.hand == .Right {
+		tip = ""
 	}
 	if len(tip) <= limit {
 		engrave(48, 161, 21, ink, tip)

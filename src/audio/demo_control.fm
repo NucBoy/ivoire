@@ -42,7 +42,7 @@ demo_positions: Demo_Mailbox(Demo_Position) = {middle = 1, back = 2}
 demo_generation: Atomic(u64)
 
 @(private)
-demo_closing, demo_reading: Atomic(bool)
+demo_lookups_paused, demo_reading: Atomic(bool)
 
 @(private)
 put_demo :: proc(box: ^Demo_Mailbox($Value), value: Value) {
@@ -69,9 +69,15 @@ demo_position :: proc(id: u64) -> (Demo_Position, bool) {
 	return position, id != 0 && position.generation == id && demo_generation.load(.Acquire) == id
 }
 
-// The library is immutable until shutdown. Wait only for a lookup already in progress.
-quiesce_demo :: proc() {
-	demo_closing.store(true, .Seq_Cst)
+// Pausing and checking are separate so a frame never waits for the audio worker.
+pause_demo_lookup :: proc() { demo_lookups_paused.store(true, .Seq_Cst) }
 
-	for demo_reading.load(.Seq_Cst) { threads.yield() }
+demo_lookup_idle :: proc() -> bool { return !demo_reading.load(.Seq_Cst) }
+
+resume_demo_lookup :: proc() { demo_lookups_paused.store(false, .Seq_Cst) }
+
+quiesce_demo :: proc() {
+	pause_demo_lookup()
+
+	for !demo_lookup_idle() { threads.yield() }
 }

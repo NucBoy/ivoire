@@ -48,6 +48,10 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 	decoder := fmt.temp("{}.bank.obj", program)
 	defer os.remove(decoder)
 	if !compile_decoder_windows(decoder, release) do return false
+	output := fmt.temp("{}.audio.obj", program)
+	defer os.remove(output)
+	if !execute({ "clang-cl.exe", "/nologo", "/c", "/MT", "/std:c11",
+			release ?"/O2": "/Od", fmt.temp("/Fo{}", output), "src/audio/native/output_windows.c"}) do return false
 	plan := toolbox.formula_build_plan({
 			pkg  = "src",
 			out  = program,
@@ -56,7 +60,7 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 			defines     = {development_define(!release)},
 			windows_gui = release,
 			windows_system32 = release,
-			extra_libs       = {decoder},
+			extra_libs       = {decoder, output, "ole32.lib", "avrt.lib"},
 		})
 	resource := fmt.temp("{}.res", plan.obj_path)
 	defer os.remove(plan.obj_path)
@@ -143,6 +147,7 @@ package_windows :: proc(trame, bank: string) -> bool {
 		{"src/assets/SourceSans3-OFL.txt", "licenses/SourceSans3-OFL.txt"},
 		{"src/assets/Bravura-LICENSE.txt", "licenses/Bravura-LICENSE.txt"},
 		{"src/assets/Salamander-LICENSE.txt", "licenses/Salamander-LICENSE.txt"},
+		{"src/assets/OpenEWLD-LICENSE.txt", "licenses/OpenEWLD-LICENSE.txt"},
 		{"src/assets/dr_flac-LICENSE.txt", "licenses/dr_flac-LICENSE.txt"},
 		{"build/D3D12/LICENSE-Agility-SDK.txt", "licenses/LICENSE-Agility-SDK.txt"},
 		{fmt.temp("{}/LICENSE", formula_root), "licenses/Formula-LICENSE.txt"},

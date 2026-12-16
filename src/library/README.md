@@ -6,6 +6,21 @@ An identical decoded chart appears once in saved imports. Different arrangements
 The library file is `$XDG_DATA_HOME/ivoire/songbook.ivr` (normally `~/.local/share/ivoire/songbook.ivr`)
 or `%LOCALAPPDATA%\ivoire\songbook.ivr`. Close Ivoire before restoring a backup.
 
+## Local MIDI melodies
+
+Open a saved chart in Workshop. Drop one `.mid` or `.midi` file into Ivoire.
+Use Standard MIDI format 0 or 1 with quarter-note timing and one monophonic part.
+Match the key and bar order to the chart. Start at its first beat. Include any initial rests.
+Ivoire uses the chart tempo. The MIDI file stays in `~/Music/Ivoire/Melodies/` under the chart's SHA-256 name.
+
+For **So What** by Miles Davis, open the Jazz 1400 chart.
+Download the [Hit Trax MIDI preview](https://www.mididb.com/miles-davis/so-what-midi/).
+Drop the original `AUD_HO0449.mid` into Workshop. Select **Both hands**, then **Loop**.
+Ivoire recognizes this specific preview. It plays 12 bars at 160 bpm without the count-in.
+The piano plays the bass calls and chord responses. This excerpt ends before the bridge.
+
+## Local HTML files
+
 For a read-only collection, pass the path to one local iReal Pro HTML export when you launch Ivoire.
 Ivoire reads the first argument with an `.html` or `.htm` suffix, ignoring case.
 It reads each iReal link in the file in order. Opening a local file does not contact the server.

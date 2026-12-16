@@ -904,6 +904,14 @@ test_import_sheet :: proc(dir: string) {
 	press(.Return)
 	wait_for(window, .Done)
 	assert(library.total() == 4 && library.review().completed == 1 && p.lesson == 0 && search_query() == "")
+	// A lesson hides the open chart, so a MIDI file must not change it.
+	before := p
+	p.menu, p.free, p.course = false, false, true
+	p.lesson = jazz.lesson_count()
+	drop_melody(format.temp("{}/Absent.mid", dir))
+	assert(p.menu && panel.melody_return && panel.melody_error == .Melody_Chart)
+	panel.melody_return, panel.melody_error = false, .None
+	p = before
 	press(.Return)
 	press(.M, {.Ctrl})
 	wait_for(window, .Review)

@@ -1,0 +1,13 @@
+#module library
+
+#import "std:sys/windows"
+#import "std:text/utf16"
+
+@(private)
+publish_melody :: proc(source, destination: string) -> bool {
+	from, from_err := utf16.encode_alloc(source, context.temp_allocator)
+	if from_err != .None do return false
+	to, to_err := utf16.encode_alloc(destination, context.temp_allocator)
+	if to_err != .None do return false
+	return windows.file_rename(windows.wstring(raw_data(from)), windows.wstring(raw_data(to)), windows.MOVEFILE_WRITE_THROUGH)
+}
