@@ -139,6 +139,12 @@ test_piano_selector :: proc() -> bool {
 
 	initial := pianos[piano_choices[0]].instrument
 	select_instrument(initial)
+	if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) == "1" {
+		if !render_offscreen("build/workshop-en.png", size, layout.scale) do return false
+		activate(.Language, 0)
+		if !render_offscreen("build/workshop-fr.png", size, layout.scale) do return false
+		activate(.Language, 0)
+	}
 	click(x, y)
 	if p.piano_cursor != 0 do return false
 	render_piano(size, layout, false)
@@ -301,7 +307,7 @@ test_piano :: proc() -> bool {
 	#if #config(IVOIRE_DEVELOPMENT, false) {
 		if os.get_env("IVOIRE_TEST_AUDIO", context.temp_allocator) == "1" {
 			for lesson in 0..<jazz.lesson_count() {
-				if jazz.is_piece(lesson) && !render_piece(lesson) { return false }
+				if jazz.is_piece(lesson) && !render_piece(lesson) do return false
 			}
 		}
 	}
@@ -977,13 +983,13 @@ demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: De
 #if #config(IVOIRE_DEVELOPMENT, false) {
 	// Capture the same notes and pedal windows without racing the sound device.
 	render_piece :: proc(lesson: int) -> bool {
-		if !synth.instrument_available(synth.STEINWAY) { return false }
+		if !synth.instrument_available(synth.STEINWAY) do return false
 		writer: fsx.Writer
 		if !fsx.writer_open(&writer, format.temp("build/piece-{}.f32le", lesson)) { return false }
 		defer fsx.writer_abort(&writer)
 		state: demo.State
 		count := jazz.count(lesson)
-		demo.start(&state, {lesson = lesson, count = count, loop = true, hand = .Both, lookup = demo_step})
+		demo.start(&state, {.lesson, .count, loop = true, hand = .Both, lookup = demo_step})
 		mixer := synth.Synth {instrument = synth.STEINWAY}
 		block: [4096]synth.Stereo_Frame
 		bpm      := jazz.tempo(lesson)
@@ -994,7 +1000,7 @@ demo_trace :: proc(request: demo.Request, block, end, change: int) -> (trace: De
 			if state.step == count - 1 { state.request.loop = false }
 			events, span := demo.advance(&state, bpm, len(block))
 			if events.click > 0 { clicks += 1 }
-			if !state.active && frame < duration { return false }
+			if !state.active && frame < duration do return false
 			mixer.pedal = events.pedal
 
 			for event in events.notes[:events.count] {

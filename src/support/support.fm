@@ -77,7 +77,7 @@ initial_status :: proc(stored: licence.Status) -> Status {
 	#if product.DEVELOPMENT {
 		if value, ok := os.lookup_env("IVOIRE_TRIAL_DAYS_LEFT", context.temp_allocator); ok {
 			for days in 0..=30 {
-				if value == fmt.temp("{}", days) { return countdown(i64(days) * DAY) }
+				if value == fmt.temp("{}", days) do return countdown(i64(days) * DAY)
 			}
 		}
 	}
