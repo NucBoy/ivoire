@@ -120,10 +120,15 @@ Start imported charts with both hands so the study is audible. Respect an explic
 
 The lessons teach jazz by playing it. The workshop drills any chart; a lesson explains one idea,
 then asks for it on the keys. Keep them in a third mode so neither page carries the other's controls.
-Order the course by what each idea needs: intervals and swing, sevenths, guide tones, voicings, the
-blues, then scales, targets and lines. Never lock a lesson. A player may already know the start.
+Order the course by what each idea needs: intervals, swing, triads and sevenths; then progressions,
+guide tones, voicings and turnarounds; then the blues, modes and pentatonics; then targets, bebop,
+melodic minor and altered colours. Never lock a lesson. A player may already know the start.
 One exercise holds one idea, a few short sentences and one action. Write no note names in the text,
 because every exercise transposes. Spell the notes from the written interval so a flat stays a flat.
+Check the theory against Mark Levine, *The Jazz Theory Book*. Take facts and order from it, never
+its wording, figures or transcriptions. Call no note forbidden: the fourth of a major or dominant
+chord rubs when held and passes well. Do not promise one scale for a minor ii–V–i; none fits all
+three chords. Rootless voicings are a choice, not a rule. Test the claims that the texts make.
 Write the texts and phrases for Ivoire. Name recordings to hear, but never copy their melodies.
 
 Use five kinds of exercise. Play shows its notes. Echo hides them after the first, because jazz is

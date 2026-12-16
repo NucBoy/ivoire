@@ -418,13 +418,13 @@ school_contents :: proc(w: int) {
 		shadow(x + 1, y + 2, width, tall, 4, 3, 0x46250440)
 		rect(x, y, width, tall, 4, hot ?0xa57940: 0xcbb594)
 		rect(x + 1, y + 1, width - 2, tall - 2, 3, hot ?0xfffaec: 0xf8efd9)
-		engrave(x + 9, y + 3, 27, 0xb08d57, fmt.temp("{}", i + 1))
-		fit_engraving(x + 38, y + 7, width - 44, 19, hot ?wine: ink, i18n.tr(lesson.title))
+		engrave(x + 9, y, 25, 0xb08d57, fmt.temp("{}", i + 1))
+		fit_engraving(x + 38, y + 3, width - 44, 19, hot ?wine: ink, i18n.tr(lesson.title))
 
 		for exercise in 0..<len(lesson.exercises) {
 			mark := x + 38 + exercise * 15
-			rect(mark, y + tall - 17, 10, 10, 5, 0xa58f70)
-			rect(mark + 1, y + tall - 16, 8, 8, 4, school_is_done(i, exercise) ?green: 0xf1e4c8)
+			rect(mark, y + tall - 15, 10, 10, 5, 0xa58f70)
+			rect(mark + 1, y + tall - 14, 8, 8, 4, school_is_done(i, exercise) ?green: 0xf1e4c8)
 		}
 
 		region(x, y, width, tall, .School_Card, i)

@@ -80,8 +80,15 @@ lesson :: proc(index: int) -> Lesson {
 	return LESSONS[index]
 }
 
-exercise :: proc(lesson_index, index: int) -> Exercise {
-	entry := lesson(lesson_index)
+// Return -1 for an unknown lesson.
+lesson_index :: proc(slug: string) -> int {
+	for entry, i in LESSONS { if entry.slug == slug do return i }
+
+	return -1
+}
+
+exercise :: proc(chapter, index: int) -> Exercise {
+	entry := lesson(chapter)
 	if index < 0 || index >= len(entry.exercises) do return {}
 	return entry.exercises[index]
 }
@@ -125,6 +132,7 @@ read_harmony :: proc(symbol: string) -> Harmony {
 	result       := Harmony {root, {0, 4, 7, 10}, 2}
 	if strings.has_prefix(suffix, "maj") { result.intervals = { 0, 4, 7, 11 } }
 	else if strings.has_prefix(suffix, "m7b5") { result.intervals = { 0, 3, 6, 10 }; result.ninth = 0 }
+	else if strings.has_prefix(suffix, "m(maj7)") { result.intervals = { 0, 3, 7, 11 } }
 	else if strings.has_prefix(suffix, "m") { result.intervals = { 0, 3, 7, 10 } }
 	if strings.contains(suffix, "(b9)") { result.ninth = 1 }
 	return result
@@ -264,7 +272,7 @@ walking_bass :: proc(score: ^Score, beat, shift: int) -> int {
 	step := beat % 4
 	if step < 3 do return root + now.intervals[step]
 	arrival := 36 + ((next.root.pitch + shift) % 12 + 12) % 12
-	if arrival == root { return root + (now.intervals[3] == 11 ?9: 10) }
+	if arrival == root { return root + (now.intervals[3] == 10 ?10: 9) }
 	return arrival > root + now.intervals[2] ?arrival - 1: arrival + 1
 }
 

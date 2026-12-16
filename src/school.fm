@@ -8,7 +8,7 @@ fmt :: #import "std:format"
 #import "trame:config"
 
 PROGRESS_PREF :: "course.progress"
-LESSONS_MAX :: 12
+LESSONS_MAX :: 16
 // A tenth of a second separates a relaxed hand from a wrong beat.
 TIMING_WINDOW_MS :: 100
 ANSWER_PAUSE_MS :: 1400

@@ -49,7 +49,7 @@ For imported chord charts, Ivoire generates a study. The chart does not contain 
 
 ### Follow the lessons
 
-Select **Lessons**. Twelve lessons go from the first interval to altered chords, with 64 exercises.
+Select **Lessons**. Sixteen lessons go from the first interval to altered scales, with 104 exercises.
 Start anywhere. Select **Continue the course** to open the first exercise you have not completed.
 Select **Listen** to hear the exercise. Use **−** and **+** to move it to another key.
 

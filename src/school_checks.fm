@@ -13,6 +13,16 @@ failed :: proc(location := #caller_location) -> bool {
 	return false
 }
 
+school_seek :: proc(title: string) {
+	for lesson in 0..<course.lesson_count() {
+		for entry, exercise in course.lesson(lesson).exercises {
+			if entry.title == title { school_open(lesson, exercise); return }
+		}
+	}
+
+	assert(false, title)
+}
+
 // Play a written note from a separate source, as a MIDI keyboard would.
 school_press :: proc(note: int) {
 	p.external[note] = 1
@@ -77,7 +87,8 @@ test_school :: proc() -> bool {
 	school_read_progress("")
 	if school_total() != 0 do return failed()
 	school_read_progress("unknown=3;swing=x;intervals=255;blues-scale=5")
-	if school_done_count(0) != 6 || school_done_count(1) != 0 || school_done_count(7) != 2 do return failed()
+	if school_done_count(0) != len(course.lesson(0).exercises) || school_done_count(1) != 0 ||
+	school_done_count(course.lesson_index("blues-scale")) != 2 do return failed()
 	school_read_progress(saved)
 	if school.done != done do return failed()
 
@@ -102,7 +113,7 @@ test_school_mistakes :: proc() -> bool {
 	school_lift(64)
 
 	// An echo hides its notes, then helps after two mistakes.
-	school_open(0, 5)
+	school_seek("Your first echo")
 	if p.mode != .Example || school_light(60) != .Target do return failed()
 	school_play_cell(0)
 	if school.cell != 1 || school_light(64) != .None do return failed()
@@ -115,12 +126,12 @@ test_school_mistakes :: proc() -> bool {
 	if school_light(64) != .Target do return failed()
 
 	// The same chord needs a new attack. Common notes can stay down.
-	school_open(6, 1)
+	school_seek("The whole form")
 	school_play_cell(0)
 	if school.cell != 1 do return failed()
 	school_release()
 	if school.cell != 1 do return failed()
-	school_open(3, 1)
+	school_seek("Move as little as possible")
 	notes := [62, 65, 69, 72]
 
 	for note in notes { school_press(note) }
@@ -147,7 +158,7 @@ test_school_mistakes :: proc() -> bool {
 }
 
 test_school_quiz :: proc() -> bool {
-	school_open(0, 4)
+	school_seek("Name that interval")
 	if p.mode != .Example || school.answer != -1 do return failed()
 	wrong := (school.choice + 1) % school.score.count
 	_      = school_key(2 + wrong)
@@ -166,7 +177,7 @@ test_school_quiz :: proc() -> bool {
 }
 
 test_school_rhythm :: proc() -> bool {
-	school_open(1, 2)
+	school_seek("Long, short")
 	activate(.Sequence, 0)
 	if !school_running() do return failed()
 	beat_ms := 60000 / p.tempo
@@ -211,7 +222,7 @@ test_school_rhythm :: proc() -> bool {
 }
 
 test_school_improvisation :: proc() -> bool {
-	school_open(9, 4)
+	school_seek("Hit the change")
 	school_press(60)
 	school_lift(60)
 	if school.hits != 0 do return failed()
@@ -352,18 +363,20 @@ render_school :: proc() -> bool {
 	}
 
 	if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) != "1" do return true
-	shots := [6]School_Shot {
-		{"build/school-play.png", 3, 1, 0}, {"build/school-echo.png", 7, 2, 0}, {"build/school-quiz.png", 2, 4, 0},
-		{"build/school-rhythm.png", 5, 3, 0}, {"build/school-blues.png", 7, 5, 0}, {"build/school-line.png", 10, 3, 3},
+	shots := [8]School_Shot {
+		{"build/school-play.png", "Move as little as possible", 0}, {"build/school-echo.png", "Call and response", 0},
+		{"build/school-quiz.png", "Three colours by ear", 0}, {"build/school-rhythm.png", "Comp with shells", 0},
+		{"build/school-blues.png", "Tell your story", 0}, {"build/school-line.png", "A complete line", 3},
+		{"build/school-altered.png", "Everything altered", 0}, {"build/school-night.png", "Night colours", 0},
 	}
 	activate(.Language, 0)
 	defer activate(.Language, 0)
-	school_read_progress("intervals=63;swing=31;sevenths=7;two-five-one=1")
+	school_read_progress("intervals=127;swing=31;triads=63;sevenths=7")
 	school.open = false
 	if !render_offscreen("build/school-contents.png", { 1200, 825 }, 1.25) do return failed()
 
 	for shot in shots {
-		school_open(shot.lesson, shot.exercise)
+		school_seek(shot.title)
 		halt()
 		school.shift = shot.shift
 		kind        := school_exercise().kind
@@ -388,6 +401,6 @@ render_school :: proc() -> bool {
 }
 
 School_Shot :: struct {
-	path: string,
-	lesson, exercise, shift: int,
+	path, title: string,
+	shift:       int,
 }

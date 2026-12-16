@@ -141,6 +141,9 @@ fr Accompagner
 en Improvise
 fr Improviser
 
+en Go deeper
+fr Approfondir
+
 en Hearing intervals
 fr Entendre les intervalles
 
@@ -168,8 +171,8 @@ fr Un demi-ton sous l’octave : septième majeure, brillante et tendue. Deux de
 en Turn them over
 fr Renverse-les
 
-en Move the lower note up an octave. The third becomes a sixth and the fifth becomes a fourth. The two numbers always add up to nine.
-fr Monte la note grave d’une octave. La tierce devient une sixte, la quinte devient une quarte. La somme des deux chiffres fait toujours neuf.
+en Move the lower note up an octave. Major becomes minor, a third becomes a sixth, and a perfect interval stays perfect. The two numbers always add up to nine.
+fr Monte la note grave d’une octave. Le majeur devient mineur, la tierce devient une sixte, et un intervalle juste reste juste. La somme des deux chiffres fait toujours neuf.
 
 en Name that interval
 fr Nomme l’intervalle
@@ -185,6 +188,21 @@ fr Quinte juste
 
 en Listen without looking at the keys. Sing both notes before you answer. A minor third sounds darker, a fifth sounds hollow and open.
 fr Écoute sans regarder les touches. Chante les deux notes avant de répondre. La tierce mineure est plus sombre, la quinte sonne creuse et ouverte.
+
+en Wider leaps
+fr Des sauts plus larges
+
+en Perfect fourth
+fr Quarte juste
+
+en Tritone
+fr Triton
+
+en Major sixth
+fr Sixte majeure
+
+en Sing before you answer. The fourth sounds firm, like a call. The tritone wants to move. The sixth is wide and warm.
+fr Chante avant de répondre. La quarte sonne ferme, comme un appel. Le triton veut bouger. La sixte est large et chaleureuse.
 
 en Your first echo
 fr Ton premier écho
@@ -207,8 +225,8 @@ fr Le tempo passe avant les notes. Joue une touche à chaque temps, comme des pa
 en Two and four
 fr Deux et quatre
 
-en Marches lean on one and three. Jazz leans on two and four, where the drummer closes the hi-hat. Tap your foot there too.
-fr Une marche militaire appuie le un et le trois. Le jazz appuie le deux et le quatre, quand le batteur ferme la charleston. Bats-les aussi du pied.
+en Marches lean on one and three. Jazz leans on two and four, where the drummer closes the hi-hat. Tap your foot wherever it feels natural.
+fr Une marche appuie le un et le trois. Le jazz appuie le deux et le quatre, quand le batteur ferme la charleston. Bats du pied comme cela te vient.
 
 en Long, short
 fr Longue, brève
@@ -228,6 +246,57 @@ fr Pousse le temps
 en Both chords now land just ahead of a strong beat. The band seems to lean forward. Keep counting: the beat itself must never move.
 fr Les deux accords tombent maintenant juste avant un temps fort. L’orchestre semble se pencher en avant. Continue de compter : le tempo, lui, ne bouge pas.
 
+en Four triads
+fr Les quatre triades
+
+en Bix Beiderbecke, In a Mist. His augmented chords float without ever landing.
+fr Bix Beiderbecke, In a Mist. Ses accords augmentés flottent sans jamais se poser.
+
+en Stack two thirds
+fr Empile deux tierces
+
+en A major third with a minor third on top makes a major triad. Swap the two and it turns minor. Only the middle note moves.
+fr Une tierce majeure surmontée d’une tierce mineure donne une triade majeure. Échange-les : elle devient mineure. Seule la note du milieu bouge.
+
+en Squeeze and stretch
+fr Serre et étire
+
+en Two minor thirds make a diminished triad, tight and tense. Two major thirds make an augmented triad, which seems to float.
+fr Deux tierces mineures donnent une triade diminuée, serrée et tendue. Deux tierces majeures donnent une triade augmentée, qui semble flotter.
+
+en Three positions
+fr Trois positions
+
+en Put the root, the third or the fifth at the bottom: three positions of one chord. With the fifth below, a triad sounds especially strong.
+fr Mets la fondamentale, la tierce ou la quinte en bas : trois positions du même accord. Avec la quinte en bas, une triade sonne particulièrement fort.
+
+en One triad per step
+fr Une triade par degré
+
+en Build a triad on each note of a major scale. The order never changes: major, minor, minor, major, major, minor, diminished.
+fr Construis une triade sur chaque note d’une gamme majeure. L’ordre ne change jamais : majeur, mineur, mineur, majeur, majeur, mineur, diminué.
+
+en Name that triad
+fr Nomme la triade
+
+en Major triad
+fr Triade majeure
+
+en Minor triad
+fr Triade mineure
+
+en Diminished triad
+fr Triade diminuée
+
+en Major sounds settled, minor more inward, diminished on edge. Listen to the top note too: only the diminished one lowers it.
+fr La majeure est posée, la mineure plus intérieure, la diminuée sur les nerfs. Écoute aussi la note du haut : seule la diminuée l’abaisse.
+
+en A broken triad
+fr Triade brisée
+
+en Soloists play triads one note at a time to give a line some backbone. Find this one by ear.
+fr Les solistes jouent les triades note par note pour donner une charpente à leurs phrases. Trouve celle-ci à l’oreille.
+
 en Seventh chords
 fr Les accords de septième
 
@@ -243,20 +312,26 @@ fr Empile des tierces : fondamentale, tierce, quinte. C’est une triade. Ajoute
 en One finger, three colours
 fr Un doigt, trois couleurs
 
-en Lower the seventh: the major chord turns into a dominant and wants to move. Lower the third as well: it becomes minor and calms down.
-fr Baisse la septième : l’accord majeur devient dominante et veut avancer. Baisse aussi la tierce : il devient mineur et s’apaise.
+en Lower the seventh: major becomes dominant and wants to move. Lower the third too: minor. Charts often write a triangle for major seventh and a dash for minor.
+fr Baisse la septième : le majeur devient dominante et veut avancer. Baisse aussi la tierce : mineur. On note souvent un triangle pour la septième majeure, un tiret pour le mineur.
 
 en Darker still
 fr Plus sombre encore
 
-en Keep going down. Lower the fifth to get a half-diminished chord. Lower the seventh again: the diminished chord divides the octave into four equal parts.
-fr Continue à descendre. Baisse la quinte : accord demi-diminué. Baisse encore la septième : l’accord diminué partage l’octave en quatre parts égales.
+en Lower the fifth: half-diminished, a circle with a slash on many charts. Lower the seventh again: diminished, four notes at equal distances.
+fr Baisse la quinte : demi-diminué, souvent noté par un cercle barré. Baisse encore la septième : diminué, quatre notes à égale distance.
 
 en Same notes, new bass
 fr Mêmes notes, autre basse
 
 en Take the lowest note and put it on top. The chord keeps its name but changes its balance. Inversions let your hand stay in one place.
 fr Prends la note la plus grave et pose-la au sommet. L’accord garde son nom mais change d’équilibre. Avec les renversements, la main reste sur place.
+
+en Every other note
+fr Une note sur deux
+
+en Take every other note of a major scale, starting on each step. You get seven chords and only one dominant, on five. That is why it points home.
+fr Prends une note sur deux d’une gamme majeure, en partant de chaque degré. Sur sept accords, une seule dominante, sur le cinq. Voilà pourquoi elle ramène à la maison.
 
 en Three colours by ear
 fr Trois couleurs à l’oreille
@@ -303,11 +378,17 @@ fr Une autre tonalité
 en Every major key has its own ii–V–I, and tunes travel through several. Once this one is comfortable, use the transposition buttons and visit all twelve.
 fr Chaque tonalité majeure a son ii–V–I, et les thèmes en traversent plusieurs. Quand celui-ci est confortable, transpose-le et visite les douze.
 
+en The arrival departs
+fr L’arrivée repart
+
+en The home chord turns minor and starts a new phrase, one whole step lower. Many tunes travel this way. Spot the two keys.
+fr L’accord d’arrivée devient mineur et lance une nouvelle phrase, un ton plus bas. Beaucoup de thèmes voyagent ainsi. Repère les deux tonalités.
+
 en Five safe notes
 fr Cinq notes sûres
 
-en Start the band and play only the green notes. These five fit every chord here. Play a short idea, leave a silence, then answer it.
-fr Lance l’orchestre et joue seulement les notes vertes. Ces cinq notes vont avec tous les accords d’ici. Joue une idée courte, laisse un silence, puis réponds.
+en Two notes of the scale can rub here: the fourth of the five chord and the fourth of the home chord. Leave them out. The five green notes fit every chord.
+fr Deux notes de la gamme peuvent frotter ici : la quarte de l’accord de cinq et celle de l’accord d’arrivée. Enlève-les. Les cinq notes vertes vont partout.
 
 en Guide tones
 fr Les notes guides
@@ -320,6 +401,12 @@ fr Deux notes suffisent
 
 en The third and the seventh decide the colour of a chord. The bass already plays the root. With only two notes, the listener hears everything.
 fr La tierce et la septième donnent sa couleur à l’accord. La basse joue déjà la fondamentale. Avec deux notes seulement, l’auditeur entend tout.
+
+en The restless pair
+fr Le couple instable
+
+en Only the dominant has a tritone between its third and its seventh. The two notes pull in opposite directions. Give them what they want.
+fr Seule la dominante a un triton entre sa tierce et sa septième. Les deux notes tirent en sens opposé. Donne-leur ce qu’elles veulent.
 
 en Follow the thread
 fr Suis le fil
@@ -366,8 +453,8 @@ fr Pose une couleur au-dessus. La neuvième est la deuxième note de la gamme, u
 en Let the bass have the root
 fr Laisse la fondamentale à la basse
 
-en In a band the bassist plays the root, so your hand is free for richer notes. From the first chord to the second, only one finger moves.
-fr Dans un groupe, le contrebassiste joue la fondamentale : ta main est libre pour des notes plus riches. Du premier au deuxième accord, un seul doigt bouge.
+en With a bassist you can drop the root and reach for richer notes. It is a choice, not a rule: Monk and Powell loved low roots. At the first change, one finger moves.
+fr Avec un bassiste, tu peux laisser la fondamentale et enrichir l’accord. C’est un choix, pas une règle : Monk et Powell aimaient les fondamentales graves. Au premier changement, un doigt bouge.
 
 en Comp with shells
 fr Accompagne avec des coquilles
@@ -381,11 +468,59 @@ fr Retourne le rythme
 en The first chord now answers the bass instead of playing with it. Breathe on beat one, then place the chord.
 fr Le premier accord répond maintenant à la basse au lieu de jouer avec elle. Respire sur le premier temps, puis pose l’accord.
 
+en Going round again
+fr Repartir pour un tour
+
+en Sonny Rollins, Oleo. A new theme on the chords of I Got Rhythm, at full speed.
+fr Sonny Rollins, Oleo. Un nouveau thème sur les accords de I Got Rhythm, à toute allure.
+
+en The cycle of fifths
+fr Le cycle des quintes
+
+en Each root falls a fifth or climbs a fourth. Twelve steps later you are home. Practise everything in this order: most tunes follow a piece of it.
+fr Chaque fondamentale descend d’une quinte ou monte d’une quarte. Douze pas et te revoilà. Travaille tout dans cet ordre : la plupart des thèmes en suivent un morceau.
+
+en One, six, two, five
+fr Un, six, deux, cinq
+
+en Four chords that lead back to the start: a turnaround. All of them come from the same scale. Keep the common notes down.
+fr Quatre accords qui ramènent au début : c’est un turnaround. Ils viennent tous de la même gamme. Garde les notes communes sous les doigts.
+
+en A stronger six
+fr Un six plus fort
+
+en Raise one note and the six chord becomes a dominant. It now pulls toward the next chord. Most players today prefer this version.
+fr Monte une note et l’accord de six devient une dominante. Il tire maintenant vers le suivant. C’est la version que la plupart des musiciens préfèrent aujourd’hui.
+
+en Start from three
+fr Pars du trois
+
+en The three chord shares three notes with the home chord, so it can take its place. The turnaround then follows the cycle from end to end.
+fr L’accord de trois partage trois notes avec l’accord de un : il peut prendre sa place. Le turnaround suit alors le cycle d’un bout à l’autre.
+
+en Comp the turnaround
+fr Accompagne le turnaround
+
+en One bar per chord, with the Charleston. Look one chord ahead: your hand should know where it is going.
+fr Un accord par mesure, avec le charleston. Regarde un accord plus loin : ta main doit savoir où elle va.
+
+en The famous bridge
+fr Le pont célèbre
+
+en After the blues, the chords of I Got Rhythm are the most played in jazz. Their bridge is a chain of four dominants, two bars each.
+fr Après le blues, les accords de I Got Rhythm sont les plus joués du jazz. Leur pont enchaîne quatre dominantes, deux mesures chacune.
+
+en Catch the outsider
+fr Attrape l’étrangère
+
+en The third of the six chord lies outside the key. It is the best note of the whole turn. Aim for the amber notes on the first beat.
+fr La tierce de l’accord de six n’est pas dans la tonalité. C’est la plus belle note du tour. Vise les notes ambrées sur le premier temps.
+
 en The twelve-bar blues
 fr Le blues en douze
 
-en Miles Davis, Freddie Freeloader. Count the twelve bars under the theme.
-fr Miles Davis, Freddie Freeloader. Compte les douze mesures sous le thème.
+en Thelonious Monk, Blue Monk. Three chords, twelve bars: count them under the theme.
+fr Thelonious Monk, Blue Monk. Trois accords, douze mesures : compte-les sous le thème.
 
 en Three dominant chords
 fr Trois accords de dominante
@@ -404,6 +539,12 @@ fr La version jazz
 
 en Jazz musicians slip a ii–V into the last line and a dominant before it to lead there. The final chord sends you back to the top.
 fr Les jazzmen glissent un ii–V dans la dernière ligne, et une dominante juste avant pour y conduire. Le dernier accord te renvoie au début.
+
+en The minor blues
+fr Le blues mineur
+
+en The darker cousin. The home chords are minor sixths, at rest. In bar nine, the bass climbs to the flat sixth, then falls a half step to the five.
+fr Le cousin sombre. Les accords de repos sont des mineurs avec sixte. À la neuvième mesure, la basse monte à la sixte mineure, puis descend d’un demi-ton vers le cinq.
 
 en Boogie in the left hand
 fr Boogie à la main gauche
@@ -432,8 +573,14 @@ fr La gamme blues vient des chanteurs, qui plient les notes entre les touches. S
 en The blue note
 fr La note bleue
 
-en The flat fifth is a passing note. Do not park on it. Slide through it on the way to the fifth, as a voice would.
-fr La quinte diminuée est une note de passage. Ne t’y gare pas. Glisse dessus en allant vers la quinte, comme le ferait une voix.
+en Between the fourth and the fifth sits a passing note. Do not park on it. Slide through it on the way to the fifth, as a voice would.
+fr Entre la quarte et la quinte se cache une note de passage. Ne t’y gare pas. Glisse dessus en allant vers la quinte, comme le ferait une voix.
+
+en The sunny side
+fr Côté soleil
+
+en Play the same scale a minor third lower, over the same chord. The major third appears and the mood turns sunny. Good players mix both.
+fr Joue la même gamme une tierce mineure plus bas, sur le même accord. La tierce majeure apparaît et tout s’éclaire. Les bons musiciens mélangent les deux.
 
 en Call and response
 fr Question et réponse
@@ -456,14 +603,14 @@ fr Les limites aident à inventer. Avec trois notes, il reste le rythme, le touc
 en Tell your story
 fr Raconte ton histoire
 
-en Now use the whole scale. Follow the form: a sentence, the same sentence, a conclusion. Stop to breathe as if you were singing.
-fr Utilise maintenant toute la gamme. Suis la forme : une phrase, la même phrase, une conclusion. Arrête-toi pour respirer, comme si tu chantais.
+en One scale over all the chords: some notes clash, yet it sounds right, and theory cannot really say why. Play a sentence, repeat it, conclude. Breathe.
+fr Une seule gamme pour tous les accords : certaines notes jurent, et pourtant ça sonne. La théorie ne l’explique pas vraiment. Joue une phrase, redis-la, conclus. Respire.
 
 en Modes and colours
 fr Modes et couleurs
 
-en Miles Davis, So What. Two chords, one mode, and all the space in the world.
-fr Miles Davis, So What. Deux accords, un mode, et tout l’espace du monde.
+en Miles Davis, So What. Two Dorian chords a half step apart, and all the space in the world.
+fr Miles Davis, So What. Deux accords doriens à un demi-ton d’écart, et tout l’espace du monde.
 
 en Dorian, for the minor chord
 fr Dorien, pour l’accord mineur
@@ -480,8 +627,20 @@ fr Pars de la cinquième note. Tu obtiens une gamme majeure à la septième bais
 en The note that rubs
 fr La note qui frotte
 
-en The fourth grinds against the third of a major chord. Pass through it without stopping, or raise it: the same spot becomes luminous.
-fr La quarte grince contre la tierce d’un accord majeur. Passe dessus sans t’arrêter, ou monte-la d’un demi-ton : le même endroit devient lumineux.
+en The fourth grinds against the third of a major or dominant chord. It is not forbidden: pass through it, or raise it and the same spot lights up.
+fr La quarte grince contre la tierce d’un accord majeur ou de dominante. Elle n’est pas interdite : passe dessus, ou monte-la et le même endroit s’éclaire.
+
+en The bright fourth
+fr La quarte lumineuse
+
+en Play a major scale from its fourth note: the Lydian mode. Its raised fourth never rubs. It feels most natural on the four chord.
+fr Joue une gamme majeure à partir de sa quatrième note : le mode lydien. Sa quarte augmentée ne frotte jamais. Sa place naturelle est l’accord de quatre.
+
+en Do not go home
+fr Ne rentre pas chez toi
+
+en Beginners restart each scale on its root. Carry on from wherever you are instead, and three scales join into one long line.
+fr Les débutants reprennent chaque gamme sur sa fondamentale. Continue plutôt de là où tu es : trois gammes forment alors une seule longue ligne.
 
 en One chord, lots of space
 fr Un accord, beaucoup d’espace
@@ -494,6 +653,54 @@ fr Une gamme, trois accords
 
 en The three modes share the same seven notes. Only the home note moves. Amber marks the guide tones of the current chord: start there.
 fr Les trois modes partagent les mêmes sept notes. Seule la note de repos change. L’ambre signale les notes guides de l’accord en cours : pars de là.
+
+en Five notes, more air
+fr Cinq notes, plus d’air
+
+en Sonny Rollins, Sonnymoon for Two. The theme walks down a minor pentatonic scale.
+fr Sonny Rollins, Sonnymoon for Two. Le thème descend une pentatonique mineure.
+
+en Leave two notes out
+fr Enlève deux notes
+
+en Remove the fourth and the seventh from a major scale. No half steps remain, so the line breathes. This is the pentatonic scale.
+fr Retire la quarte et la septième d’une gamme majeure. Plus aucun demi-ton : la ligne respire. C’est la gamme pentatonique.
+
+en The minor face
+fr Le visage mineur
+
+en Start the same five notes on the last one: minor pentatonic. Add one passing note and you are back at the blues scale.
+fr Commence les cinq mêmes notes par la dernière : pentatonique mineure. Ajoute une note de passage et tu retrouves la gamme blues.
+
+en Borrow from the five
+fr Emprunte au cinq
+
+en Over the home chord, play the pentatonic scale built on the fifth. It brings the seventh and the ninth, and neither of the notes that rub.
+fr Sur l’accord de un, joue la pentatonique construite sur la quinte. Elle apporte la septième et la neuvième, et aucune des notes qui frottent.
+
+en Groups of four
+fr Par groupes de quatre
+
+en Five notes played four at a time: each group starts one step further. Learn the pattern, then break it up with rhythm.
+fr Cinq notes jouées quatre par quatre : chaque groupe part un cran plus loin. Apprends le motif, puis casse-le avec du rythme.
+
+en One step up
+fr Un ton au-dessus
+
+en On a major chord, try the pentatonic scale built on its second note. It contains the raised fourth: five simple notes, one bright colour.
+fr Sur un accord majeur, essaie la pentatonique construite sur sa deuxième note. Elle contient la quarte augmentée : cinq notes simples, une couleur vive.
+
+en An airy echo
+fr Un écho aérien
+
+en Wide steps are easy to sing. Listen to the shape: up, over, and down again.
+fr Les grands pas se chantent facilement. Écoute le dessin : ça monte, ça passe, ça redescend.
+
+en Two keys, one scale
+fr Deux tonalités, une gamme
+
+en These two minor chords belong to different keys, but the five green notes fit both. The harmony moves under you. Stay calm and sing.
+fr Ces deux accords mineurs viennent de tonalités différentes, mais les cinq notes vertes vont aux deux. L’harmonie bouge sous toi. Reste calme et chante.
 
 en Aiming for notes
 fr Viser les notes
@@ -519,6 +726,12 @@ fr Encercle la cible
 en Play above, then below, then the note itself. The listener guesses the target before you reach it. This is an enclosure.
 fr Joue au-dessus, puis au-dessous, puis la note elle-même. L’auditeur devine la cible avant que tu l’atteignes. C’est un encerclement.
 
+en Say it again, lower
+fr Redis-le plus bas
+
+en Repeat one shape from another note: this is a sequence. The ear follows the pattern and forgives almost anything. Invent your own.
+fr Répète un dessin à partir d’une autre note : c’est une séquence. L’oreille suit le motif et pardonne presque tout. Invente la tienne.
+
 en Land like a soloist
 fr Atterris comme un soliste
 
@@ -530,6 +743,12 @@ fr Touche le changement
 
 en Only arrivals count here. When the chord changes, play one of the amber notes on the first beat. In between, play whatever leads there.
 fr Seules les arrivées comptent. Quand l’accord change, joue une note ambrée sur le premier temps. Entre deux, joue ce que tu veux pour y arriver.
+
+en Two notes in common
+fr Deux notes en commun
+
+en Four distant chords share these two notes. Hold one and hear each chord repaint it. You do not need many notes to connect the harmony.
+fr Quatre accords éloignés partagent ces deux notes. Tiens-en une et écoute chaque accord la repeindre. Peu de notes suffisent pour relier l’harmonie.
 
 en The bebop line
 fr La ligne bebop
@@ -555,6 +774,12 @@ fr La version majeure
 en On a major chord, the passing note goes between the sixth and the fifth. Root, sixth, fifth and third land on the beats.
 fr Sur un accord majeur, la note de passage se place entre la sixte et la quinte. Fondamentale, sixte, quinte et tierce tombent sur les temps.
 
+en The minor version
+fr La version mineure
+
+en On the minor chord, the passing note goes between the third and the fourth. These are the eight notes of the dominant that follows: one line, two chords.
+fr Sur l’accord mineur, la note de passage va entre la tierce et la quarte. Ce sont les huit notes de la dominante qui suit : une ligne, deux accords.
+
 en A complete line
 fr Une ligne complète
 
@@ -573,17 +798,65 @@ fr Laisse courir la ligne
 en Play descending eighth notes and change direction when you like. Speed comes from relaxed, accurate playing, never from force.
 fr Joue des croches descendantes et change de direction quand tu veux. La vitesse vient d’un jeu détendu et précis, jamais de la force.
 
+en One darker note
+fr Une note plus sombre
+
+en Horace Silver, Nica’s Dream. The first chord is minor, with a major seventh on top.
+fr Horace Silver, Nica’s Dream. Le premier accord est mineur, avec une septième majeure au sommet.
+
+en The dark scale
+fr La gamme sombre
+
+en Take a major scale and lower only the third. This is the melodic minor scale of jazz, the same up and down. No note rubs, so stop wherever you like.
+fr Prends une gamme majeure et baisse seulement la tierce : c’est la mineure mélodique du jazz, la même en montant et en descendant. Rien ne frotte : arrête-toi où tu veux.
+
+en The falling line
+fr La ligne qui descend
+
+en A minor chord at rest can move inside. Lower the top note by half steps: octave, major seventh, minor seventh, sixth. Countless songs use it.
+fr Un accord mineur au repos peut bouger de l’intérieur. Descends la note du haut par demi-tons : octave, septième majeure, septième mineure, sixte. Mille chansons le font.
+
+en A brighter dominant
+fr Une dominante plus claire
+
+en Start the same scale on its fourth note. You get a dominant with a raised fourth, so nothing rubs any more: the Lydian dominant.
+fr Commence la même gamme par sa quatrième note. Tu obtiens une dominante à quarte augmentée, où plus rien ne frotte : la lydienne dominante.
+
+en Everything altered
+fr Tout altérer
+
+en Start on the seventh note. The root, third and seventh of a dominant stay; every other note is bent. Charts simply write alt.
+fr Pars de la septième note. Fondamentale, tierce et septième de la dominante restent ; toutes les autres notes sont altérées. Les grilles notent simplement alt.
+
+en Up a minor third
+fr Une tierce mineure plus haut
+
+en On a minor two-five, play a shape, then the same shape a minor third higher. The pattern holds the ear while the harmony darkens.
+fr Sur un deux-cinq mineur, joue une forme, puis la même une tierce mineure plus haut. Le motif tient l’oreille pendant que l’harmonie s’assombrit.
+
+en Night colours
+fr Couleurs de nuit
+
+en One minor chord at rest and the whole dark scale. You can hold any green note. Try stopping on the major seventh.
+fr Un accord mineur au repos et toute la gamme sombre. Tu peux tenir n’importe quelle note verte. Essaie de t’arrêter sur la septième majeure.
+
+en The borrowed scale
+fr La gamme empruntée
+
+en The harmonic minor scale is often suggested for a whole minor phrase. It fits none of these chords perfectly. Keep moving and land on amber.
+fr On propose souvent la mineure harmonique pour toute une phrase mineure. Elle ne va parfaitement à aucun de ces accords. Reste en mouvement et vise l’ambre.
+
 en Shadows and surprises
 fr Ombres et surprises
 
-en Joe Henderson, Blue Bossa. One minor ii–V–i, then a major one in a distant key.
-fr Joe Henderson, Blue Bossa. Un ii–V–i mineur, puis un majeur dans une tonalité lointaine.
+en Joe Henderson, Blue Bossa, a tune by Kenny Dorham. One minor ii–V–i, then a major one in a distant key.
+fr Joe Henderson, Blue Bossa, un thème de Kenny Dorham. Un ii–V–i mineur, puis un majeur dans une tonalité lointaine.
 
 en The minor ii–V–i
 fr Le ii–V–i mineur
 
-en In a minor key the whole phrase darkens. Between the first two chords only one finger moves, by a half step.
-fr En mineur, toute la phrase s’assombrit. Entre les deux premiers accords, un seul doigt bouge, d’un demi-ton.
+en In a minor key the whole phrase darkens. First one finger moves, by a half step. Then the phrase rests on a minor chord with a major seventh.
+fr En mineur, toute la phrase s’assombrit. D’abord un seul doigt bouge, d’un demi-ton. Puis la phrase se pose sur un accord mineur à septième majeure.
 
 en Two chords, one heart
 fr Deux accords, un seul cœur
@@ -594,14 +867,32 @@ fr Ces deux dominantes ont la même tierce et la même septième, échangées. E
 en The sliding bass
 fr La basse qui glisse
 
-en Use the substitute inside a ii–V–I. The roots now slide down by half steps. Same destination, smoother road.
-fr Utilise la substitution dans un ii–V–I. Les fondamentales descendent maintenant par demi-tons. Même destination, route plus lisse.
+en Use the substitute inside a ii–V–I. The roots now slide down by half steps. Use it for that bass line, or to colour a melody note, and not everywhere.
+fr Utilise la substitution dans un ii–V–I : les fondamentales descendent par demi-tons. Sers-t’en pour cette basse ou pour colorer une note du thème, pas partout.
 
 en Suspense
 fr En suspens
 
-en Replace the third with the fourth and the dominant starts to float. You can resolve it, or leave it hanging as many modern tunes do.
-fr Remplace la tierce par la quarte et la dominante se met à flotter. Tu peux la résoudre, ou la laisser en l’air comme beaucoup de thèmes modernes.
+en Bring the fourth forward and the dominant starts to float. The third may join in, as long as it sits above the fourth. Resolve it, or leave it in the air.
+fr Mets la quarte en avant et la dominante se met à flotter. La tierce peut s’y joindre, si elle reste au-dessus de la quarte. Résous-la, ou laisse-la en l’air.
+
+en Half step, whole step
+fr Demi-ton, ton
+
+en Alternate half and whole steps: eight notes for a dominant with a flat ninth. Any idea can be repeated a minor third higher or lower.
+fr Alterne demi-tons et tons : huit notes pour une dominante à neuvième mineure. Toute idée peut se répéter une tierce mineure plus haut ou plus bas.
+
+en A dominant in disguise
+fr Une dominante déguisée
+
+en A diminished chord between two neighbours is often a dominant with a flat ninth, minus its root. It lets the bass climb by half steps.
+fr Un accord diminué entre deux voisins est souvent une dominante à neuvième mineure, sans sa fondamentale. Il fait monter la basse par demi-tons.
+
+en Through the mist
+fr À travers la brume
+
+en Whole steps only: the whole-tone scale, for a dominant with a raised fifth. It floats and soon sounds all the same. Use it in small doses.
+fr Rien que des tons entiers : la gamme par tons, pour une dominante à quinte augmentée. Elle flotte, puis lasse vite. À petites doses.
 
 en Finer shades
 fr Nuances plus fines
@@ -614,12 +905,6 @@ fr Suspendu
 
 en Three close cousins. Half-diminished sounds fragile, suspended sounds open and weightless. Replay the question as often as you like.
 fr Trois proches cousins. Le demi-diminué sonne fragile, le suspendu sonne ouvert, sans poids. Réécoute la question autant de fois que tu veux.
-
-en Night colours
-fr Couleurs de nuit
-
-en One scale covers the whole minor phrase. Its wide gap near the top has a dramatic sound. Use it on the second chord.
-fr Une seule gamme couvre toute la phrase mineure. Son grand écart, près du sommet, a un son dramatique. Utilise-le sur le deuxième accord.
 
 en {} note landed on the change
 en+ {} notes landed on the change
