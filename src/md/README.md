@@ -202,8 +202,11 @@ Keep the piano within reach on the opening screen. The same voicings drive the c
 the highlighted keys and the listening exercise. The heading names the II–V–I family.
 In the exercise, lowercase ii denotes the minor chord. Use firm, tapered serifs for chord symbols
 so the Roman numerals stay distinct at small sizes.
-Website controls echo the matte registers. The edge recedes on press and stays down while
-the chord sounds. Reserve the travel inside the frame so the keyboard never moves.
+Website controls use the instrument's materials to distinguish actions. Brushed brass
+marks downloads and navigation. Ebony switches have a glass lamp for playback.
+Ivory chord keys sink into the walnut without changing colour. Light comes from above
+and to the left. The contact shadow closes as the key travels. Reserve the travel
+inside the frame so the keyboard never moves.
 The website offers the Linux preview directly. The archive contains the application and its font
 licenses, not the Nix build environment. Keep the shop separate from the download.
 
