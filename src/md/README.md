@@ -139,14 +139,26 @@ The lessons teach jazz by playing it. The workshop drills any chart; a lesson ex
 then asks for it on the keys. Keep them in a third mode so neither page carries the other's controls.
 Order the course by what each idea needs: intervals, swing, triads and sevenths; then progressions,
 guide tones, voicings and turnarounds; then the blues, modes and pentatonics; then targets, bebop,
-melodic minor and altered colours. Never lock a lesson. A player may already know the start.
-One exercise holds one idea, a few short sentences and one action. Write no note names in the text,
-because every exercise transposes. Spell the notes from the written interval so a flat stays a flat.
+melodic minor and altered colours; then suspended and block chords, reharmonisation and Rhythm changes;
+then the bebop blues, outside playing, Coltrane changes and a whole solo. Show twelve lessons per page
+so each card stays readable. Never lock a lesson. A player may already know the start.
+One exercise holds one idea, a few short sentences and one action. Open a new exercise on its
+explanation: what the idea is, why it works and how to practise it. Use the whole sheet, two columns of
+seven lines and real paragraphs, because a player reads it from the piano. Open a completed exercise on
+its notes. The staff comes back with one key, and the explanation with one link.
+Name notes and chords in an explanation between brackets so they follow the key. Write none in the short
+instruction. Spell the notes from the written interval so a flat stays a flat.
 Check the theory against Mark Levine, *The Jazz Theory Book*. Take facts and order from it, never
 its wording, figures or transcriptions. Call no note forbidden: the fourth of a major or dominant
 chord rubs when held and passes well. Do not promise one scale for a minor ii–V–i; none fits all
 three chords. Rootless voicings are a choice, not a rule. Test the claims that the texts make.
 Write the texts and phrases for Ivoire. Name recordings to hear, but never copy their melodies.
+Point to the figure or chapter of the book so its owner can open it beside the keyboard. A recording
+opens as a web search, on request only. Use a public-domain song to show a reharmonisation.
+Give each improvisation a complete written solo. Show its staff while it plays, and check that it
+follows the chart. A held note, a rest and a half-bar change need their own signs in the score.
+Play the bass and the guide tones under a single line, because a note means nothing without its chord.
+Leave out a guide tone that the line also plays, or the line would lose that note.
 
 Use five kinds of exercise. Play shows its notes. Echo hides them after the first, because jazz is
 learned by ear; show the next note after two mistakes so nobody stays stuck. A quiz plays an interval

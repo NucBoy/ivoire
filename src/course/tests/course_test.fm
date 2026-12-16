@@ -2,6 +2,7 @@
 
 course :: #import ".."
 #import "std:testing"
+#import "std:strings"
 
 // Titles are unique, so a new lesson does not move a test to another exercise.
 find :: proc(title: string) -> course.Exercise {
@@ -14,7 +15,7 @@ find :: proc(title: string) -> course.Exercise {
 
 @(test)
 test_scores :: proc(t: ^testing.T) {
-	testing.expect_value(t, course.lesson_count(), 16)
+	testing.expect_value(t, course.lesson_count(), 24)
 
 	for index in 0..<course.lesson_count() {
 		lesson := course.lesson(index)
@@ -23,6 +24,9 @@ test_scores :: proc(t: ^testing.T) {
 		for entry in lesson.exercises {
 			score := course.read_score(entry)
 			testing.expect(t, entry.title != "" && entry.text != "" && entry.tempo > 0, entry.title)
+			testing.expect(t, entry.more != "" && entry.book != "", entry.title)
+			expect_symbols(t, entry)
+			expect_solo(t, entry, &score)
 			if entry.kind != .Improvise { testing.expect(t, score.count > 0, entry.title) }
 			if entry.kind == .Improvise {
 				testing.expect(t, score.bar_count > 0 && score.palette_count > 0 && entry.goal > 0, entry.title)
@@ -50,6 +54,67 @@ test_scores :: proc(t: ^testing.T) {
 	}
 }
 
+// Each symbol in an explanation must follow the key.
+expect_symbols :: proc(t: ^testing.T, entry: course.Exercise) {
+	rest := entry.more
+
+	for open := strings.index_byte(rest, '['); open >= 0; open = strings.index_byte(rest, '[') {
+		close := strings.index_byte(rest, ']')
+		testing.expect(t, close > open, entry.title)
+		if close <= open do return
+		word  := rest[open + 1:close]
+		_, ok := course.read_name(word)
+		testing.expect(t, ok || course.symbol_text(word, 1) != word, entry.title)
+		rest = rest[close + 1:]
+	}
+}
+
+// The written solo of an improvisation follows the chart of the band.
+expect_solo :: proc(t: ^testing.T, entry: course.Exercise, score: ^course.Score) {
+	if entry.kind != .Improvise do return
+	testing.expect(t, score.count > 0, entry.title)
+	ticks := 0
+
+	for cell in score.cells[:score.count] {
+		if cell.symbol != "" {
+			testing.expect_value(t, ticks % course.QUARTER, 0)
+			heard := course.harmony_at(score, ticks / course.QUARTER)
+			testing.expect(t, heard == course.read_harmony(cell.symbol), entry.title)
+		}
+		ticks += cell.duration
+	}
+
+	testing.expect(t, ticks % course.BAR == 0 && ticks / course.BAR <= score.bar_count, entry.title)
+}
+
+@(test)
+test_durations :: proc(t: ^testing.T) {
+	score := course.read_score({score = "C4 _ | D4 | E4 _ - -", pace = .Swing})
+	testing.expect_value(t, score.count, 3)
+	testing.expect_value(t, score.cells[0].duration, course.QUARTER)
+	testing.expect_value(t, score.cells[1].duration, course.SWING)
+	testing.expect_value(t, score.cells[2].duration, 2 * course.QUARTER)
+	testing.expect_value(t, score.cells[2].sound, course.QUARTER)
+}
+
+@(test)
+test_split_bars :: proc(t: ^testing.T) {
+	score := course.read_score({backing = "Dm7,G7 Cmaj7 D7/C"})
+	testing.expect_value(t, score.bar_count, 3)
+	testing.expect(t, course.harmony_at(&score, 1) == course.read_harmony("Dm7"), "first half")
+	testing.expect(t, course.harmony_at(&score, 2) == course.read_harmony("G7"), "second half")
+	testing.expect_value(t, course.harmony_start(&score, 3), 2)
+	testing.expect_value(t, course.harmony_start(&score, 7), 4)
+
+	// The bass leans into each change, and a foreign bass note holds still.
+	testing.expect_value(t, course.walking_bass(&score, 0, 0), 38)
+	testing.expect_value(t, abs(course.walking_bass(&score, 1, 0) - course.walking_bass(&score, 2, 0)), 1)
+
+	for beat in 8..<12 do testing.expect_value(t, course.walking_bass(&score, beat, 0), 36)
+
+	testing.expect(t, course.is_guide_tone(course.read_harmony("G9sus4"), 60, 0), "the fourth of a suspended chord")
+}
+
 @(test)
 test_spelling :: proc(t: ^testing.T) {
 	note, ok := course.read_note("Cb5")
@@ -71,13 +136,13 @@ test_voice_leading :: proc(t: ^testing.T) {
 	colours := course.read_score(find("The minor ii–V–i"))
 	moved   := 0
 
-	for note, i in colours.cells[0].notes { if note.pitch != colours.cells[1].notes[i].pitch do moved += 1 }
+	for note, i in colours.cells[0].notes[:colours.cells[0].count] { if note.pitch != colours.cells[1].notes[i].pitch do moved += 1 }
 
 	testing.expect_value(t, moved, 1)
 	rootless := course.read_score(find("Let the bass have the root"))
 	moved     = 0
 
-	for note, i in rootless.cells[0].notes { if note.pitch != rootless.cells[1].notes[i].pitch do moved += 1 }
+	for note, i in rootless.cells[0].notes[:rootless.cells[0].count] { if note.pitch != rootless.cells[1].notes[i].pitch do moved += 1 }
 
 	testing.expect_value(t, moved, 1)
 
@@ -142,6 +207,12 @@ pitch_classes :: proc(entry: course.Exercise) -> (classes: [12]bool) {
 	return
 }
 
+bebop_dominant :: proc() -> (classes: [12]bool) {
+	for pitch in ([8]int { 0, 2, 4, 5, 6, 7, 9, 11 }) { classes[pitch] = true }
+
+	return
+}
+
 palette_classes :: proc(entry: course.Exercise) -> (classes: [12]bool) {
 	score := course.read_score(entry)
 
@@ -177,7 +248,7 @@ test_theory :: proc(t: ^testing.T) {
 	// The same shape moves up a minor third.
 	shape := course.read_score(find("Up a minor third"))
 
-	for note, i in shape.cells[0].notes { testing.expect_value(t, shape.cells[1].notes[i].pitch - note.pitch, 3) }
+	for note, i in shape.cells[0].notes[:shape.cells[0].count] { testing.expect_value(t, shape.cells[1].notes[i].pitch - note.pitch, 3) }
 
 	// The cycle visits all twelve notes by fifths.
 	cycle := course.read_score(find("The cycle of fifths"))
@@ -197,6 +268,44 @@ test_theory :: proc(t: ^testing.T) {
 	}
 
 	testing.expect(t, course.is_guide_tone(course.read_harmony("Cm(maj7)"), 71, 0), "major seventh on a minor chord")
+
+	// The second degree brings the bebop scale of the dominant.
+	testing.expect(t, pitch_classes(find("The minor version")) == bebop_dominant(), "one line, two chords")
+
+	// Block chords alternate one sixth chord and one diminished chord.
+	ladder := course.read_score(find("Harmonise every step"))
+
+	for cell, i in ladder.cells[:ladder.count] {
+		for note in cell.notes[:cell.count] {
+			home   := [0, 4, 7, 9]
+			away   := [11, 2, 5, 8]
+			inside := false
+
+			for pitch in (i % 2 == 0 ?home: away) { if note.pitch % 12 == pitch { inside = true } }
+
+			testing.expect(t, inside, "sixth and diminished")
+		}
+	}
+
+	// One note stays on top of six chords.
+	homes := course.read_score(find("One note, six homes"))
+
+	for cell in homes.cells[:homes.count] { testing.expect_value(t, cell.notes[cell.count - 1].pitch, 72) }
+
+	// The far pentatonic belongs to the altered scale.
+	far := course.read_score(find("The far pentatonic"))
+
+	for cell in far.cells[8:16] {
+		interval := (cell.notes[0].pitch - 55) % 12
+		testing.expect(t, interval == 1 || interval == 3 || interval == 6 || interval == 8 || interval == 10, "altered")
+	}
+
+	// Coltrane divides the octave into three.
+	triangle := course.read_score(find("Three homes"))
+
+	for i in 1..<triangle.count {
+		testing.expect_value(t, (triangle.cells[i - 1].notes[0].pitch - triangle.cells[i].notes[0].pitch + 24) % 12, 4)
+	}
 }
 
 expect_scale :: proc(t: ^testing.T, score: course.Score, notes: [12]bool, major, minor: [7]int) {

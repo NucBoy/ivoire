@@ -6,9 +6,10 @@
 #import "std:strings"
 fmt :: #import "std:format"
 #import "trame:config"
+#import "trame:platform"
 
 PROGRESS_PREF :: "course.progress"
-LESSONS_MAX :: 16
+LESSONS_MAX :: 24
 // A tenth of a second separates a relaxed hand from a wrong beat.
 TIMING_WINDOW_MS :: 100
 ANSWER_PAUSE_MS :: 1400
@@ -16,10 +17,12 @@ ANSWER_PAUSE_MS :: 1400
 MISS_COST :: 2
 VISIBLE_LOW :: 53
 
-School_Action :: enum { Contents, Resume, Restart, Hint, Next, Previous }
+School_Action :: enum { Contents, Resume, Restart, Hint, Next, Previous, Read, Practise, Record, Page }
 
 School :: struct {
-	open: bool, // False shows the table of contents.
+	open:    bool, // False shows the table of contents.
+	reading: bool, // The explanation covers the exercise.
+	page:    int, // The visible half of the table of contents.
 	lesson, exercise: int,
 	shift:    int,
 	score:    course.Score,
@@ -48,7 +51,7 @@ School :: struct {
 	root, next_at: int,
 	random:        u32,
 
-	done:        [LESSONS_MAX]u8,
+	done:        [LESSONS_MAX]u16,
 	outer_tempo: int,
 	outer_suggested: bool,
 }
@@ -71,7 +74,7 @@ school_running :: proc() -> bool {
 }
 
 school_is_done :: proc(lesson, exercise: int) -> bool {
-	return school.done[lesson] & (1 << u8(exercise)) != 0
+	return school.done[lesson] & (1 << u16(exercise)) != 0
 }
 
 school_done_count :: proc(lesson: int) -> int {
@@ -98,7 +101,7 @@ school_enter :: proc() {
 	p.octave = 0
 	school.outer_tempo, school.outer_suggested = p.tempo, p.suggested_tempo
 	if school.random == 0 { school.random = u32(now_ms()) | 1 }
-	if school.open { school_open(school.lesson, school.exercise) }
+	if school.open { school_open(school.lesson, school.exercise, school.reading) }
 	update_metronome()
 }
 
@@ -109,10 +112,16 @@ school_leave :: proc() {
 	p.tempo, p.suggested_tempo = school.outer_tempo, school.outer_suggested
 }
 
-school_open :: proc(lesson, exercise: int) {
+// Explain a new exercise before the first attempt.
+school_visit :: proc(lesson, exercise: int) {
+	school_open(lesson, exercise, !school_is_done(lesson, exercise))
+}
+
+school_open :: proc(lesson, exercise: int, reading: bool = false) {
 	halt()
 	if lesson != school.lesson || !school.open { school.shift = 0 }
 	school.open     = true
+	school.reading  = reading
 	school.lesson   = clamp(lesson, 0, course.lesson_count() - 1)
 	school.exercise = clamp(exercise, 0, len(course.lesson(school.lesson).exercises) - 1)
 	entry       := school_exercise()
@@ -132,6 +141,7 @@ school_restart :: proc() {
 	school.answer, school.next_at = -1, 0
 	update_metronome()
 	entry := school_exercise()
+	if school.reading do return
 	if entry.kind == .Quiz { school_ask() }
 	else if entry.kind == .Echo { transport(.Example) }
 }
@@ -140,7 +150,7 @@ school_restart :: proc() {
 school_resume :: proc() {
 	for lesson in 0..<course.lesson_count() {
 		for exercise in 0..<len(course.lesson(lesson).exercises) {
-			if !school_is_done(lesson, exercise) { school_open(lesson, exercise); return }
+			if !school_is_done(lesson, exercise) { school_visit(lesson, exercise); return }
 		}
 	}
 
@@ -149,26 +159,44 @@ school_resume :: proc() {
 
 school_next :: proc() {
 	if school.exercise + 1 < len(course.lesson(school.lesson).exercises) {
-		school_open(school.lesson, school.exercise + 1)
-	} else {
-		halt()
-		school.open = false
-		update_metronome()
+		school_visit(school.lesson, school.exercise + 1)
+	} else { school_contents_open() }
+}
+
+school_contents_open :: proc() {
+	halt()
+	school.open = false
+	school.page = school.lesson / LESSONS_PER_PAGE
+	update_metronome()
+}
+
+// Search for a recording. The player chooses the service in the browser.
+school_record :: proc() {
+	digits :: "0123456789ABCDEF"
+	query := ""
+
+	for byte in transmute([]u8) school_exercise().record {
+		plain := (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z') || (byte >= '0' && byte <= '9')
+		if plain { query = fmt.temp("{}{}", query, rune(byte)) }
+		else { query = fmt.temp("{}%{}{}", query, digits[byte >> 4:byte >> 4 + 1], digits[byte & 15:byte & 15 + 1]) }
 	}
+
+	_ = platform.open_url(fmt.temp("https://www.youtube.com/results?search_query={}", query))
 }
 
 school_action :: proc(action: School_Action) {
 	if !p.course do return
 	switch action {
-	case .Contents:
-		halt()
-		school.open = false
-		update_metronome()
+	case .Contents: school_contents_open()
 	case .Resume: school_resume()
 	case .Restart: school_restart()
 	case .Hint: school.hint = !school.hint
 	case .Next: school_next()
-	case .Previous: if school.exercise > 0 { school_open(school.lesson, school.exercise - 1) }
+	case .Previous: if school.exercise > 0 { school_visit(school.lesson, school.exercise - 1) }
+	case .Read: school_open(school.lesson, school.exercise, true)
+	case .Practise: school_open(school.lesson, school.exercise)
+	case .Record: school_record()
+	case .Page: school.page = 1 - school.page
 	}
 }
 
@@ -207,7 +235,7 @@ school_read_progress :: proc(text: string) {
 
 		for i in 0..<course.lesson_count() {
 			if course.lesson(i).slug != part[:equals] do continue
-			school.done[i] = u8(mask & (1 << uint(len(course.lesson(i).exercises)) - 1))
+			school.done[i] = u16(mask & (1 << uint(len(course.lesson(i).exercises)) - 1))
 		}
 	}
 }
@@ -215,7 +243,7 @@ school_read_progress :: proc(text: string) {
 school_solve :: proc() {
 	if school.solved do return
 	school.solved = true
-	school.done[school.lesson] |= 1 << u8(school.exercise)
+	school.done[school.lesson] |= 1 << u16(school.exercise)
 	config.set_string(&settings.prefs, PROGRESS_PREF, school_write_progress())
 }
 
@@ -223,10 +251,11 @@ school_solve :: proc() {
 school_key :: proc(code: int) -> bool {
 	if !p.course || !school.open do return false
 	if code == 28 {
-		if school.solved { school_next() }
+		if school.reading { school_action(.Practise) }
+		else if school.solved { school_next() }
 		return true
 	}
-	if school_exercise().kind == .Quiz && code >= 2 && code < 2 + school.score.count {
+	if !school.reading && school_exercise().kind == .Quiz && code >= 2 && code < 2 + school.score.count {
 		school_answer(code - 2)
 		return true
 	}
@@ -234,7 +263,7 @@ school_key :: proc(code: int) -> bool {
 }
 
 school_note :: proc(note: int, down: bool) {
-	if !school.open do return
+	if !school.open || school.reading do return
 	if !down {
 		mark_rejected(note, false)
 		return
@@ -288,7 +317,7 @@ school_arrive :: proc() {
 
 // A chord is complete when an extra key goes up, too.
 school_release :: proc() {
-	if !p.course || !school.open || school.solved || !school.fresh do return
+	if !p.course || !school.open || school.reading || school.solved || !school.fresh do return
 	entry := school_exercise()
 	if entry.kind != .Play && entry.kind != .Echo do return
 	cell := school.score.cells[school.cell]
@@ -382,11 +411,12 @@ school_improvise :: proc(note, at: int) {
 	else if !entry.targets { school.hits += 1 }
 	// An arrival can anticipate the bar by a swung offbeat.
 	position := school_position(at) + course.QUARTER - course.SWING
-	bar      := int(position) / course.BAR
-	within   := position - f64(bar * course.BAR)
-	if within < course.QUARTER + 4 && bar != school.target_bar &&
-	course.is_guide_tone(school.score.bars[bar % school.score.bar_count], note, shift) {
-		school.target_bar = bar
+	beat     := int(position) / course.QUARTER
+	change   := course.harmony_start(&school.score, beat)
+	within   := position - f64(change * course.QUARTER)
+	if within < course.QUARTER + 4 && change != school.target_bar &&
+	course.is_guide_tone(course.harmony_at(&school.score, beat), note, shift) {
+		school.target_bar = change
 		school.targets   += 1
 		if entry.targets { school.hits += 1 }
 	}
@@ -438,7 +468,7 @@ school_example_ms :: proc() -> int {
 
 // The audio worker rebuilds the exercise from this number. It shares no interface state.
 @(private)
-REQUEST_EXERCISES :: 8
+REQUEST_EXERCISES :: 16
 @(private)
 REQUEST_CHOICES :: 8
 
@@ -457,13 +487,18 @@ school_example_count :: proc() -> int {
 	case .Play, .Echo: return school.score.count
 	case .Quiz: return school.score.cells[school.choice].count + 1
 	case .Rhythm: return 4 * min(2, school.score.bar_count)
-	case .Improvise: return school.score.palette_count + 1
+	case .Improvise: return school.score.count > 0 ?school.score.count: school.score.palette_count + 1
 	}
 }
 
 school_start :: proc(mode: Mode) {
 	loop := mode == .Sequence
 	if !school.open || (loop && school.score.bar_count == 0) { p.mode = .Idle; return }
+	// A question needs its answers, and the band needs its player.
+	if school.reading && (loop || school_exercise().kind == .Quiz) {
+		school.reading = false
+		if !loop { p.mode = .Idle; school_ask(); return }
+	}
 	if loop {
 		school.beat, school.beats, school.onset = -1, 0, 0
 		school.struck     = false
@@ -493,10 +528,56 @@ school_melody :: proc(note, velocity: int) -> (phrase: audio.Demo_Phrase) {
 	return
 }
 
+// Hold the chord below a single line. The same notes mean something else on another chord.
+school_support :: proc(result: ^audio.Demo_Step, score: ^course.Score, step, shift: int) {
+	start := step
+
+	for start > 0 && score.cells[start].symbol == "" { start -= 1 }
+
+	if score.cells[start].symbol == "" do return
+	harmony       := course.read_harmony(score.cells[start].symbol)
+	result.harmony = {course.bass_pitch(harmony.bass, shift), 0, 0, 0}
+
+	for voice, i in course.comping(harmony, shift) {
+		pitch := 48 + voice % 12
+		free  := true
+
+		// A held key cannot sing again, so leave the notes of the line to the line.
+		for cell, index in score.cells[start:score.count] {
+			if index > 0 && cell.symbol != "" do break
+			if cell.count == 1 && cell.notes[0].pitch + shift == pitch { free = false }
+		}
+
+		if free { result.harmony[i + 1] = pitch }
+	}
+
+	result.harmony_velocity = {60, 44, 46, 42}
+	result.continued        = start != step
+}
+
+// Add the root that the bassist would play. The top voice sings as a melody.
+school_chord :: proc(result: ^audio.Demo_Step, cell: course.Cell, shift: int, written_bass: bool) {
+	slot := 0
+	if !written_bass && cell.symbol != "" && cell.count < course.VOICES {
+		bass := course.bass_pitch(course.read_harmony(cell.symbol).bass, shift)
+		if (cell.notes[0].pitch + shift - bass) % 12 != 0 {
+			result.harmony[0] = bass
+			slot = 1
+		}
+	}
+
+	for note in cell.notes[:cell.count] {
+		if slot < len(result.harmony) { result.harmony[slot] = note.pitch + shift }
+		else { result.phrase = school_melody(note.pitch + shift, 80) }
+		slot += 1
+	}
+}
+
 school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 	entry, choice := school_request(request.lesson)
 	score         := course.read_score(entry)
-	result        := audio.Demo_Step {beats = 4, beat_unit = 4, quarters = 1, harmony_velocity = {80, 70, 72, 76}}
+	if entry.kind == .Improvise && score.count > 0 { entry.kind = .Play }
+	result := audio.Demo_Step {beats = 4, beat_unit = 4, quarters = 1, harmony_velocity = {80, 70, 72, 76}}
 	switch entry.kind {
 	case .Play, .Echo:
 		offset := 0
@@ -509,9 +590,10 @@ school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 		if cell.count == 1 {
 			accent       := cell.duration == course.SWING ?88: 74
 			result.phrase = school_melody(cell.notes[0].pitch + request.shift, entry.pace == .Swing ?accent: 84)
+			if cell.sound < cell.duration { result.phrase.release[0] = 236 * cell.sound / cell.duration }
+			if entry.kind == .Play { school_support(&result, &score, step, request.shift) }
 		} else {
-			for note, i in cell.notes[:cell.count] { result.harmony[i] = note.pitch + request.shift }
-
+			school_chord(&result, cell, request.shift, entry.bass)
 			result.harmony_gate = 222
 		}
 	case .Quiz:
@@ -571,12 +653,13 @@ school_backing :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 		beats = 4, beat_unit = 4, quarters = 1, bar_offset = f64(beat),
 		harmony_velocity = {beat % 2 == 1 ?76: 70, 48, 50, 46},
 	}
-	voices        := course.comping(score.bars[step / 4 % score.bar_count], request.shift)
+	voices        := course.comping(course.harmony_at(&score, step), request.shift)
+	split         := score.split[step / 4 % score.bar_count]
 	result.harmony = {course.walking_bass(&score, step, request.shift), voices[0], voices[1], voices[2]}
 	result.accompaniment[0] = {0, 228, 0b0001, 0}
 	if entry.solo do return result
-	if beat == 0 { result.accompaniment[0].voices = 0b1111 }
-	if beat == 1 { result.accompaniment[1] = { 160, 232, 0b1110, -3 } }
+	if beat == 0 || (split && beat == 2) { result.accompaniment[0].voices = 0b1111 }
+	if beat == 1 && !split { result.accompaniment[1] = { 160, 232, 0b1110, -3 } }
 	return result
 }
 
@@ -587,6 +670,25 @@ school_pitch_name :: proc(note: course.Note) -> string {
 	letter, alteration := course.spell(note)
 	if abs(alteration) > 2 do return pitch_name(note.pitch)
 	return fmt.temp("{}{}", p.in_french ?french[letter]: letters[letter], signs[alteration + 2])
+}
+
+// A written note such as `Bb` becomes a name, and a symbol such as `[Dm7]` follows the key.
+school_expand :: proc(text: string) -> string {
+	result := ""
+	rest   := text
+
+	for open := strings.index_byte(rest, '['); open >= 0; open = strings.index_byte(rest, '[') {
+		close := strings.index_byte(rest, ']')
+		if close < open do break
+		word := rest[open + 1:close]
+		name := course.symbol_text(word, school.shift)
+		if note, ok := course.read_name(word); ok { name = school_pitch_name(course.transpose(note, school.shift)) }
+		else if strings.has_suffix(word, ":") { name = course.symbol_text(word[:len(word) - 1], school.shift) }
+		result = fmt.temp("{}{}{}", result, rest[:open], name)
+		rest   = rest[close + 1:]
+	}
+
+	return fmt.temp("{}{}", result, rest)
 }
 
 // Name a key with the spelling of the current exercise.
@@ -609,7 +711,7 @@ school_key_name :: proc(pitch: int) -> string {
 School_Light :: enum { None, Target, Palette }
 
 school_light :: proc(pitch: int) -> School_Light {
-	if !school.open do return .None
+	if !school.open || school.reading do return .None
 	entry, shift := school_exercise(), school_shift()
 	switch entry.kind {
 	case .Play, .Echo, .Rhythm:
@@ -633,7 +735,7 @@ school_light :: proc(pitch: int) -> School_Light {
 	case .Improvise:
 		if !course.in_palette(&school.score, pitch, shift) do return .None
 		if !school_running() || school.beat < 0 do return .Palette
-		harmony := school.score.bars[school_bar(school_position(now_ms()))]
+		harmony := course.harmony_at(&school.score, int(school_position(now_ms())) / course.QUARTER)
 		return course.is_guide_tone(harmony, pitch, shift) ? .Target: .Palette
 	}
 	return .None

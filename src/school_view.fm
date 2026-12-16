@@ -9,6 +9,11 @@ fmt :: #import "std:format"
 
 SHEET_BOTTOM :: 295 + COURSE_DROP
 LESSON_COLUMNS :: 4
+LESSONS_PER_PAGE :: 12
+// Two columns of seven lines stay readable from the piano.
+READING_LINES :: 7
+READING_SIZE :: 18
+READING_LEADING :: 21
 STAFF_BASE :: 262
 STAFF_STEP :: 4
 green :: 0x31634e
@@ -52,7 +57,12 @@ paragraph :: proc(x, y, width, size, leading: int, color: u32, text: string) -> 
 school_controls :: proc(x, y: int) {
 	rect(x - 2, y - 1, 272, 36, 4, 0x130c07)
 	if !school.open {
-		school_button(x, y, 268, i18n.tr("Continue the course"), .Resume)
+		school_button(x, y, 162, i18n.tr("Continue the course"), .Resume)
+		school_button(x + 166, y, 102, school.page == 0 ?i18n.tr("Go further"): i18n.tr("The basics"), .Page)
+		return
+	}
+	if school.reading {
+		school_button(x, y, 268, i18n.tr("Your turn"), .Practise, shine = true)
 		return
 	}
 	school_button(x, y, 88, i18n.tr("Restart"), .Restart)
@@ -91,6 +101,10 @@ school_page :: proc(w: int) {
 	adjust(w - 468, 72, 168, fmt.temp(unit, school.shift), .Shift, 1)
 	school_transport(w - 284, 72)
 
+	if school.reading {
+		school_reading(w, entry, len(lesson.exercises))
+		return
+	}
 	split := 48 + (w - 96) * 43 / 100
 	width := split - 48 - 22
 	fit_engraving(48, 128, width, 25, wine, i18n.tr(entry.title))
@@ -98,7 +112,13 @@ school_page :: proc(w: int) {
 		next := paragraph(48, 163, width, 18, 21, ink, i18n.tr("Lesson complete. Put on a record and listen for what you just played:"))
 		_     = paragraph(48, next + 5, width, 18, 21, green, i18n.tr(lesson.listen))
 	} else {
-		_ = paragraph(48, 163, width, 18, 21, ink, i18n.tr(entry.text))
+		_     = paragraph(48, 161, width, 17, 20, ink, i18n.tr(entry.text))
+		link := i18n.tr("Read the explanation")
+		wide := int(font.text_width(&surface.fonts, surface.face, 14, link))
+		hot  := !dial_blocked() && inside(48, 281, wide, 20)
+		label(48, 283, 14, hot ?wine: green, link)
+		rect(48, 299, wide, 1, 0, hot ?wine: 0xa9bda9)
+		region(48, 281, wide, 20, .School, int(School_Action.Read))
 	}
 	school_steps_row(48, 303)
 	rect(split, 130, 1, SHEET_BOTTOM - 146, 0, 0xcbb594)
@@ -110,11 +130,99 @@ school_page :: proc(w: int) {
 	case .Play, .Echo: school_staff(left, span, entry)
 	case .Quiz: school_choices(left, span)
 	case .Rhythm: school_ribbon(left, span)
-	case .Improvise: school_chart(left, span)
+	case .Improvise:
+		// Show the written solo while it plays, then give the chart back.
+		if p.mode == .Example && school.score.count > 0 { school_staff(left, span, entry) }
+		else { school_chart(left, span) }
 	}
 	text, color := school_feedback(entry)
 	label(left, 307, 15, color, text)
 	if entry.goal > 0 { school_gauge(left + span - 110, 312, 110, school.hits, entry.goal) }
+}
+
+reading_width :: proc(w: int) -> int { return (w - 96 - 36) / 2 }
+
+Reading_Line :: struct {
+	text:  string,
+	opens: bool, // The first line of a paragraph.
+}
+
+// Split a text into lines. Fill the slice, but count them all.
+reading_lines :: proc(text: string, width: int, lines: []Reading_Line) -> int {
+	count := 0
+	rest  := text
+
+	for block in strings.split_iterator(&rest, "¶") {
+		words := strings.trim_space(block)
+		line  := ""
+		opens := true
+
+		for word in strings.split_by_byte_iterator(&words, ' ') {
+			longer := line == "" ?word: fmt.temp("{} {}", line, word)
+			if line != "" && serif_width(longer, READING_SIZE) > width {
+				if count < len(lines) { lines[count] = { line, opens } }
+				count += 1
+				line   = word
+				opens  = false
+			} else { line = longer }
+		}
+
+		if count < len(lines) { lines[count] = { line, opens } }
+		count += 1
+	}
+
+	return count
+}
+
+// Share the free height between the paragraphs.
+reading_column :: proc(x: int, lines: []Reading_Line) {
+	breaks := 0
+
+	for line, i in lines { if i > 0 && line.opens { breaks += 1 } }
+
+	gap := breaks == 0 ?0: min(9, (READING_LINES - len(lines)) * READING_LEADING / breaks)
+	y   := 157
+
+	for line, i in lines {
+		if i > 0 && line.opens { y += gap }
+		engrave(x, y, READING_SIZE, ink, line.text)
+		y += READING_LEADING
+	}
+}
+
+// Explain the idea over the whole sheet. The staff comes back with the exercise.
+school_reading :: proc(w: int, entry: course.Exercise, total: int) {
+	fit_engraving(48, 124, w - 200, 25, wine, i18n.tr(entry.title))
+	place := fmt.temp("{} / {}", school.exercise + 1, total)
+	label(w - 56 - int(font.text_width(&surface.fonts, surface.face, 14, place)), 131, 14, quiet, place)
+	width := reading_width(w)
+	lines: [2 * READING_LINES]Reading_Line
+	count := min(reading_lines(school_expand(i18n.tr(entry.more)), width, lines), len(lines))
+	// Start the right column with a paragraph when both columns have room.
+	first := max((count + 1) / 2, count - READING_LINES)
+	best  := count
+
+	for line, i in lines[:count] {
+		if i == 0 || !line.opens || i > READING_LINES || count - i > READING_LINES || abs(2 * i - count) >= best do continue
+		first, best = i, abs(2 * i - count)
+	}
+
+	reading_column(48, lines[:first])
+	reading_column(48 + width + 36, lines[first:count])
+	rect(48 + width + 18, 160, 1, READING_LINES * READING_LEADING - 8, 0, 0xcbb594)
+	left := 48
+	if entry.record != "" {
+		text := fmt.temp("{}  {}", i18n.tr("Hear the record:"), entry.record)
+		wide := int(font.text_width(&surface.fonts, surface.face, 14, text))
+		hot  := !dial_blocked() && inside(left, 308, wide, 20)
+		label(left, 310, 14, hot ?wine: green, text)
+		rect(left, 326, wide, 1, 0, hot ?wine: 0xa9bda9)
+		region(left, 308, wide, 20, .School, int(School_Action.Record))
+	}
+	if entry.book != "" {
+		text := fmt.temp("Levine, {}", entry.book)
+		label(w - 56 - int(font.text_width(&surface.fonts, surface.face, 14, text)), 310, 14, quiet, text)
+	}
 }
 
 school_transport :: proc(x, y: int) {
@@ -218,7 +326,7 @@ lesson_note :: proc(x: int, note: course.Note, accidental_x: int, color: u32) {
 school_staff :: proc(x, w: int, entry: course.Exercise) {
 	count   := school.score.count
 	chords  := school.score.cells[0].count > 1
-	visible := min(count, max(1, (w - 44) / (chords ?86: 40)))
+	visible := min(count, max(1, (w - 44) / (chords ?86: 36)))
 	current := min(school.cell, count - 1)
 	if p.mode == .Example { current = clamp(school.playhead, 0, count - 1) }
 	start := min(current / visible * visible, count - visible)
@@ -235,8 +343,8 @@ school_staff :: proc(x, w: int, entry: course.Exercise) {
 		left      := x + 44 + i * (w - 48) / visible
 		width     := (w - 48) / visible
 		middle    := left + width / 2
-		active    := index == current && !school.solved
-		passed    := index < school.cell || school.solved
+		active    := index == current && (!school.solved || p.mode == .Example)
+		passed    := index < school.cell || (school.solved && p.mode != .Example)
 		hidden    := entry.kind == .Echo && !passed && index > 0 && !school.hint
 		color: u32 = active ?wine: passed ?green: ink
 		if cell.symbol != "" {
@@ -289,7 +397,7 @@ school_staff :: proc(x, w: int, entry: course.Exercise) {
 
 		label(x + 44, 286, 14, quiet, names)
 	}
-	label(x + w - 44, 130, 13, quiet, fmt.temp("{} / {}", min(school.cell + 1, count), count))
+	label(x + w - 44, 130, 13, quiet, fmt.temp("{} / {}", current + 1, count))
 }
 
 school_choices :: proc(x, w: int) {
@@ -360,8 +468,8 @@ school_chart :: proc(x, w: int) {
 	count    := school.score.bar_count
 	columns  := 4
 	rows     := (count + columns - 1) / columns
-	height   := rows == 1 ?54: 40
-	top      := 160 + (3 - rows) * 12
+	height   := rows == 1 ?54: rows == 4 ?32: 40
+	top      := rows == 4 ?154: 160 + (3 - rows) * 12
 	position := school_running() && school.beat >= 0 ?school_position(now_ms()): -1
 	current  := position >= 0 ?school_bar(position): -1
 
@@ -372,9 +480,14 @@ school_chart :: proc(x, w: int) {
 		rect(left, y, 1, height - 8, 0, 0x957e68)
 		if i % columns == columns - 1 || i == count - 1 { rect(left + width - 1, y, 1, height - 8, 0, 0x957e68) }
 		symbol := course.symbol_text(school.score.symbols[i], school_shift())
-		size   := rows == 1 ?25: 22
+		if comma := strings.index_byte(school.score.symbols[i], ','); comma >= 0 {
+			written := school.score.symbols[i]
+			symbol = fmt.temp("{}  {}", course.symbol_text(written[:comma], school_shift()),
+				course.symbol_text(written[comma + 1:], school_shift()))
+		}
+		size := rows == 1 ?25: 22
 
-		for size > 14 && serif_width(symbol, size) > width - 14 { size -= 1 }
+		for size > 13 && serif_width(symbol, size) > width - 12 { size -= 1 }
 
 		wide := serif_width(symbol, size)
 		engrave(left + (width - wide) / 2, y + (height - 8 - size) / 2 - 3, size, i == current ?wine: ink, symbol)
@@ -400,31 +513,35 @@ school_contents :: proc(w: int) {
 	wide   := int(font.text_width(&surface.fonts, surface.face, 15, status))
 	inscription(w - 60 - wide, 80, 15, champagne, status, .Champagne)
 
-	rows   := count / LESSON_COLUMNS
+	start  := school.page * LESSONS_PER_PAGE
+	rows   := LESSONS_PER_PAGE / LESSON_COLUMNS
 	left   := 44
 	gutter := 122
 	area   := w - 2 * left - gutter
 	height := (SHEET_BOTTOM - 8 - 126) / rows
 
-	for part, row in course.PARTS { engrave(left + 4, 126 + row * height + height / 2 - 18, 19, wine, i18n.tr(part)) }
+	for row in 0..<rows {
+		part := course.PARTS[school.page * rows + row]
+		engrave(left + 4, 126 + row * height + height / 2 - 18, 19, wine, i18n.tr(part))
+	}
 
-	for i in 0..<count {
+	for i in start..<min(start + LESSONS_PER_PAGE, count) {
 		lesson := course.lesson(i)
 		x      := left + gutter + i % LESSON_COLUMNS * area / LESSON_COLUMNS
-		y      := 126 + i / LESSON_COLUMNS * height
+		y      := 126 + (i - start) / LESSON_COLUMNS * height
 		width  := area / LESSON_COLUMNS - 8
 		tall   := height - 8
 		hot    := !dial_blocked() && inside(x, y, width, tall)
 		shadow(x + 1, y + 2, width, tall, 4, 3, 0x46250440)
 		rect(x, y, width, tall, 4, hot ?0xa57940: 0xcbb594)
 		rect(x + 1, y + 1, width - 2, tall - 2, 3, hot ?0xfffaec: 0xf8efd9)
-		engrave(x + 9, y, 25, 0xb08d57, fmt.temp("{}", i + 1))
-		fit_engraving(x + 38, y + 3, width - 44, 19, hot ?wine: ink, i18n.tr(lesson.title))
+		engrave(x + 9, y + 3, 25, 0xb08d57, fmt.temp("{}", i + 1))
+		fit_engraving(x + 38, y + 7, width - 44, 19, hot ?wine: ink, i18n.tr(lesson.title))
 
 		for exercise in 0..<len(lesson.exercises) {
 			mark := x + 38 + exercise * 15
-			rect(mark, y + tall - 15, 10, 10, 5, 0xa58f70)
-			rect(mark + 1, y + tall - 14, 8, 8, 4, school_is_done(i, exercise) ?green: 0xf1e4c8)
+			rect(mark, y + tall - 19, 10, 10, 5, 0xa58f70)
+			rect(mark + 1, y + tall - 18, 8, 8, 4, school_is_done(i, exercise) ?green: 0xf1e4c8)
 		}
 
 		region(x, y, width, tall, .School_Card, i)

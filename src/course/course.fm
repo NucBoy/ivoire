@@ -7,20 +7,25 @@ fmt :: #import "std:format"
 QUARTER :: 12
 BAR :: 4 * QUARTER
 SWING :: 8
-CELLS :: 16
-VOICES :: 4
+CELLS :: 96
+BARS :: 16
+VOICES :: 5
 
 Kind :: enum { Play, Echo, Quiz, Rhythm, Improvise }
 Pace :: enum { Quarter, Swing, Half, Whole }
 
 // The score syntax keeps each exercise readable: `Dm7: D4 F4 A4 C5 | G7: D4 F4 G4 B4`.
+// `_` holds a cell for one more step of its pace. `-` lets one step pass in silence.
 Exercise :: struct {
 	kind:    Kind,
 	title:   string,
 	text:    string,
+	more:    string, // The full explanation. `¶` starts a paragraph and `[Dm7]` follows the key.
+	record:  string, // A recording where the idea is easy to hear.
+	book:    string, // Where to read on.
 	score:   string,
 	pace:    Pace,
-	backing: string, // One chord symbol per bar.
+	backing: string, // One chord symbol per bar, or two with a comma: `Dm7,G7`.
 	palette: string, // Suggested notes for an improvisation.
 	rhythm:  string, // Beats from 1 to 4. A plus sign marks the swung offbeat.
 	goal:    int,
@@ -44,19 +49,22 @@ Cell :: struct {
 	notes:    [VOICES]Note,
 	count:    int,
 	duration: int,
+	sound:    int, // The part of the duration before the silence.
 }
 
 Harmony :: struct {
-	root:      Note,
-	intervals: [4]int,
-	ninth:     int,
+	root, bass: Note,
+	intervals:  [4]int,
+	ninth:      int, // The color above the third and the seventh.
 }
 
 Score :: struct {
 	cells:     [CELLS]Cell,
 	count:     int,
-	bars:      [CELLS]Harmony,
-	symbols:   [CELLS]string,
+	bars:      [BARS]Harmony,
+	seconds:   [BARS]Harmony, // The chord on the third beat of a split bar.
+	split:     [BARS]bool,
+	symbols:   [BARS]string,
 	bar_count: int,
 	palette:   [12]Note,
 	palette_count: int,
@@ -126,16 +134,60 @@ read_note :: proc(text: string) -> (note: Note, ok: bool) {
 	return {root.pitch + (octave + 1) * 12, root.step + (octave - 4) * 7}, true
 }
 
+// Read a pitch name without its octave.
+read_name :: proc(text: string) -> (note: Note, ok: bool) {
+	root, length := read_root(text)
+	if length == 0 || length != len(text) do return
+	return {root.pitch + 60, root.step}, true
+}
+
 read_harmony :: proc(symbol: string) -> Harmony {
 	root, length := read_root(symbol)
 	suffix       := symbol[length:]
-	result       := Harmony {root, {0, 4, 7, 10}, 2}
-	if strings.has_prefix(suffix, "maj") { result.intervals = { 0, 4, 7, 11 } }
-	else if strings.has_prefix(suffix, "m7b5") { result.intervals = { 0, 3, 6, 10 }; result.ninth = 0 }
-	else if strings.has_prefix(suffix, "m(maj7)") { result.intervals = { 0, 3, 7, 11 } }
-	else if strings.has_prefix(suffix, "m") { result.intervals = { 0, 3, 7, 10 } }
+	result       := Harmony {root, root, {0, 4, 7, 10}, 2}
+	if slash := strings.index_byte(suffix, '/'); slash >= 0 {
+		result.bass, _ = read_root(suffix[slash + 1:])
+		suffix         = suffix[:slash]
+	}
+	switch {
+	case suffix == "" || suffix == "6": result.intervals = {0, 4, 7, 9}
+	case strings.has_prefix(suffix, "maj"): result.intervals = {0, 4, 7, 11}
+	case strings.has_prefix(suffix, "m7b5"): result.intervals, result.ninth = {0, 3, 6, 10}, 0
+	case strings.has_prefix(suffix, "m(maj7)"): result.intervals = {0, 3, 7, 11}
+	case strings.has_prefix(suffix, "m6"): result.intervals = {0, 3, 7, 9}
+	case strings.has_prefix(suffix, "m"): result.intervals = {0, 3, 7, 10}
+	case strings.has_prefix(suffix, "dim"): result.intervals, result.ninth = {0, 3, 6, 9}, 6
+	case strings.contains(suffix, "sus4"): result.intervals = {0, 5, 7, 10}
+	case strings.contains(suffix, "alt"): result.intervals, result.ninth = {0, 4, 8, 10}, 3
+	}
+	// A triad over a foreign bass stays a triad.
+	if suffix == "" && result.bass != result.root { result.intervals, result.ninth = { 0, 4, 7, 7 }, 0 }
+	if strings.contains(suffix, "(#5)") { result.intervals[2] = 8 }
 	if strings.contains(suffix, "(b9)") { result.ninth = 1 }
+	if strings.contains(suffix, "(#11)") { result.ninth = 6 }
 	return result
+}
+
+// The chord that sounds on a beat of the backing.
+harmony_at :: proc(score: ^Score, beat: int) -> Harmony {
+	bar := beat / 4 % score.bar_count
+	return score.split[bar] && beat % 4 >= 2 ?score.seconds[bar]: score.bars[bar]
+}
+
+// The first beat of the chord that sounds on this one.
+harmony_start :: proc(score: ^Score, beat: int) -> int {
+	half := score.split[beat / 4 % score.bar_count] && beat % 4 >= 2
+	return beat - beat % 4 + (half ?2: 0)
+}
+
+@(private)
+step_length :: proc(pace: Pace, index: int) -> int {
+	switch pace {
+	case .Quarter: return QUARTER
+	case .Swing: return index % 2 == 0 ?SWING: QUARTER - SWING
+	case .Half: return 2 * QUARTER
+	case .Whole: return BAR
+	}
 }
 
 @(private)
@@ -152,6 +204,7 @@ read_score :: proc(entry: Exercise) -> Score {
 	result: Score
 	result.low = 128
 	rest      := entry.score
+	step      := 0
 
 	for rest != "" && result.count < CELLS {
 		end  := strings.index_byte(rest, '|')
@@ -163,7 +216,18 @@ read_score :: proc(entry: Exercise) -> Score {
 			part        = part[colon + 1:]
 		}
 
+		cell.duration = step_length(entry.pace, step)
+		cell.sound    = cell.duration
+		step         += 1
+
 		for word := next_word(&part); word != ""; word = next_word(&part) {
+			if word == "_" || word == "-" {
+				length        := step_length(entry.pace, step)
+				cell.duration += length
+				if word == "_" { cell.sound += length }
+				step += 1
+				continue
+			}
 			note, ok := read_note(word)
 			if !ok || cell.count == VOICES do return {}
 			cell.notes[cell.count] = note
@@ -171,22 +235,23 @@ read_score :: proc(entry: Exercise) -> Score {
 			result.low  = min(result.low, note.pitch)
 		}
 
-		switch entry.pace {
-		case .Quarter: cell.duration = QUARTER
-		case .Swing: cell.duration = result.count % 2 == 0 ?SWING: QUARTER - SWING
-		case .Half: cell.duration = 2 * QUARTER
-		case .Whole: cell.duration = BAR
-		}
 		result.cells[result.count] = cell
 		result.count += 1
 	}
 
 	rest = entry.backing
 
-	for word := next_word(&rest); word != "" && result.bar_count < CELLS; word = next_word(&rest) {
-		result.bars[result.bar_count]    = read_harmony(word)
-		result.symbols[result.bar_count] = word
-		result.bar_count += 1
+	for word := next_word(&rest); word != "" && result.bar_count < BARS; word = next_word(&rest) {
+		bar   := result.bar_count
+		first := word
+		if comma := strings.index_byte(word, ','); comma >= 0 {
+			first = word[:comma]
+			result.split[bar]   = true
+			result.seconds[bar] = read_harmony(word[comma + 1:])
+		}
+		result.bars[bar]    = read_harmony(first)
+		result.symbols[bar] = word
+		result.bar_count   += 1
 	}
 
 	rest = entry.palette
@@ -263,15 +328,21 @@ is_chord_tone :: proc(harmony: Harmony, note, shift: int) -> bool {
 	return false
 }
 
+// The lowest octave of a pitch, for the bass.
+bass_pitch :: proc(note: Note, shift: int) -> int {
+	return 36 + ((note.pitch + shift) % 12 + 12) % 12
+}
+
 // Walk through the chord, then lean a half step into the next root.
 walking_bass :: proc(score: ^Score, beat, shift: int) -> int {
-	bar  := beat / 4 % score.bar_count
-	now  := score.bars[bar]
-	next := score.bars[(bar + 1) % score.bar_count]
-	root := 36 + ((now.root.pitch + shift) % 12 + 12) % 12
-	step := beat % 4
-	if step < 3 do return root + now.intervals[step]
-	arrival := 36 + ((next.root.pitch + shift) % 12 + 12) % 12
+	now   := harmony_at(score, beat)
+	root  := bass_pitch(now.bass, shift)
+	start := harmony_start(score, beat)
+	last  := start + (score.split[beat / 4 % score.bar_count] ?1: 3)
+	// A foreign bass note is a pedal. It holds the chords together.
+	if now.bass != now.root do return root
+	if beat < last do return root + now.intervals[beat - start]
+	arrival := bass_pitch(harmony_at(score, last + 1).bass, shift)
 	if arrival == root { return root + (now.intervals[3] == 10 ?10: 9) }
 	return arrival > root + now.intervals[2] ?arrival - 1: arrival + 1
 }

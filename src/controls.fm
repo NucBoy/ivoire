@@ -54,8 +54,8 @@ activate :: proc(a: Action, v: int) {
 
 		for first < len(course.lesson(v).exercises) && school_is_done(v, first) { first += 1 }
 
-		school_open(v, first == len(course.lesson(v).exercises) ?0: first)
-	case .School_Step: school_open(school.lesson, v)
+		school_visit(v, first == len(course.lesson(v).exercises) ?0: first)
+	case .School_Step: school_visit(school.lesson, v)
 	case .School_Answer: school_answer(v)
 	case .Free, .Guide:
 		school_leave()

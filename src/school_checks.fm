@@ -78,6 +78,7 @@ test_school :: proc() -> bool {
 
 	if !test_school_mistakes() || !test_school_quiz() || !test_school_rhythm() || !test_school_improvisation() { return failed() }
 
+	if !test_school_reading() do return failed()
 	if !test_school_sound() do return failed()
 
 	// Progress survives a restart, whatever the order of the lessons.
@@ -155,6 +156,63 @@ test_school_mistakes :: proc() -> bool {
 	}
 
 	return school.cell == 1
+}
+
+// An explanation comes before a new exercise, and never before a completed one.
+test_school_reading :: proc() -> bool {
+	school.done = {}
+	school_visit(0, 0)
+	if !school.reading do return failed()
+	school_press(60)
+	if school.cell != 0 || p.outside != 0 || school_light(60) != .None do return failed()
+	school_lift(60)
+	if !school_key(28) || school.reading do return failed()
+	school_press(60)
+	school_lift(60)
+	if school.cell != 1 do return failed()
+	activate(.School, int(School_Action.Read))
+	if !school.reading || school.cell != 0 do return failed()
+
+	// A quiz asks nothing until the player has read it.
+	school_seek("Name that interval")
+	school_visit(school.lesson, school.exercise)
+	if p.mode != .Idle || school_key(2) do return failed()
+	transport(.Example)
+	if school.reading || p.mode != .Example do return failed()
+
+	// The band starts the exercise, and the symbols follow the key.
+	school_seek("Hit the change")
+	school_visit(school.lesson, school.exercise)
+	activate(.Sequence, 0)
+	if school.reading || !school_running() do return failed()
+	halt()
+	school.shift = 2
+	french      := p.in_french
+	p.in_french  = false
+	text        := school_expand("Play [C] on [Dm7] or [E:].")
+	p.in_french  = french
+	if text != "Play D on Em7 or F#." do return failed()
+	school.done[0] = 1
+	school_visit(0, 0)
+	if school.reading do return failed()
+
+	// A split bar holds two targets.
+	school_seek("Play the whole staircase")
+	activate(.Sequence, 0)
+	school_beat(0, 0)
+	school_beat(12, 0)
+	school_improvise(64, 0)
+	if school.hits != 1 do return failed()
+	school_beat(14, 1000)
+	school_improvise(70, 1000)
+	if school.hits != 2 do return failed()
+	halt()
+	school.done = {}
+	school_open(0, 0)
+
+	for cell in 0..<school.score.count { school_play_cell(cell) }
+
+	return true
 }
 
 test_school_quiz :: proc() -> bool {
@@ -255,7 +313,11 @@ test_school_sound :: proc() -> bool {
 				request     := audio.Demo_Request {lesson = school_request_id(), shift = school_shift()}
 
 				for step in 0..<school_example_count() {
-					if !playable(school_example(&request, step)) do return failed()
+					example := school_example(&request, step)
+					if !playable(example) do return failed()
+
+					// The line must never disappear into the chord below it.
+					for note in example.harmony { if note != 0 && note == example.phrase.notes[0] do return failed() }
 				}
 
 				for step in 0..<school.score.bar_count * 4 {
@@ -304,7 +366,7 @@ test_school_texts :: proc() -> bool {
 		if missing(entry.title) || missing(entry.listen) do ok = false
 
 		for exercise in entry.exercises {
-			if missing(exercise.title) || missing(exercise.text) do ok = false
+			if missing(exercise.title) || missing(exercise.text) || missing(exercise.more) do ok = false
 			if exercise.kind != .Quiz do continue
 			score := course.read_score(exercise)
 
@@ -325,6 +387,11 @@ test_school_texts :: proc() -> bool {
 					_  = os.write_standard_error("This text is too long for the lesson page: ")
 					_  = os.write_standard_error(i18n.tr(exercise.text))
 					_  = os.write_standard_error("\n")
+					ok = false
+				}
+				lines := reading_lines(i18n.tr(exercise.more), reading_width(MINIMUM_SIZE.x), {})
+				if lines > 2 * READING_LINES {
+					_  = os.write_standard_error(fmt.temp("This explanation takes {} lines: {}\n", lines, i18n.tr(exercise.title)))
 					ok = false
 				}
 			}
@@ -363,10 +430,12 @@ render_school :: proc() -> bool {
 	}
 
 	if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) != "1" do return true
-	shots := [8]School_Shot {
+	shots := [13]School_Shot {
 		{"build/school-play.png", "Move as little as possible", 0}, {"build/school-echo.png", "Call and response", 0},
 		{"build/school-quiz.png", "Three colours by ear", 0}, {"build/school-rhythm.png", "Comp with shells", 0},
 		{"build/school-blues.png", "Tell your story", 0}, {"build/school-line.png", "A complete line", 3},
+		{"build/school-reading.png", "Sixteen bars of your own", 0}, {"build/school-read2.png", "Two kinds of third", 0},
+		{"build/school-example.png", "Tell your story", 0}, {"build/school-voices.png", "An answer in five notes", 0}, {"build/school-solo.png", "Play the whole staircase", 0},
 		{"build/school-altered.png", "Everything altered", 0}, {"build/school-night.png", "Night colours", 0},
 	}
 	activate(.Language, 0)
@@ -388,8 +457,14 @@ render_school :: proc() -> bool {
 			school_beat(5, now_ms() - 200)
 			school.hits, school.targets = 9, 2
 		}
+		if shot.path == "build/school-reading.png" || shot.path == "build/school-read2.png" { school_action(.Read) }
+		if shot.path == "build/school-example.png" { halt(); activate(.Example, 0); school.playhead = 12 }
 		if !render_offscreen(shot.path, { 1200, 825 }, 1.25) do return failed()
 	}
+
+	school_action(.Contents)
+	school.page = 1
+	if !render_offscreen("build/school-contents2.png", { 1200, 825 }, 1.25) do return failed()
 
 	school_open(0, 0)
 

@@ -50,15 +50,18 @@ Release all keys to advance. The melody follows transposition.
 
 ### Follow the lessons
 
-Select **Lessons**. Sixteen lessons go from the first interval to altered scales, with 104 exercises.
+Select **Lessons**. Twenty-four lessons go from the first interval to Coltrane changes, with 162 exercises.
+Select **Go further** to see the second half of the course.
 Start anywhere. Select **Continue the course** to open the first exercise you have not completed.
+Read the explanation, then select **Your turn**. Select **Read the explanation** to return to it.
+Select the name of a recording to search for it on YouTube. The reference next to it points to *The Jazz Theory Book*.
 Select **Listen** to hear the exercise. Use **−** and **+** to move it to another key.
 
 - **Play.** Follow the amber keys. Keep the common notes down between two chords. With a mouse, click the notes one by one.
 - **Echo.** Listen, then play the phrase by ear. After two mistakes, the next key lights up. **Hint** shows every note.
 - **Listen and answer.** Press **1**, **2** or **3**, or click the answer.
 - **Rhythm.** Select **Start the band**. Let one bar go by, then play on the marks. Ivoire says if you are early or late.
-- **Improvise.** Select **Start the band**. Green keys belong to the scale. Amber keys are the third and seventh of the current chord.
+- **Improvise.** Select **Start the band**. Green keys belong to the scale. Amber keys are the third and seventh of the current chord. Select **Listen** first to hear and follow a written solo.
 
 Press **Enter** to move on after a completed exercise. Ivoire remembers your progress on this computer.
 
