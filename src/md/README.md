@@ -215,7 +215,8 @@ marks downloads and navigation. Ebony switches have a glass lamp for playback.
 Ivory chord keys sink into the walnut without changing colour. Light comes from above
 and to the left. The contact shadow closes as the key travels. Reserve the travel
 inside the frame so the keyboard never moves.
-The website offers the Linux preview directly. The archive contains the application and its font
+Engrave the platform symbol beside each download name. Keep the names as the accessible
+labels and the arrows as the action. The archive contains the application and its font
 licenses, not the Nix build environment. Keep the shop separate from the download.
 
 MIDI and local OSC feed the same note state as the computer keyboard. Keep sources and channels distinct
