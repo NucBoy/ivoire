@@ -1,75 +1,23 @@
 #module audio
 
-#import "base:intrinsics"
-#import "std:memory"
-#import "std:os"
 #import "std:sys/windows"
 #import "synth"
 
-@(private)
-Wave_Format :: struct #packed {
-	format, channels:       u16,
-	rate, bytes_per_second: u32,
-	frame_bytes, sample_bits, extra_bytes: u16,
-}
-#assert(size_of(Wave_Format) == 18)
+#assert(size_of(synth.Stereo_Frame) == 2 * size_of(f32))
 
-@(private)
-Wave_Header :: struct {
-	data: rawptr,
-	length, recorded: u32,
-	user:         uintptr,
-	flags, loops: u32,
-	next:         ^Wave_Header,
-	reserved:     uintptr,
-}
-#assert(size_of(Wave_Header) == 48)
-
-@(private)
-Wave_Open :: #type proc "win64" (
-	handle: ^rawptr, device: uintptr, format: ^Wave_Format, callback, user: uintptr, flags: u32,
-) -> u32
-
-@(private)
-Wave_Device_Call :: #type proc "win64" (handle: rawptr) -> u32
-
-@(private)
-Wave_Buffer_Call :: #type proc "win64" (handle: rawptr, header: ^Wave_Header, header_size: u32) -> u32
-
-@(private)
-WAVE_MAPPER :: uintptr(0xffffffff)
-
-@(private)
-WAVE_PCM :: 1
-
-@(private)
-CALLBACK_EVENT :: 0x00050000
-
-@(private)
-WAVE_IN_QUEUE :: 0x10
-
-// Each block is 5 ms. Three blocks leave two in flight while the worker refills one.
-@(private)
-WAVE_BUFFER_COUNT :: 3
-
-@(private)
-Wave_Samples :: [BLOCK_FRAMES][2]i16
-
-@(private)
-Wave_Buffers :: struct {
-	headers: [WAVE_BUFFER_COUNT]Wave_Header,
-	samples: [WAVE_BUFFER_COUNT]Wave_Samples,
+@(default_calling_convention = "c", private)
+#foreign _ {
+	ivoire_output_open :: proc(rate, frames: u32) -> rawptr ---
+	ivoire_output_close :: proc(device: rawptr) ---
+	ivoire_output_wait :: proc(device: rawptr) -> i32 ---
+	ivoire_output_reset :: proc(device: rawptr) -> i32 ---
+	ivoire_output_write :: proc(device: rawptr, samples: rawptr) -> i32 ---
+	ivoire_output_padding :: proc(device: rawptr) -> u32 ---
 }
 
 @(private)
 Audio_Stream :: struct {
-	library:      windows.HMODULE,
-	event:        windows.Handle,
-	device:       rawptr,
-	close, reset: Wave_Device_Call,
-	prepare, unprepare, write: Wave_Buffer_Call,
-	buffers:        ^Wave_Buffers,
-	prepared, next: int,
+	device: rawptr,
 }
 
 @(private)
@@ -89,109 +37,31 @@ worker_entry :: proc "win64" (_: rawptr) -> u32 {
 
 @(private)
 open_stream :: proc(stream: ^Audio_Stream) -> bool {
-	dll_name := [10]u16 {'w', 'i', 'n', 'm', 'm', '.', 'd', 'l', 'l', 0}
-	library  := windows.LoadLibraryExW(windows.wstring(&dll_name[0]), nil, windows.LOAD_LIBRARY_SEARCH_SYSTEM32)
-	if library == nil do return false
-	stream.library = library
-	ready         := false
-	defer if !ready do close_stream(stream)
-
-	open        := transmute(Wave_Open) windows.GetProcAddress(library, "waveOutOpen")
-	stream.close = transmute(Wave_Device_Call) windows.GetProcAddress(library, "waveOutClose")
-	stream.reset = transmute(Wave_Device_Call) windows.GetProcAddress(library, "waveOutReset")
-	stream.prepare   = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutPrepareHeader")
-	stream.unprepare = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutUnprepareHeader")
-	stream.write     = transmute(Wave_Buffer_Call) windows.GetProcAddress(library, "waveOutWrite")
-	if open == nil || stream.close == nil || stream.reset == nil ||
-	stream.prepare == nil || stream.unprepare == nil || stream.write == nil do return false
-
-	stream.event = windows.CreateEventW(nil, windows.FALSE, windows.FALSE, nil)
-	if stream.event == nil do return false
-	buffers, err := memory.new(Wave_Buffers, os.heap_allocator())
-	if err != .None || buffers == nil do return false
-	stream.buffers = buffers
-
-	frame_bytes :: size_of([2]i16)
-	format := Wave_Format {
-		format   = WAVE_PCM,
-		channels = 2,
-		rate     = synth.SAMPLE_RATE,
-		bytes_per_second = synth.SAMPLE_RATE * frame_bytes,
-		.frame_bytes,
-		sample_bits = 16,
-	}
-	device: rawptr
-	if open(&device, WAVE_MAPPER, &format, uintptr(stream.event), 0, CALLBACK_EVENT) != 0 do return false
-	stream.device = device
-
-	for &header, index in buffers.headers {
-		header.data   = &buffers.samples[index]
-		header.length = size_of(Wave_Samples)
-		if stream.prepare(device, &header, size_of(Wave_Header)) != 0 do return false
-		stream.prepared += 1
-	}
-
-	ready = true
-	return true
+	stream.device = ivoire_output_open(synth.SAMPLE_RATE, BLOCK_FRAMES)
+	return stream.device != nil
 }
 
 @(private)
 close_stream :: proc(stream: ^Audio_Stream) {
-	if stream.device != nil {
-		_ = stream.reset(stream.device)
-
-		for index in 0..<stream.prepared {
-			_ = stream.unprepare(stream.device, &stream.buffers.headers[index], size_of(Wave_Header))
-		}
-
-		// If the device still holds a buffer, its memory and event must stay valid.
-		if stream.close(stream.device) != 0 do return
-	}
-	if stream.buffers != nil do memory.free(stream.buffers, os.heap_allocator())
-	if stream.event != nil do _ = windows.file_close(stream.event)
-	_ = windows.FreeLibrary(stream.library)
+	ivoire_output_close(stream.device)
 }
 
 @(private)
 wait_stream :: proc(stream: ^Audio_Stream) -> bool {
-	header := &stream.buffers.headers[stream.next]
-
-	for intrinsics.volatile_load(&header.flags) & WAVE_IN_QUEUE != 0 {
-		// Stop waiting if the device no longer returns buffers.
-		if windows.wait_single_object(stream.event, 250) != windows.WAIT_OBJECT_0 do return false
-		if lifecycle.load(.Acquire) != .Running do return false
-	}
-
-	return true
+	return ivoire_output_wait(stream.device) != 0
 }
 
 @(private)
 flush_stream :: proc(stream: ^Audio_Stream) -> bool {
-	return stream.reset(stream.device) == 0
+	return ivoire_output_reset(stream.device) != 0
 }
 
 @(private)
 write_stream :: proc(stream: ^Audio_Stream, samples: ^[BLOCK_FRAMES]synth.Stereo_Frame) -> bool {
-	buffer := &stream.buffers.samples[stream.next]
-
-	for frame, index in samples^ {
-		buffer^[index][0] = i16(clamp(frame.left, -1.0, 1.0) * 32767)
-		buffer^[index][1] = i16(clamp(frame.right, -1.0, 1.0) * 32767)
-	}
-
-	header := &stream.buffers.headers[stream.next]
-	if stream.write(stream.device, header, size_of(Wave_Header)) != 0 do return false
-	stream.next = (stream.next + 1) % WAVE_BUFFER_COUNT
-	return true
+	return ivoire_output_write(stream.device, samples) != 0
 }
 
 @(private)
 stream_delay_ns :: proc(stream: ^Audio_Stream) -> i64 {
-	count := 0
-
-	for &header in stream.buffers.headers {
-		if intrinsics.volatile_load(&header.flags) & WAVE_IN_QUEUE != 0 { count += 1 }
-	}
-
-	return block_offset_ns(count * BLOCK_FRAMES)
+	return block_offset_ns(int(ivoire_output_padding(stream.device)))
 }

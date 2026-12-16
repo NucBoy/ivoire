@@ -44,6 +44,10 @@ Record timed note events after sustain, so playback needs no physical pedal.
 The audio worker owns the voices and the sound device. The interface sends events and never waits for a buffer.
 Share the stereo mixer, metronome and note transport between Linux and Windows. Only the device
 adapter and native window operations depend on the host. Ship the same offline recordings.
+On Windows, send the mixer's float stereo blocks directly to shared WASAPI. The engine
+converts to the endpoint format. Prime the queue before playback and after each reset.
+Reserve three device periods so a late wake need not interrupt the next period.
+Use actual queued frames for the score clock, not the requested buffer size.
 Build and test each desktop package on its target system before publishing it.
 The piano register opens a dropdown. Start with the Steinway B. Let the player switch between
 the Steinway B, Yamaha C5, Knight upright and Kawai grand during a song. Keep each sounding

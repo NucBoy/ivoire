@@ -48,6 +48,10 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 	decoder := fmt.temp("{}.bank.obj", program)
 	defer os.remove(decoder)
 	if !compile_decoder_windows(decoder, release) do return false
+	output := fmt.temp("{}.audio.obj", program)
+	defer os.remove(output)
+	if !execute({ "clang-cl.exe", "/nologo", "/c", "/MT", "/std:c11",
+			release ?"/O2": "/Od", fmt.temp("/Fo{}", output), "src/audio/native/output_windows.c"}) do return false
 	plan := toolbox.formula_build_plan({
 			pkg  = "src",
 			out  = program,
@@ -56,7 +60,7 @@ build_windows :: proc(trame, program: string, release: bool) -> bool {
 			defines     = {development_define(!release)},
 			windows_gui = release,
 			windows_system32 = release,
-			extra_libs       = {decoder},
+			extra_libs       = {decoder, output, "ole32.lib", "avrt.lib"},
 		})
 	resource := fmt.temp("{}.res", plan.obj_path)
 	defer os.remove(plan.obj_path)
