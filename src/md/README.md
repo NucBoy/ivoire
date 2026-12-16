@@ -136,6 +136,10 @@ The website shows the offer before checkout opens. Enable payment only after the
 Ivoire Worker can issue and deliver a licence. Keep the receipt page available if sales
 pause after a payment. The desktop never handles payment data.
 
+The shared Paddle account has one default payment link for several products.
+Resume an existing Ivoire transaction on the Ivoire domain so completion returns
+to the right licence service. Never start a new order from the resume page.
+
 The Songbook keeps browsing separate from changes to the library. A dropped iReal file
 opens a review sheet. Local imports, online downloads and removal share the same selection
 model. Confirm before changing the library. Keep an existing launch file read-only.
