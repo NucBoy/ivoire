@@ -135,6 +135,9 @@ fr Note étrangère : glisse d’un demi-ton pour rentrer.
 en Your turn
 fr À toi
 
+en Play the chords for me
+fr Joue les accords pour moi
+
 en Read the explanation
 fr Lire l’explication
 

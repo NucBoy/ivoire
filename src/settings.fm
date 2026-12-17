@@ -24,13 +24,15 @@ INSTRUMENT_PREF :: "piano.instrument"
 ZOOM_PREF :: "appearance.zoom"
 
 INSTRUMENTS :: ["Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"]
-PIANO_PREFS := [3]config.Def {
+PIANO_PREFS := [4]config.Def {
 	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
 		bounded = true, min = 0, max = 100, description = "Set the instrument volume."},
 	{name = AZERTY_PREF, title = "AZERTY", kind = .Bool,
 		description = "Use Q and Z instead of A and W."},
 	{name = PROGRESS_PREF, kind = .String, hidden = true,
 		description = "The completed exercises of each lesson."},
+	{name = CHORDS_PREF, kind = .Bool, hidden = true, default = {b = true},
+		description = "Play the chords below the melodies of the lessons."},
 }
 
 SETTINGS_PAGES := [9]prefs_page.Page_Info {

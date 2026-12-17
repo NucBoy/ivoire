@@ -2,6 +2,7 @@
 
 #import "audio"
 #import "course"
+#import "midi"
 #import "std:math"
 #import "std:strings"
 fmt :: #import "std:format"
@@ -9,6 +10,7 @@ fmt :: #import "std:format"
 #import "trame:platform"
 
 PROGRESS_PREF :: "course.progress"
+CHORDS_PREF :: "course.chords"
 LESSONS_MAX :: 24
 // A tenth of a second separates a relaxed hand from a wrong beat.
 TIMING_WINDOW_MS :: 100
@@ -16,25 +18,29 @@ ANSWER_PAUSE_MS :: 1400
 // A mistake costs two good beats. It never erases the whole exercise.
 MISS_COST :: 2
 VISIBLE_LOW :: 53
+// A beat holds 240 positions for the audio worker.
+SCHOOL_TICK :: 240 / course.QUARTER
 
-School_Action :: enum { Contents, Resume, Restart, Hint, Next, Previous, Read, Practise, Record, Page }
+School_Action :: enum { Contents, Resume, Restart, Hint, Next, Previous, Read, Practise, Record, Page, Chords }
 
 School :: struct {
 	open:    bool, // False shows the table of contents.
 	reading: bool, // The explanation covers the exercise.
 	page:    int, // The visible half of the table of contents.
 	lesson, exercise: int,
-	shift:    int,
-	score:    course.Score,
-	cell:     int,
-	playhead: int, // The step of the example that is sounding.
-	fresh:    bool, // A new key was pressed since the last chord.
-	solved:   bool,
-	hint:     bool,
-	misses:   int,
-	hits:     int,
-	outside:  int,
-	latched:  [128]bool, // A mouse holds one key at a time, so keep its notes.
+	shift:        int,
+	score:        course.Score,
+	cell:         int,
+	playhead:     int, // The step of the example that is sounding.
+	fresh:        bool, // A new key was pressed since the last chord.
+	solved:       bool,
+	hint:         bool,
+	misses:       int,
+	hits:         int,
+	outside:      int,
+	latched:      [128]bool, // A mouse holds one key at a time, so keep its notes.
+	support:      [4]int, // The bass and the chord that sound under the player.
+	support_cell: int,
 
 	// Rhythm and improvisation follow the audible backing.
 	beat, beats: int,
@@ -197,7 +203,35 @@ school_action :: proc(action: School_Action) {
 	case .Practise: school_open(school.lesson, school.exercise)
 	case .Record: school_record()
 	case .Page: school.page = 1 - school.page
+	case .Chords: school_switch_chords()
 	}
+}
+
+// Leave the chords to the player, or take them back. The bass always stays.
+school_switch_chords :: proc() {
+	config.set_bool(&settings.prefs, CHORDS_PREF, !school_chords())
+	if school_running() {
+		halt()
+		transport(.Sequence)
+	} else if school.support_cell >= 0 { school_hush() }
+}
+
+school_chords :: proc() -> bool { return config.bool_of(&settings.prefs, CHORDS_PREF) }
+
+// Only a melody above a chord leaves something for the left hand.
+school_has_chords :: proc(entry: course.Exercise) -> bool {
+	if entry.kind == .Improvise do return true
+	cell := school.score.cells[0]
+	return (entry.kind == .Play || entry.kind == .Echo) && cell.count == 1 && cell.symbol != ""
+}
+
+// Let a left hand play the current chord below the melody.
+school_is_left_hand :: proc(note, shift: int) -> bool {
+	if school_chords() || !school_has_chords(school_exercise()) || note >= school.score.low + shift do return false
+	start := school_chord_start(&school.score, school.cell)
+	if start < 0 do return false
+	harmony := course.read_harmony(school.score.cells[start].symbol)
+	return course.is_chord_tone(harmony, note, shift) || (harmony.ninth != 0 && (note - shift - harmony.root.pitch - harmony.ninth) % 12 == 0)
 }
 
 school_transpose :: proc(delta: int) {
@@ -266,15 +300,55 @@ school_note :: proc(note: int, down: bool) {
 	if !school.open || school.reading do return
 	if !down {
 		mark_rejected(note, false)
+		if school.solved && school.support_cell >= 0 && !any_held() { school_hush() }
 		return
 	}
 	entry := school_exercise()
 	switch entry.kind {
-	case .Play, .Echo: school_play(note, entry)
+	case .Play, .Echo:
+		if !school.solved { school_accompany(entry) }
+		school_play(note, entry)
 	case .Rhythm: school_strike(note, now_ms())
 	case .Improvise: school_improvise(note, now_ms())
 	case .Quiz: // Let the player look for the answer on the keys.
 	}
+}
+
+any_held :: proc() -> bool {
+	for down in p.held { if down do return true }
+
+	return false
+}
+
+// The bass and the chord enter with the first key of each chord, right or wrong.
+// The player then hears what each note means.
+school_accompany :: proc(entry: course.Exercise) {
+	start := school_chord_start(&school.score, school.cell)
+	if start < 0 || start == school.support_cell do return
+	school_hush()
+	school.support_cell = start
+	step: audio.Demo_Step
+	shift := school_shift()
+	cell  := school.score.cells[start]
+	if cell.count == 1 { school_support(&step, &school.score, start, shift) }
+	else { step.harmony[0], step.harmony_velocity[0] = school_bass(cell, shift, entry.bass), 64 }
+
+	for pitch, i in step.harmony {
+		if pitch == 0 || p.held[pitch] || (i > 0 && !school_chords()) do continue
+		audio.note_on(pitch, step.harmony_velocity[i])
+		if p.output { midi.send(pitch, step.harmony_velocity[i]) }
+		school.support[i] = pitch
+	}
+}
+
+school_hush :: proc() {
+	for pitch in school.support {
+		if pitch == 0 || p.held[pitch] do continue
+		audio.note_off(pitch)
+		if p.output { midi.send(pitch, 0) }
+	}
+
+	school.support, school.support_cell = {}, -1
 }
 
 school_play :: proc(note: int, entry: course.Exercise) {
@@ -283,6 +357,7 @@ school_play :: proc(note: int, entry: course.Exercise) {
 	cell   := school.score.cells[school.cell]
 	shift  := school_shift()
 	wanted := false
+	if school_is_left_hand(note, shift) do return
 
 	for expected in cell.notes[:cell.count] {
 		if (expected.pitch + shift - note) % 12 == 0 { wanted = true }
@@ -473,7 +548,7 @@ REQUEST_EXERCISES :: 16
 REQUEST_CHOICES :: 8
 
 school_request_id :: proc() -> int {
-	return (school.lesson * REQUEST_EXERCISES + school.exercise) * REQUEST_CHOICES + school.choice
+	return (school.lesson * REQUEST_EXERCISES + school.exercise) * REQUEST_CHOICES + (school_exercise().kind == .Quiz ?school.choice: 0)
 }
 
 school_request :: proc(id: int) -> (entry: course.Exercise, choice: int) {
@@ -487,7 +562,7 @@ school_example_count :: proc() -> int {
 	case .Play, .Echo: return school.score.count
 	case .Quiz: return school.score.cells[school.choice].count + 1
 	case .Rhythm: return 4 * min(2, school.score.bar_count)
-	case .Improvise: return school.score.count > 0 ?school.score.count: school.score.palette_count + 1
+	case .Improvise: return school.score.count > 0 ?school.score.bar_count * 4: school.score.palette_count + 1
 	}
 }
 
@@ -509,7 +584,8 @@ school_start :: proc(mode: Mode) {
 	update_metronome()
 	p.demo_id = audio.start_demo({
 			count = loop ?school.score.bar_count * 4: school_example_count(),
-			lesson = school_request_id(), shift = school_shift(), .loop,
+			// The band leaves the chords out on request. The example keeps them.
+			lesson = school_request_id() + (loop && !school_chords() ?1: 0), shift = school_shift(), .loop,
 			midi_output = p.output, hand = .Both, lookup = loop ?school_backing: school_example,
 		})
 }
@@ -528,13 +604,20 @@ school_melody :: proc(note, velocity: int) -> (phrase: audio.Demo_Phrase) {
 	return
 }
 
+// A held note a half step above a chord tone hides it. The band leaves that tone out.
+school_rubs :: proc(sung, pitch: int) -> bool { return (sung - pitch) % 12 == 1 }
+
+// The cell that names the current chord, or -1.
+school_chord_start :: proc(score: ^course.Score, step: int) -> int {
+	for start := step; start >= 0; start -= 1 { if score.cells[start].symbol != "" do return start }
+
+	return -1
+}
+
 // Hold the chord below a single line. The same notes mean something else on another chord.
 school_support :: proc(result: ^audio.Demo_Step, score: ^course.Score, step, shift: int) {
-	start := step
-
-	for start > 0 && score.cells[start].symbol == "" { start -= 1 }
-
-	if score.cells[start].symbol == "" do return
+	start := school_chord_start(score, step)
+	if start < 0 do return
 	harmony       := course.read_harmony(score.cells[start].symbol)
 	result.harmony = {course.bass_pitch(harmony.bass, shift), 0, 0, 0}
 
@@ -545,7 +628,9 @@ school_support :: proc(result: ^audio.Demo_Step, score: ^course.Score, step, shi
 		// A held key cannot sing again, so leave the notes of the line to the line.
 		for cell, index in score.cells[start:score.count] {
 			if index > 0 && cell.symbol != "" do break
-			if cell.count == 1 && cell.notes[0].pitch + shift == pitch { free = false }
+			if cell.count != 1 do continue
+			sung := cell.notes[0].pitch + shift
+			if sung == pitch || (cell.sound >= course.QUARTER && school_rubs(sung, pitch)) { free = false }
 		}
 
 		if free { result.harmony[i + 1] = pitch }
@@ -555,16 +640,17 @@ school_support :: proc(result: ^audio.Demo_Step, score: ^course.Score, step, shi
 	result.continued        = start != step
 }
 
-// Add the root that the bassist would play. The top voice sings as a melody.
+// The root that the bassist would play, or 0 when the hand already plays it.
+school_bass :: proc(cell: course.Cell, shift: int, written: bool) -> int {
+	if written || cell.symbol == "" || cell.count == course.VOICES do return 0
+	bass := course.bass_pitch(course.read_harmony(cell.symbol).bass, shift)
+	return (cell.notes[0].pitch + shift - bass) % 12 == 0 ?0: bass
+}
+
+// Add the bass. The top voice sings as a melody.
 school_chord :: proc(result: ^audio.Demo_Step, cell: course.Cell, shift: int, written_bass: bool) {
-	slot := 0
-	if !written_bass && cell.symbol != "" && cell.count < course.VOICES {
-		bass := course.bass_pitch(course.read_harmony(cell.symbol).bass, shift)
-		if (cell.notes[0].pitch + shift - bass) % 12 != 0 {
-			result.harmony[0] = bass
-			slot = 1
-		}
-	}
+	result.harmony[0] = school_bass(cell, shift, written_bass)
+	slot := result.harmony[0] == 0 ?0: 1
 
 	for note in cell.notes[:cell.count] {
 		if slot < len(result.harmony) { result.harmony[slot] = note.pitch + shift }
@@ -576,7 +662,7 @@ school_chord :: proc(result: ^audio.Demo_Step, cell: course.Cell, shift: int, wr
 school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
 	entry, choice := school_request(request.lesson)
 	score         := course.read_score(entry)
-	if entry.kind == .Improvise && score.count > 0 { entry.kind = .Play }
+	if entry.kind == .Improvise && score.count > 0 do return school_solo(request, &score, step)
 	result := audio.Demo_Step {beats = 4, beat_unit = 4, quarters = 1, harmony_velocity = {80, 70, 72, 76}}
 	switch entry.kind {
 	case .Play, .Echo:
@@ -591,7 +677,7 @@ school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 			accent       := cell.duration == course.SWING ?88: 74
 			result.phrase = school_melody(cell.notes[0].pitch + request.shift, entry.pace == .Swing ?accent: 84)
 			if cell.sound < cell.duration { result.phrase.release[0] = 236 * cell.sound / cell.duration }
-			if entry.kind == .Play { school_support(&result, &score, step, request.shift) }
+			school_support(&result, &score, step, request.shift)
 		} else {
 			school_chord(&result, cell, request.shift, entry.bass)
 			result.harmony_gate = 222
@@ -644,11 +730,61 @@ school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 	return result
 }
 
+// The cell that covers a tick of the written solo, and the tick where it starts.
+school_cell_at :: proc(score: ^course.Score, tick: int) -> (index, start: int) {
+	for index + 1 < score.count && start + score.cells[index].duration <= tick {
+		start += score.cells[index].duration
+		index += 1
+	}
+
+	return
+}
+
+// One beat of the written solo above the band that accompanies the player.
+school_solo :: proc(request: ^audio.Demo_Request, score: ^course.Score, beat: int) -> audio.Demo_Step {
+	result := school_backing(request, beat)
+	first  := beat * course.QUARTER
+
+	// The first voice of the phrase is the beat and the second is the swung offbeat.
+	for slot in 0..<2 {
+		offset       := slot * course.SWING
+		index, start := school_cell_at(score, first + offset)
+		cell         := score.cells[index]
+		end := start + cell.sound
+		if (slot == 1 && start != first + offset) || end <= first + offset do continue
+		if slot == 0 { result.tied = start < first }
+		result.phrase.notes[slot]    = cell.notes[0].pitch + request.shift
+		result.phrase.onset[slot]    = offset * SCHOOL_TICK
+		result.phrase.release[slot]  = min(end - first, course.QUARTER) * SCHOOL_TICK
+		result.phrase.velocity[slot] = slot == 0 ?84: 92
+	}
+
+	// The band makes room. A key that already sounds cannot sing the line.
+	for &pitch, voice in result.harmony {
+		if voice > 0 { pitch = 48 + pitch % 12 }
+
+		for note in result.phrase.notes {
+			if note == 0 || pitch == 0 do continue
+			if voice == 0 { if note == pitch { pitch -= 12 } }
+			else if note == pitch || school_rubs(note, pitch) { pitch = 0 }
+		}
+	}
+
+	return result
+}
+
+// Show the note that sounds. A solo advances by beats and the other examples by cells.
+school_follow :: proc(step, playing: int) {
+	school.playhead = step
+	if school_exercise().kind != .Improvise || school.score.count == 0 do return
+	school.playhead, _ = school_cell_at(&school.score, step * course.QUARTER + (playing == 2 ?course.SWING: 0))
+}
+
 // A walking bass on every beat, and the Charleston above it.
 school_backing :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_Step {
-	entry, _ := school_request(request.lesson)
-	score    := course.read_score(entry)
-	beat     := step % 4
+	entry, choice := school_request(request.lesson)
+	score         := course.read_score(entry)
+	beat := step % 4
 	result := audio.Demo_Step {
 		beats = 4, beat_unit = 4, quarters = 1, bar_offset = f64(beat),
 		harmony_velocity = {beat % 2 == 1 ?76: 70, 48, 50, 46},
@@ -657,7 +793,7 @@ school_backing :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 	split         := score.split[step / 4 % score.bar_count]
 	result.harmony = {course.walking_bass(&score, step, request.shift), voices[0], voices[1], voices[2]}
 	result.accompaniment[0] = {0, 228, 0b0001, 0}
-	if entry.solo do return result
+	if entry.solo || choice != 0 do return result
 	if beat == 0 || (split && beat == 2) { result.accompaniment[0].voices = 0b1111 }
 	if beat == 1 && !split { result.accompaniment[1] = { 160, 232, 0b1110, -3 } }
 	return result

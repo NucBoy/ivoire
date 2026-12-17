@@ -304,6 +304,7 @@ clear_notes :: proc() {
 	p.automatic   = {}
 	p.mouse       = 0
 	p.matched     = false
+	school.support, school.support_cell = {}, -1
 }
 
 halt :: proc() {
@@ -448,7 +449,7 @@ tick :: proc(at: int) {
 		if position, ok := audio.demo_position(p.demo_id); ok {
 			if !p.course { p.step = position.step }
 			else if p.mode == .Sequence { school_beat(position.step, at) }
-			else { school.playhead = position.step }
+			else { school_follow(position.step, position.playing_melody) }
 			p.cursor    = position.playing_melody
 			p.automatic = position.notes
 			if !position.active { halt_finished_example() }

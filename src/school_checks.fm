@@ -79,7 +79,7 @@ test_school :: proc() -> bool {
 	if !test_school_mistakes() || !test_school_quiz() || !test_school_rhythm() || !test_school_improvisation() { return failed() }
 
 	if !test_school_reading() do return failed()
-	if !test_school_sound() do return failed()
+	if !test_school_sound() || !test_school_accompaniment() do return failed()
 
 	// Progress survives a restart, whatever the order of the lessons.
 	saved := config.string_of(&settings.prefs, PROGRESS_PREF)
@@ -215,6 +215,79 @@ test_school_reading :: proc() -> bool {
 	return true
 }
 
+// Every line and rootless chord needs its bass while the player plays it.
+test_school_accompaniment :: proc() -> bool {
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			school_open(lesson, exercise)
+			halt()
+			entry := school_exercise()
+			score := school.score
+			if entry.kind == .Improvise {
+				ticks := 0
+
+				for cell in score.cells[:score.count] { ticks += cell.duration }
+
+				if ticks != score.bar_count * course.BAR do return failed()
+
+				// Each written note starts once, above a bass that never stops.
+				starts  := 0
+				request := audio.Demo_Request {lesson = school_request_id(), shift = school_shift()}
+
+				for beat in 0..<school_example_count() {
+					step := school_example(&request, beat)
+					if step.harmony[0] == 0 do return failed()
+
+					for note, slot in step.phrase.notes { if note != 0 && !(slot == 0 && step.tied) { starts += 1 } }
+				}
+
+				if starts != score.count do return failed()
+			}
+			if entry.kind != .Play && entry.kind != .Echo do continue
+			if score.cells[0].count == 1 && score.cells[0].symbol == "" && entry.title != "Two kinds of third" do return failed()
+
+			for cell in 0..<score.count {
+				written    := score.cells[cell]
+				wanted     := written.count == 1 ?school_chord_start(&score, cell) >= 0: school_bass(written, school_shift(), entry.bass) != 0
+				school.cell = cell
+				school_accompany(entry)
+				if wanted && (school.support[0] < 28 || school.support[0] > 47) do return failed()
+			}
+		}
+	}
+
+	// A wrong first key brings the chord too. The chord leaves with the last key.
+	school_seek("Catch the ending")
+	halt()
+	school_press(61)
+	bass := school.support[0]
+	if bass == 0 || school.cell != 0 do return failed()
+	school_lift(61)
+
+	for cell in 0..<school.score.count {
+		note := school.score.cells[cell].notes[0].pitch + school_shift()
+		school_press(note)
+		if school.support[0] == 0 do return failed()
+		if cell == 4 && school.support[0] == bass do return failed()
+		school_lift(note)
+	}
+
+	if !school.solved || school.support_cell != -1 || school.support != {} do return failed()
+
+	// Without the chords, the bass stays and the left hand is free to play them.
+	activate(.School, int(School_Action.Chords))
+	school_restart()
+	halt()
+	school_press(53 + school_shift())
+	if school.misses != 0 || school.cell != 0 || school.support[0] == 0 || school.support[1] != 0 do return failed()
+	halt()
+	school_seek("Hit the change")
+	request := audio.Demo_Request {lesson = school_request_id() + 1, shift = school_shift()}
+	if school_backing(&request, 0).accompaniment[0].voices != 1 do return failed()
+	activate(.School, int(School_Action.Chords))
+	return school_chords()
+}
+
 test_school_quiz :: proc() -> bool {
 	school_seek("Name that interval")
 	if p.mode != .Example || school.answer != -1 do return failed()
@@ -317,7 +390,9 @@ test_school_sound :: proc() -> bool {
 					if !playable(example) do return failed()
 
 					// The line must never disappear into the chord below it.
-					for note in example.harmony { if note != 0 && note == example.phrase.notes[0] do return failed() }
+					for note in example.harmony {
+						for sung in example.phrase.notes { if note != 0 && note == sung do return failed() }
+					}
 				}
 
 				for step in 0..<school.score.bar_count * 4 {
@@ -430,13 +505,13 @@ render_school :: proc() -> bool {
 	}
 
 	if os.get_env("IVOIRE_TEST_SCREENSHOTS", context.temp_allocator) != "1" do return true
-	shots := [13]School_Shot {
+	shots := [14]School_Shot {
 		{"build/school-play.png", "Move as little as possible", 0}, {"build/school-echo.png", "Call and response", 0},
 		{"build/school-quiz.png", "Three colours by ear", 0}, {"build/school-rhythm.png", "Comp with shells", 0},
 		{"build/school-blues.png", "Tell your story", 0}, {"build/school-line.png", "A complete line", 3},
 		{"build/school-reading.png", "Sixteen bars of your own", 0}, {"build/school-read2.png", "Two kinds of third", 0},
 		{"build/school-example.png", "Tell your story", 0}, {"build/school-voices.png", "An answer in five notes", 0}, {"build/school-solo.png", "Play the whole staircase", 0},
-		{"build/school-altered.png", "Everything altered", 0}, {"build/school-night.png", "Night colours", 0},
+		{"build/school-altered.png", "Everything altered", 0}, {"build/school-cycle.png", "The cycle of fifths", 0}, {"build/school-night.png", "Night colours", 0},
 	}
 	activate(.Language, 0)
 	defer activate(.Language, 0)

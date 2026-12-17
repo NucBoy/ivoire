@@ -63,6 +63,8 @@ Select **Listen** to hear the exercise. Use **−** and **+** to move it to anot
 - **Rhythm.** Select **Start the band**. Let one bar go by, then play on the marks. Ivoire says if you are early or late.
 - **Improvise.** Select **Start the band**. Green keys belong to the scale. Amber keys are the third and seventh of the current chord. Select **Listen** first to hear and follow a written solo.
 
+Ivoire plays the bass and the chords below your melody. Clear **Play the chords for me** to keep only the bass and play them with your left hand.
+
 Press **Enter** to move on after a completed exercise. Ivoire remembers your progress on this computer.
 
 ### Set the sound and tempo

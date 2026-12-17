@@ -158,7 +158,12 @@ opens as a web search, on request only. Use a public-domain song to show a rehar
 Give each improvisation a complete written solo. Show its staff while it plays, and check that it
 follows the chart. A held note, a rest and a half-bar change need their own signs in the score.
 Play the bass and the guide tones under a single line, because a note means nothing without its chord.
-Leave out a guide tone that the line also plays, or the line would lose that note.
+Do it in the example and while the player plays. The chord enters with the first key, right or wrong,
+so the ear can judge that key. Leave out a tone that the line plays, or one that a held note rubs.
+Play a written solo over the walking bass and the comping that the player gets next.
+Let the player hand the chords to Ivoire or take them back. The bass always stays. A left hand may then
+play the chord below the melody without an error. Start with the chords on: the melody comes first.
+Order each lesson from the shortest, slowest idea to its improvisation.
 
 Use five kinds of exercise. Play shows its notes. Echo hides them after the first, because jazz is
 learned by ear; show the next note after two mistakes so nobody stays stuck. A quiz plays an interval

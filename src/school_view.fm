@@ -119,6 +119,7 @@ school_page :: proc(w: int) {
 		label(48, 283, 14, hot ?wine: green, link)
 		rect(48, 299, wide, 1, 0, hot ?wine: 0xa9bda9)
 		region(48, 281, wide, 20, .School, int(School_Action.Read))
+		if school_has_chords(entry) { school_chord_switch(48 + width) }
 	}
 	school_steps_row(48, 303)
 	rect(split, 130, 1, SHEET_BOTTOM - 146, 0, 0xcbb594)
@@ -238,6 +239,20 @@ school_transport :: proc(x, y: int) {
 	deck_key(x + 116, y, 122, .Sequence, i18n.tr("Start the band"), p.mode == .Sequence)
 }
 
+// Let Ivoire hold the chords, or leave them to the left hand.
+school_chord_switch :: proc(right: int) {
+	text := i18n.tr("Play the chords for me")
+	wide := int(font.text_width(&surface.fonts, surface.face, 14, text)) + 22
+	left := right - wide
+	hot  := !dial_blocked() && inside(left, 281, wide, 20)
+	on   := school_chords()
+	rect(left, 284, 14, 14, 3, hot ?wine: 0xbca989)
+	rect(left + 1, 285, 12, 12, 2, on ?green: 0xf8efd9)
+	if on { center_label(left, 284, 14, 14, 11, paper, "✓") }
+	label(left + 22, 283, 14, hot ?wine: ink, text)
+	region(left, 281, wide, 20, .School, int(School_Action.Chords))
+}
+
 // One mark per exercise. A filled mark is complete.
 school_steps_row :: proc(x, y: int) {
 	count := len(course.lesson(school.lesson).exercises)
@@ -348,10 +363,11 @@ school_staff :: proc(x, w: int, entry: course.Exercise) {
 		hidden    := entry.kind == .Echo && !passed && index > 0 && !school.hint
 		color: u32 = active ?wine: passed ?green: ink
 		if cell.symbol != "" {
-			symbol := course.symbol_text(cell.symbol, shift)
-			size   := 23
+			symbol   := course.symbol_text(cell.symbol, shift)
+			followed := index + 1 < count && school.score.cells[index + 1].symbol != ""
+			size     := 23
 
-			for size > 14 && serif_width(symbol, size) > (chords ?width - 6: 110) { size -= 1 }
+			for size > 14 && serif_width(symbol, size) > (chords || followed ?width - 8: 110) { size -= 1 }
 
 			wide := serif_width(symbol, size)
 			edge := min(middle - wide / 2, x + w - wide)
