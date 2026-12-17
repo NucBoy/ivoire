@@ -345,8 +345,8 @@ test_school_rhythm :: proc() -> bool {
 	school_beat(8, 8 * beat_ms)
 	school_tick(8 * beat_ms)
 	if school.hits != 0 do return failed()
-	key(30, true)
-	key(30, false)
+	key(48, true)
+	key(48, false)
 	if !school_running() do return failed()
 	halt()
 	return p.mode == .Idle

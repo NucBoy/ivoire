@@ -239,7 +239,7 @@ test_trial :: proc() -> bool {
 	p.free = true
 	activate(.Metronome, 0)
 	activate(.Pedal, 0)
-	key(30, true)
+	key(48, true)
 	receive(0, 0, 61, 90)
 	receive(16, 0, 62, 90)
 	if !p.held[60] || !p.held[61] || !p.held[62] do return false
@@ -273,7 +273,7 @@ test_trial :: proc() -> bool {
 		pointer(black.x + 2, black.y + 5, true)
 		if p.held[54] != product.DEVELOPMENT do return false
 		pointer(black.x + 2, black.y + 5, false)
-		key(30, true)
+		key(48, true)
 		receive(0, 0, 61, 90)
 		receive(16, 0, 62, 90)
 		if p.licence == product.DEVELOPMENT || p.held[60] != product.DEVELOPMENT ||
@@ -325,43 +325,43 @@ test_piano :: proc() -> bool {
 	screen_w, screen_h = 1200, 760
 	if !test_trial() do return false
 	if song(0) != "Major ii–V–I" || pitch_name(60) != "C" do return false
-	key(piano_key_code(.A), true)
+	key(piano_key_code(.B), true)
 	activate(.Language, 0)
 	if !p.held[60] || pitch_name(60) != "Do" || song(0) != "ii–V–I majeur" { return false }
 	activate(.Keyboard, 0)
 	if p.held[60] || piano_key_code(.Q) != 30 || piano_key_code(.Z) != 17 { return false }
 	activate(.Language, 0)
-	if key_name(0) != "Q" || pitch_name(60) != "C" do return false
+	if code_label(30) != "Q" || code_label(40) != "Ù" || pitch_name(60) != "C" do return false
 	activate(.Keyboard, 0)
 	black := key_box(0, true)
 	if hit_key(black.x + 2, black.y + 5) != 54 do return false
 	if hit_key(black.x + 2, black.y + black.h + 12) != 53 do return false
-	key(30, true)
+	key(48, true)
 	p.mouse = 60
-	key(30, false)
+	key(48, false)
 	if !p.held[60] do return false
 	p.mouse = 0
 	refresh(60, 0)
 	if p.held[60] do return false
 	c := target()
 
-	for n in c.notes { key(codes[n - 60], true) }
+	for n in c.notes { key(mapped_code(n), true) }
 
 	if !p.matched || p.step != 0 do return false
-	key(17, true)
+	key(35, true)
 	if p.matched || p.outside != 1 do return false
-	key(17, false)
+	key(35, false)
 	if !p.matched || p.outside != 0 do return false
 
-	for n in c.notes { key(codes[n - 60], false) }
+	for n in c.notes { key(mapped_code(n), false) }
 
 	if p.step != 1 do return false
 	transport(.Record)
 	space := piano_key_code(.Space)
 	key(space, true)
 	key(space, false)
-	key(30, true)
-	key(30, false)
+	key(48, true)
+	key(48, false)
 	if !p.pedal || p.held[60] || !p.ringing[60] || p.length != 1 do return false
 	activate(.Pedal, 0)
 	if p.ringing[60] || p.length != 2 do return false
@@ -374,13 +374,13 @@ test_piano :: proc() -> bool {
 	tick(p.started + 450)
 	if p.mode != .Idle || p.automatic[60] do return false
 	activate(.Pedal, 0)
-	key(30, true)
-	key(30, false)
-	key(31, true)
+	key(48, true)
+	key(48, false)
+	key(49, true)
 	key(space, true)
 	key(space, false)
 	if p.pedal || p.ringing[60] || !p.ringing[62] do return false
-	key(31, false)
+	key(49, false)
 	if p.ringing[62] do return false
 	key(space, true)
 	key(space, false)
@@ -402,15 +402,15 @@ test_piano :: proc() -> bool {
 	receive(0, 0, 127, 99)
 	receive(0, 0, -2, 0)
 	if p.ringing[0] || p.ringing[127] do return false
-	key(30, true)
+	key(48, true)
 	receive(0, 0, 60, 74)
 	receive(0, 0, -3, 0)
 	if !p.held[60] do return false
-	key(30, false)
+	key(48, false)
 	if p.ringing[60] do return false
 	halt()
 	test_songbook()
-	return test_melody_practice() && test_complete_piece_practice() && test_demo_clock() && test_demo_transport()
+	return test_keys() && test_melody_practice() && test_complete_piece_practice() && test_demo_clock() && test_demo_transport()
 }
 
 test_piano_downloads :: proc() -> bool {
@@ -616,16 +616,103 @@ test_songbook :: proc() {
 	assert(!p.menu)
 }
 
+// The key that plays a note, with the digits lent to the highest ones.
+playing_code :: proc(note: int, line: jazz.Melody) -> int {
+	if code := mapped_code(note); code != 0 do return code
+
+	for code, i in SPARE_CODES { if line[i] == note && is_spare(line, i) do return code }
+
+	return 0
+}
+
+test_keys :: proc() -> bool {
+	before := p
+	defer p = before
+	p = {}
+	config.set_string(&settings.prefs, KEYS_PREF, "")
+
+	// Each layout covers the whole keyboard, and no key plays two notes.
+	for azerty in ([2]bool { false, true }) {
+		p.azerty = azerty
+
+		for note in KEY_LOW..=89 {
+			code := mapped_code(note)
+			if code == 0 || code_label(code) == "" || computer_pitch(code) != note do return false
+		}
+	}
+
+	line := "WXCVBN,;:!AZERTYUIOP^$"
+	i    := 0
+
+	for char in line {
+		white := (i / 7) * 12 + ([7]int {53, 55, 57, 59, 60, 62, 64})[i % 7]
+		if computer_pitch(character_code(char)) != white do return false
+		i += 1
+	}
+
+	if piano_key_code(.Period) != character_code(';') || piano_key_code(.Slash) != character_code(':') { return false }
+	if piano_key_code(.Grave) != character_code('ù') do return false
+
+	// A key without a name plays and stops.
+	press_character('!')
+	if !p.held[69] do return false
+	watched = {}
+	release_computer()
+	press_character('!')
+
+	for &entry in watched { entry.since -= 10_000 }
+
+	release_characters()
+	if p.held[69] do return false
+
+	// A new key trades its note, survives a restart and returns to the standard one.
+	activate(.Keys, 0)
+	p.binding_note = 53
+	key(character_code('Q'), true)
+	key(character_code('Q'), false)
+	if mapped_code(53) != 30 || p.binding_note != 0 || p.held != {} do return false
+	p.binding_note = 53
+	binding_cap(45)
+	if mapped_code(53) != 45 || mapped_code(55) != 30 do return false
+	saved := write_keys()
+	default_keys()
+	read_keys(saved)
+	if mapped_code(53) != 45 || mapped_code(55) != 30 || write_keys() != saved do return false
+	read_keys("53=;x=4;200=3;54=999;=")
+	if write_keys() != "53=0" do return false
+	activate(.Keys_Default, 0)
+	if mapped_code(53) != 44 || write_keys() != "" do return false
+	activate(.Free, 0)
+	if p.binding do return false
+	p.octave = 1
+	if computer_pitch(44) != 65 do return false
+	p.free   = false
+	p.octave = 0
+	activate(.Keys, 0)
+	p.binding_note = 66
+
+	for french in ([2]bool { false, true }) {
+		if p.in_french != french { activate(.Language, 0) }
+		path    := french ?"build/keys-fr.png": "build/keys-en.png"
+		p.azerty = french
+		if !render_offscreen(path, french ?WINDOW_SIZE: MINIMUM_SIZE) do return false
+	}
+
+	if p.in_french != before.in_french { activate(.Language, 0) }
+	key(1, true)
+	return !p.binding
+}
+
 test_melody_practice :: proc() -> bool {
 	p     = {}
 	line := melody(0)
-	if p.hand != .Left || computer_pitch(melody_codes[0]) != 0 do return false
+	if p.hand != .Left do return false
 	activate(.Hand, int(Hand.Right))
-	first := piano_key_code(.N8)
+	first := mapped_code(line[0])
 	if computer_pitch(first) != line[0] do return false
-	key(melody_codes[1], true)
+	key(mapped_code(line[1]), true)
 	if p.outside != 1 || p.melody_step != 0 do return false
-	key(melody_codes[1], false)
+	key(mapped_code(line[1]), false)
 	if p.outside != 0 do return false
 	activate(.Pedal, 0)
 	key(first, true)
@@ -633,9 +720,9 @@ test_melody_practice :: proc() -> bool {
 	if p.melody_step != 1 || !p.ringing[line[0]] do return false
 
 	for i in 1..<len(line) {
-		key(melody_codes[i], true)
+		key(mapped_code(line[i]), true)
 		if p.matched != (i == len(line) - 1) || p.step != 0 do return false
-		key(melody_codes[i], false)
+		key(mapped_code(line[i]), false)
 	}
 
 	if p.step != 1 || p.melody_step != 0 || !p.pedal do return false
@@ -648,28 +735,30 @@ test_melody_practice :: proc() -> bool {
 	}
 
 	activate(.Hand, int(Hand.Both))
+	first = mapped_code(melody(0)[0])
 	key(first, true)
 	if p.outside != 1 || p.melody_step != 0 do return false
 	key(first, false)
 	chord := chart(0)
 
-	for note in chord.notes { key(codes[note - 60], true) }
+	for note in chord.notes { key(mapped_code(note), true) }
 
 	key(first, true)
 	key(first, false)
 	if p.melody_step != 1 do return false
-	key(codes[chord.notes[0] - 60], false)
+	key(mapped_code(chord.notes[0]), false)
 	if p.melody_step != 0 do return false
-	key(codes[chord.notes[0] - 60], true)
+	key(mapped_code(chord.notes[0]), true)
 
-	for code in melody_codes {
+	for note in melody(0) {
+		code := mapped_code(note)
 		key(code, true)
 		key(code, false)
 	}
 
 	if !p.matched || p.step != 0 do return false
 
-	for note in chord.notes { key(codes[note - 60], false) }
+	for note in chord.notes { key(mapped_code(note), false) }
 
 	return p.step == 1 && !p.matched && p.outside == 0
 }
@@ -682,8 +771,9 @@ test_complete_piece_practice :: proc() -> bool {
 	activate(.Shift, -6)
 	line := melody(0)
 
-	for code, i in melody_codes {
-		if computer_pitch(code) != line[i] do return false
+	for note, i in line {
+		code := playing_code(note, line)
+		if computer_pitch(code) != note do return false
 		key(code, true)
 		if p.matched != (i == len(line) - 1) do return false
 		key(code, false)
@@ -695,7 +785,7 @@ test_complete_piece_practice :: proc() -> bool {
 	if line[0] != line[1] do return false
 
 	for i in 0..<len(line) {
-		code := melody_codes[melody_shortcut(line, i)]
+		code := playing_code(line[i], line)
 		key(code, true)
 		key(code, false)
 	}
@@ -712,8 +802,10 @@ test_complete_piece_practice :: proc() -> bool {
 		refresh(note, 80)
 	}
 
-	key(melody_codes[0], true)
-	key(melody_codes[0], false)
+	line  = melody(p.step)
+	last := playing_code(line[0], line)
+	key(last, true)
+	key(last, false)
 	if !p.matched || p.step != 31 do return false
 
 	for note in chord.notes {
@@ -938,7 +1030,8 @@ test_demo_transport :: proc() -> bool {
 	id := p.demo_id
 	activate(.Tempo, -30)
 	if p.mode != .Sequence || p.demo_id != id || p.tempo != 90 do return false
-	key(melody_codes[0], true)
+	line := melody(practice_step())
+	key(playing_code(line[0], line), true)
 	return p.mode == .Idle && p.demo_id == 0 && !p.matched
 }
 

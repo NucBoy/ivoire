@@ -1,0 +1,9 @@
+#+build !windows
+#module main
+
+// No portable call reads the state of a key. Give the note a plain length.
+CHARACTER_NOTE_MS :: 600
+
+desk_is_azerty :: proc() -> bool { return false }
+
+character_held :: proc(_: rune, since: int) -> bool { return now_ms() - since < CHARACTER_NOTE_MS }

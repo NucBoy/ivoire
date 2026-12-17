@@ -24,11 +24,13 @@ INSTRUMENT_PREF :: "piano.instrument"
 ZOOM_PREF :: "appearance.zoom"
 
 INSTRUMENTS :: ["Yamaha C5", "Rhodes", "Organ", "Steinway B", "Knight upright", "Kawai grand"]
-PIANO_PREFS := [4]config.Def {
+PIANO_PREFS := [5]config.Def {
 	{name = VOLUME_PREF, title = "Volume", kind = .Int, default = {i = 72},
 		bounded = true, min = 0, max = 100, description = "Set the instrument volume."},
 	{name = AZERTY_PREF, title = "AZERTY", kind = .Bool,
-		description = "Use Q and Z instead of A and W."},
+		description = "Use the keys of a French keyboard."},
+	{name = KEYS_PREF, kind = .String, hidden = true,
+		description = "The computer keys that differ from the standard ones."},
 	{name = PROGRESS_PREF, kind = .String, hidden = true,
 		description = "The completed exercises of each lesson."},
 	{name = CHORDS_PREF, kind = .Bool, hidden = true, default = {b = true},
@@ -83,6 +85,8 @@ settings_read :: proc(_: rawptr) {
 	s.prefs = config.prefs_make()
 	prefs_page.standard_register(&s.prefs, prefs_page.STANDARD_ALL - {.Keys}, defaults)
 	updates_register(&s.prefs)
+	// Follow the keyboard on the desk until the player chooses.
+	PIANO_PREFS[1].default.b = !headless && desk_is_azerty()
 	config.register(&s.prefs, PIANO_PREFS)
 	if s.files.prefs != "" {
 		_, problems := config.load_file(&s.prefs, s.files.prefs, .User)
@@ -103,9 +107,12 @@ settings_apply :: proc(_: rawptr, name: string, prefs: ^config.Prefs) {
 		s.licence.options.explanation = i18n.tr("After 30 days, you need a license to play.")
 	}
 	if name == "" || name == AZERTY_PREF {
-		for i in 0..<2 { key(codes[i], false) }
-
+		release_computer()
 		p.azerty = config.bool_of(prefs, AZERTY_PREF)
+	}
+	if name == "" || name == KEYS_PREF {
+		release_computer()
+		read_keys(config.string_of(prefs, KEYS_PREF))
 	}
 	if name == "" || name == PROGRESS_PREF { school_read_progress(config.string_of(prefs, PROGRESS_PREF)) }
 	if name == "" || name == VOLUME_PREF {

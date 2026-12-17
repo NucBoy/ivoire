@@ -1,5 +1,29 @@
 language fr
 
+en Keys
+fr Touches
+
+en Computer keys
+fr Touches de l’ordinateur
+
+en Original keys
+fr Touches d’origine
+
+en Done
+fr Terminé
+
+en Click a note on the piano, then press the key that should play it.
+fr Clique sur une note du piano, puis appuie sur la touche qui doit la jouer.
+
+en If the key is taken, the two notes trade places.
+fr Si la touche est déjà prise, les deux notes échangent leur place.
+
+en Press any key to try it.
+fr Appuie sur une touche pour l’essayer.
+
+en {}: press its new key.
+fr {} : appuie sur sa nouvelle touche.
+
 en Free Play
 fr Jeu libre
 

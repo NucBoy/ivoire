@@ -1,0 +1,29 @@
+#+build windows
+#module main
+
+#import "std:sys/windows"
+
+user32_keys :: #foreign "system:User32.lib"
+@(default_calling_convention = "system", private = "file")
+#foreign user32_keys {
+	MapVirtualKeyW :: proc(code: u32, map_type: u32) -> u32 ---
+}
+@(private = "file") CODE_TO_VIRTUAL :: 1
+@(private = "file") VIRTUAL_TO_CHAR :: 2
+// The virtual keys that change with the layout.
+@(private = "file") OEM_FIRST :: 0xba
+@(private = "file") OEM_LAST :: 0xe2
+
+// Ask which key sits where a US keyboard prints Q.
+desk_is_azerty :: proc() -> bool { return MapVirtualKeyW(16, CODE_TO_VIRTUAL) == 'A' }
+
+character_held :: proc(char: rune, _: int) -> bool {
+	for virtual in u32(OEM_FIRST)..=OEM_LAST {
+		// The high bit marks a dead key such as the circumflex.
+		printed := rune(MapVirtualKeyW(virtual, VIRTUAL_TO_CHAR) & 0x7fffffff)
+		if printed >= 'À' && printed <= 'Þ' { printed += 32 }
+		if printed == char { return windows.GetKeyState(i32(virtual)) < 0 }
+	}
+
+	return false
+}

@@ -181,7 +181,8 @@ window_loop :: proc(window: ^platform.Window) {
 			case .Key_Press, .Key_Release:
 				if event.repeat && !p.menu &&
 				!(p.piano_cursor != nil && (event.key == .Up || event.key == .Down)) {continue}
-				if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
+				if event.key == .None { if event.kind == .Key_Press { press_character(event.char) } }
+				else if code := piano_key_code(event.key); code != 0 { key(code, event.kind == .Key_Press) }
 			case .Mouse_Press, .Mouse_Release:
 				pos  := event.pos / layout.scale
 				x, y := int(math.floor(pos.x)), int(math.floor(pos.y))
@@ -267,6 +268,7 @@ window_loop :: proc(window: ^platform.Window) {
 		now := now_ms()
 		// MIDI releases and transport deadlines must survive a minimized window.
 		read_ports()
+		release_characters()
 		if p.menu && book.submit { navigate_book(.Return) }
 		tick(now)
 		repaint := platform.take_paint_request(window)

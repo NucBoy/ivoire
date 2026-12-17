@@ -1,0 +1,97 @@
+#module main
+
+fmt :: #import "std:format"
+#import "trame:config"
+#import "trame:font"
+#import "trame:i18n"
+
+// The page fills the space above the keyboard, which stays free to play.
+BINDING_DROP :: 70
+CAP_HEIGHT :: 42
+
+binding_open :: proc() {
+	halt()
+	p.binding, p.binding_note, p.octave = true, 0, 0
+}
+
+binding_close :: proc() {
+	halt()
+	p.binding, p.binding_note = false, 0
+	if p.course && school.open { school_restart() }
+}
+
+// Return true when the key has chosen its note. Other keys play, to try them.
+binding_key :: proc(code: int) -> bool {
+	if code == 28 { binding_close(); return true }
+	if p.binding_note == 0 || !bind_key(p.binding_note, code) do return false
+	p.binding_note = 0
+	config.set_string(&settings.prefs, KEYS_PREF, write_keys())
+	return true
+}
+
+// A click on a drawn key does the same as the real key, or selects its note.
+binding_cap :: proc(code: int) {
+	if binding_key(code) do return
+	p.binding_note = computer_pitch(code)
+}
+
+full_name :: proc(note: int) -> string { return fmt.temp("{}{}", pitch_name(note), note / 12 - 1) }
+
+binding_page :: proc(w: int) {
+	score_frame(w, BINDING_DROP)
+	inscription(48, 74, 27, 0xe6b464, i18n.tr("Computer keys"), .Brass, face = serif)
+	button(w - 423, 72, 100, p.azerty ?"AZERTY": "QWERTY", .Keyboard)
+	button(w - 315, 72, 160, i18n.tr("Original keys"), .Keys_Default)
+	button(w - 147, 72, 100, i18n.tr("Done"), .Keys)
+	cap   := min(52, (w - 96 - 250) / 13)
+	left  := w - 56 - cap * 12 - cap / 2
+	width := left - 48 - 28
+	next  := paragraph(48, 138, width, 18, 22, ink, i18n.tr("Click a note on the piano, then press the key that should play it."))
+	next   = paragraph(48, next + 8, width, 16, 20, quiet, i18n.tr("If the key is taken, the two notes trade places."))
+	text  := i18n.tr("Press any key to try it.")
+	if p.binding_note != 0 {
+		text = fmt.temp(i18n.tr("{}: press its new key."), full_name(p.binding_note))
+	}
+	_ = paragraph(48, next + 14, width, 19, 23, wine, text)
+
+	for row in 0..<4 {
+		// Each row of a real keyboard starts a little further right.
+		indent := ([4]int {0, cap / 4, cap * 2 / 5, cap * 7 / 10})[row]
+
+		for i in 0..<KEY_ROW_COUNTS[row] {
+			code := KEY_ROW_STARTS[row] + i
+			binding_key_cap(left + indent + i * cap, 138 + row * (CAP_HEIGHT + 8), cap - 5, code)
+		}
+	}
+}
+
+binding_key_cap :: proc(x, y, w, code: int) {
+	note := 0
+
+	for expected, i in key_map { if expected == code { note = KEY_LOW + i } }
+
+	hover    := inside(x, y, w, CAP_HEIGHT)
+	black    := note != 0 && is_black(note)
+	down     := note != 0 && (p.held[note] || note == p.binding_note)
+	edge: u32 = hover ?wine: 0x8d7858
+	face: u32 = note == 0 ?0xe4d6ba: black ?0x37302a: 0xfffaf0
+	if down { face = 0xe9b657 }
+	rect(x, y, w, CAP_HEIGHT, 5, edge)
+	rect(x + 1, y + 1, w - 2, CAP_HEIGHT - 3, 4, face)
+	light := black && !down
+	center_label(x, y + 3, w, 20, 16, light ?0xf4ead6: note == 0 ?0x8d7858: ink, code_label(code))
+	if note != 0 {
+		name := full_name(note)
+		size := 12
+
+		for size > 9 && int(font.text_width(&surface.fonts, surface.face, f32(size), name)) > w - 4 { size -= 1 }
+
+		center_label(x, y + 21, w, 16, size, light ?0xd1bfa4: quiet, name)
+	}
+	region(x, y, w, CAP_HEIGHT, .Key_Cap, code)
+}
+
+is_black :: proc(note: int) -> bool {
+	switch note % 12 { case 1, 3, 6, 8, 10: return true }
+	return false
+}

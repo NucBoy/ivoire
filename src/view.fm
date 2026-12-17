@@ -21,7 +21,7 @@ wine :: 0x822f35
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
 	material: Cap_Material = switch a {
 	case .Menu, .Export: .Brass
-	case .Tempo, .Shift, .Octave, .Back, .Close, .Output, .Listen, .Keyboard, .Language: .Ivory
+	case .Tempo, .Shift, .Octave, .Back, .Close, .Output, .Listen, .Keyboard, .Keys, .Keys_Default, .Language: .Ivory
 	case: .Ebony
 	}
 	hover := inside(x, y, w, 34) && (material != .Ebony || !(p.menu || p.licence || p.ports))
@@ -395,9 +395,12 @@ frame :: proc(width, height: int) {
 	cabinet(w, h)
 	header(w)
 	c := target()
-	if p.course { school_page(w) }
-	else if !p.free { workshop(w, c) }
-	toolbar(w)
+	if p.binding { binding_page(w) }
+	else {
+		if p.course { school_page(w) }
+		else if !p.free { workshop(w, c) }
+		toolbar(w)
+	}
 	paint_keys(c)
 	status := ""
 	if !headless && !p.licence && access != .Licensed { status = licence_status() }
@@ -409,7 +412,7 @@ frame :: proc(width, height: int) {
 	}
 	if !headless && at - p.boot > 2000 && !audio.available() { status = i18n.tr("Audio output unavailable") }
 	footer := h - 45
-	button(12, footer, 90, p.azerty ?"AZERTY": "QWERTY", .Keyboard)
+	button(12, footer, 90, i18n.tr("Keys"), .Keys, 0, p.binding)
 	button(104, footer, 94, p.in_french ?"Français": "English", .Language)
 	button(208, footer, 112, p.in_french ?"Métronome": "Metronome", .Metronome, 0, p.metronome)
 	beat       := audio.metronome_beat()

@@ -4,46 +4,39 @@
 #import "trame:draw"
 fmt :: #import "std:format"
 
-lower_codes :: [19, 45, 46, 47, 48, 49]
-lower_letters :: ["R", "X", "C", "V", "B", "N"]
-melody_codes :: [9, 10, 11]
-melody_letters :: ["8", "9", "0"]
-LOWER_KEY_LOW :: 54
-
 computer_pitch :: proc(code: int) -> int {
-	for expected, i in codes {
-		if code == expected do return 60 + p.octave * 12 + i
-	}
+	if code == 0 do return 0
 
-	if !p.free {
-		for expected, i in lower_codes {
-			if code == expected do return LOWER_KEY_LOW + i
-		}
-	}
-	if !p.free && !p.course && p.hand != .Left {
-		line := melody(practice_step())
+	for expected, i in key_map { if expected == code do return KEY_LOW + i + p.octave * 12 }
 
-		for expected, i in melody_codes {
-			if code == expected && melody_shortcut(line, i) == i do return line[i]
-		}
-	}
+	if !lends_spares() do return 0
+	line := melody(practice_step())
+
+	for expected, i in SPARE_CODES { if expected == code && is_spare(line, i) do return line[i] }
+
 	return 0
 }
 
-melody_shortcut :: proc(line: jazz.Melody, index: int) -> int {
-	for i in 0..<index { if line[i] == line[index] do return i }
+lends_spares :: proc() -> bool { return !p.free && !p.course && !p.binding && p.hand != .Left }
 
-	return index
+// Only the first use of a note above the mapped keys needs a digit.
+is_spare :: proc(line: jazz.Melody, index: int) -> bool {
+	if line[index] == 0 || mapped_code(line[index]) != 0 do return false
+
+	for i in 0..<index { if line[i] == line[index] do return false }
+
+	return true
+}
+
+mapped_code :: proc(note: int) -> int {
+	index := note - KEY_LOW - p.octave * 12
+	return index >= 0 && index < len(key_map) ?key_map[index]: 0
 }
 
 computer_label :: proc(note: int, line: jazz.Melody) -> string {
-	index := note - 60 - p.octave * 12
-	if index >= 0 && index < len(letters) do return key_name(index)
-	if !p.free && note >= LOWER_KEY_LOW && note < 60 { return lower_letters[note - LOWER_KEY_LOW] }
-	if !p.free && !p.course && p.hand != .Left {
-		for pitch, i in line {
-			if pitch == note do return melody_letters[i]
-		}
+	if code := mapped_code(note); code != 0 do return code_label(code)
+	if lends_spares() {
+		for code, i in SPARE_CODES { if line[i] == note && is_spare(line, i) do return code_label(code) }
 	}
 	return ""
 }
@@ -52,8 +45,8 @@ names :: ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", 
 solfege :: ["Do", "Ré♭", "Ré", "Mi♭", "Mi", "Fa", "Sol♭", "Sol", "La♭", "La", "Si♭", "Si"]
 
 pitch_name :: proc(note: int) -> string {
-	if p.course && school.open do return school_key_name(note)
-	if !p.free && !p.course && jazz.uses_sharps(p.lesson, p.shift) {
+	if p.course && school.open && !p.binding do return school_key_name(note)
+	if !p.free && !p.course && !p.binding && jazz.uses_sharps(p.lesson, p.shift) {
 		sharp_names :: [12]string {"C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"}
 		sharp_solfege :: [12]string {"Do", "Do♯", "Ré", "Ré♯", "Mi", "Fa", "Fa♯", "Sol", "Sol♯", "La", "La♯", "Si"}
 		return p.in_french ?sharp_solfege[note % 12]: sharp_names[note % 12]
@@ -76,7 +69,7 @@ KeyRect :: struct { x, y, w, h, pitch: int }
 // The lesson page holds more text than the score.
 COURSE_DROP :: 40
 
-key_top :: proc() -> int { return p.free ?195: p.course ?395 + COURSE_DROP: 395 }
+key_top :: proc() -> int { return p.binding ?395: p.free ?195: p.course ?395 + COURSE_DROP: 395 }
 
 key_height :: proc() -> int { return screen_h - key_top() - 55 }
 
@@ -168,7 +161,7 @@ paint_keys :: proc(current: jazz.Chord) {
 	c       := current
 	playing := p.mode == .Example || p.mode == .Sequence
 	line: jazz.Melody
-	if !p.free && !p.course {
+	if !p.free && !p.course && !p.binding {
 		step := playing ?p.step: practice_step()
 		if step != p.step { c = chart(step) }
 		if p.hand != .Left { line = melody(step) }
@@ -187,12 +180,13 @@ paint_keys :: proc(current: jazz.Chord) {
 			x, y, w := k.x, k.y, k.w
 			mid     := x + w / 2
 			guide   := false
-			if !p.free && !p.course && p.hand != .Right {
+			if p.binding { guide = n == p.binding_note }
+			else if !p.free && !p.course && p.hand != .Right {
 				for note in c.notes { if note == n { guide = true } }
 			}
-			melodic := !p.free && !p.course && !playing && p.hand != .Left && p.melody_step < len(line) &&
+			melodic := !p.free && !p.course && !p.binding && !playing && p.hand != .Left && p.melody_step < len(line) &&
 			line[p.melody_step] == n
-			if p.course {
+			if p.course && !p.binding {
 				light  := school_light(n)
 				guide   = light == .Target
 				melodic = light == .Palette
@@ -207,7 +201,7 @@ paint_keys :: proc(current: jazz.Chord) {
 			}
 			if active {
 				if !melody_demo { light = 0x84b7e5 }
-				if !p.free && p.rejected[n] { light = 0xff8a66 }
+				if !p.free && !p.binding && p.rejected[n] { light = 0xff8a66 }
 			}
 			front := key_surface(k, i, black, active)
 			if hovered == n && !active {

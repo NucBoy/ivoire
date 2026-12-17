@@ -27,21 +27,31 @@ You can also select **Piano sounds** at the bottom of the piano menu.
 Start several downloads at once. Each piano has its own progress indicator and cancel button.
 Restart Ivoire after a change. Downloads work offline once installed.
 Use **↑** and **↓** to highlight a piano. Press **Enter** to select it or **Esc** to cancel.
-Select **English** to switch to French. Select **QWERTY** to switch to AZERTY independently.
-On QWERTY, play the white keys with **A S D F G H J K L M**.
-On AZERTY, play the white keys with **Q S D F G H J K L M**.
+Select **English** to switch to French.
+The computer keys cover the whole piano. Each letter appears on its note.
+
+| Notes | AZERTY | QWERTY |
+| --- | --- | --- |
+| White, F3 to A4 | **W X C V B N , ; : !** | **Z X C V B N M , . /** |
+| Black, F♯3 to A♯4 | **S D F H J L M Ù** | **S D F H J L ; '** |
+| White, B4 to E6 | **A Z E R T Y U I O P ^** | **Q W E R T Y U I O P [** |
+| Black, C♯5 to D♯6 | **3 4 6 7 8 0 )** | **3 4 6 7 8 0 -** |
+
+Select **Keys** to change them. Click a note, then press its new key. If the key is taken, the two notes trade places.
+Use the same page to switch between QWERTY and AZERTY, or to restore the original keys.
+On Windows, Ivoire starts with the layout of your keyboard.
 Press **Space** or click **Sustain** to toggle the pedal. A blue line marks each sustained key after release.
 On acoustic pianos, the pedal movement, felt hammers and soundboard contribute to the sound.
 During playback, Ivoire phrases the accompaniment and lifts the pedal between harmonies. Holding the pedal overrides these lifts.
 Press **Escape** to stop all sound and release the pedal.
 Click lower on a key to play louder.
 
-Select **Workshop**. Start with **Dm7**: press **S F H K** together.
+Select **Workshop**. Start with **Dm7**: press D, F, A and C together: **N ; ! Z** on AZERTY, **N , / W** on QWERTY.
 Amber marks the target. Red warns of a note outside the chord.
 When the blue lamp lights up, release the chord to advance.
 Ivoire accepts inversions. Play each pitch class once.
 Select **Play chord** to hear one chord or **Loop** to hear the sequence.
-Select **Right hand** to play a study. Follow the green notes with **8**, **9** and **0**.
+Select **Right hand** to play a study. Follow the green notes. A note above the last mapped key borrows **1**, **2** or **5**.
 For imported changes of one quarter note or less, play only the first note.
 In **Both hands**, hold the amber chord while you play the green notes one at a time.
 Release all keys to advance. The melody follows transposition.

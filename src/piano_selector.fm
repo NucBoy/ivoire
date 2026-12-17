@@ -89,7 +89,7 @@ piano_selector_pointer :: proc(pressed: bool) -> bool {
 		if pressed && !over_piano_popup() { p.piano_cursor = nil }
 		return true
 	}
-	if pressed && len(piano_choices) != 0 && !(p.menu || p.licence || p.ports) &&
+	if pressed && len(piano_choices) != 0 && !(p.menu || p.licence || p.ports || p.binding) &&
 	inside(REGISTER_X, piano_key_top(), PIANO_KEY_WIDTH, PIANO_KEY_HEIGHT) {
 		for choice, row in piano_choices {
 			if choice == p.piano_choice { p.piano_cursor = row; break }

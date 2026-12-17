@@ -299,6 +299,15 @@ English is the default for controls, lesson text and pitch names. A French catal
 lessons. Imported titles and chord symbols are data, never translation keys. Keyboard layout is independent:
 switching language during a take must never change which key releases a note.
 
+The computer keys cover every visible note. The bottom row climbs the white keys from the lowest F, and the
+row of A and Z continues to the top. The black keys sit on the row above, between their neighbours, as on a piano.
+Store the place of a key, not its letter, so both layouts share one map. A piece that climbs higher borrows
+three free digits. Assign a key on the piano itself: select a note, then press. Trade the two notes when the key
+is taken, because a silent note would look like a fault. Save only the changes. Follow the keyboard on the desk
+until the player chooses a layout. Release all computer keys before the map changes.
+Trame names no release for some printed keys. On Windows, read the state of the key. Elsewhere, give the
+note a plain length until Trame reports the release.
+
 Complete pieces have a written melody, contrasting sections and a final cadence.
 The score supplies the same pitches and beat positions to practice and playback.
 Keep studies and excerpts identifiable. An imported chord chart alone cannot

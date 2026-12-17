@@ -11,7 +11,7 @@
 Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Close,
-	Ports, Output, Listen, Export, Language, Keyboard, Hand, Metronome,
+	Ports, Output, Listen, Export, Language, Keyboard, Keys, Keys_Default, Key_Cap, Hand, Metronome,
 	Review, Course, School, School_Card, School_Step, School_Answer,
 }
 Hit :: struct {
@@ -41,12 +41,23 @@ region :: proc(x, y, w, h: int, action: Action, value: int = 0) {
 
 activate :: proc(a: Action, v: int) {
 	if play_blocked() && a != .Language && a != .Licence do return
+	if p.binding {
+		#partial switch a {
+		case .Keyboard, .Keys, .Keys_Default, .Key_Cap, .Language, .Metronome, .Pedal:
+		case: binding_close()
+		}
+	}
 	switch a {
 	case .Review: review_action(Review_Action(v))
 	case .Language:
 		config.set_string(&settings.prefs, prefs_page.LANGUAGE_PREF, p.in_french ?"en": "fr")
 	case .Keyboard:
 		config.set_bool(&settings.prefs, AZERTY_PREF, !p.azerty)
+	case .Keys:
+		if p.binding { binding_close() }
+		else { binding_open() }
+	case .Keys_Default: config.set_string(&settings.prefs, KEYS_PREF, "")
+	case .Key_Cap: binding_cap(v)
 	case .Course: school_enter()
 	case .School: school_action(School_Action(v))
 	case .School_Card:
@@ -163,7 +174,7 @@ dial_hit :: proc(h: Hit) -> bool {
 }
 
 dial_blocked :: proc() -> bool {
-	return p.menu || p.licence || p.ports || p.piano_cursor != nil
+	return p.menu || p.licence || p.ports || p.binding || p.piano_cursor != nil
 }
 
 dial_value :: proc(action: Action) -> int {
@@ -230,6 +241,7 @@ pointer :: proc(x, y: int, down: bool) {
 
 		dragging = !p.menu && !p.licence && !p.ports && hit_key(x, y) != 0
 		if dragging { interrupt() }
+		if dragging && p.binding { p.binding_note = hit_key(x, y) }
 	}
 	if !dragging do return
 	prev   := p.mouse

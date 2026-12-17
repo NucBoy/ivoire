@@ -19,6 +19,8 @@ Piano :: struct {
 	piano_cursor:    Maybe(int),
 	suggested_tempo: bool,
 	free, course, pedal, matched, licence, menu, full: bool,
+	binding:      bool, // The sheet that assigns the computer keys is open.
+	binding_note: int, // The note that waits for a key.
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting:   bool,
 	in_french, azerty, metronome:       bool,
@@ -45,15 +47,6 @@ Study_Slot :: struct {
 p: Piano
 access: support.State
 take: [16384]takefile.EventNote
-codes :: [30, 17, 31, 18, 32, 33, 20, 34, 21, 35, 22, 36, 37, 24, 38, 25, 39]
-letters :: ["A", "W", "S", "E", "D", "F", "T", "G", "Y", "H", "U", "J", "K", "O", "L", "P", "M"]
-
-key_name :: proc(index: int) -> string {
-	if p.azerty && index == 0 do return "Q"
-	if p.azerty && index == 1 do return "Z"
-	return letters[index]
-}
-
 init_piano :: proc() {
 	p.instrument = other_voices[0].instrument
 	if len(piano_choices) != 0 { p.piano_choice = piano_choices[0] }
@@ -271,6 +264,8 @@ refresh :: proc(note, velocity: int) {
 	} else {
 		if !p.pedal && p.sustained[note] == 0 { damp(note) }
 	}
+	// Trying the keys is no exercise.
+	if p.binding do return
 	if p.course {
 		school_note(note, down)
 		if !down { school_release() }
@@ -381,6 +376,7 @@ key :: proc(code: int, down: bool) {
 		p.menu      = false
 		p.licence   = false
 		p.ports     = false
+		p.binding   = false
 		p.metronome = false
 		audio.set_metronome(0)
 		blur()
@@ -392,7 +388,8 @@ key :: proc(code: int, down: bool) {
 		if down { activate(.Pedal, 0) }
 		return
 	}
-	if down && school_key(code) do return
+	if p.binding && down && binding_key(code) do return
+	if !p.binding && down && school_key(code) do return
 	note := computer_pitch(code)
 	if note == 0 do return
 	if down { interrupt() }
