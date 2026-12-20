@@ -359,9 +359,11 @@ test_school_question :: proc() -> bool {
 // The computer keys start under the notes of each exercise.
 test_school_place :: proc() -> bool {
 	school_seek("Your first echo")
-	if school_place() != .Middle || computer_pitch(44) != 60 do return failed()
+	if key_low() != 60 || computer_pitch(44) != 60 do return failed()
 	school_seek("The shell")
-	if school_place() != .Low || computer_pitch(44) != 53 do return failed()
+	if key_low() != 55 || computer_pitch(44) != 55 do return failed()
+	school_seek("Three dominant chords")
+	if key_low() != 53 || computer_pitch(44) != 53 do return failed()
 
 	for lesson in 0..<course.lesson_count() {
 		for exercise in 0..<len(course.lesson(lesson).exercises) {
@@ -370,7 +372,9 @@ test_school_place :: proc() -> bool {
 				halt()
 				school.shift = shift
 				moved       := school_shift()
-				if school_exercise().kind == .Improvise do continue
+				// The lowest note sits within the first three white keys.
+				unused := school.score.low + moved - key_low()
+				if unused < 0 || (unused > 4 && school_exercise().kind != .Improvise) do return failed()
 
 				for cell in school.score.cells[:school.score.count] {
 					for note in cell.notes[:cell.count] { if mapped_code(note.pitch + moved) == 0 do return failed() }

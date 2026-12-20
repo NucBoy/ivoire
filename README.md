@@ -37,10 +37,11 @@ The computer keys cover the whole piano. Each letter appears on its note.
 | White, B4 to E6 | **A Z E R T Y U I O P ^** | **Q W E R T Y U I O P [** |
 | Black, C♯5 to D♯6 | **3 4 6 7 8 0 )** | **3 4 6 7 8 0 -** |
 
-In a lesson that never goes below middle C, the bottom row starts on C4 instead: **W X C V B N ,** play C4 to B4
-and **S D G H J** play the black keys between them. The letters on the piano follow.
+In a lesson, the keys slide left or right so the bottom row starts under the lowest notes of the exercise, on a C, F or G.
+When an exercise starts on C4, **W X C V B N ,** play C4 to B4 and **S D G H J** play the black keys between them.
+The letters on the piano follow.
 
-Select **Keys** to change them. The **From F3** button shows the other set, which starts on C4. Click a note, then press its new key. If the key is taken, the two notes trade places.
+Select **Keys** to change them. Your changes follow the keys when they slide. The **From F3** button shows the other positions. Click a note, then press its new key. If the key is taken, the two notes trade places.
 Use the same page to switch between QWERTY and AZERTY, or to restore the original keys.
 On Windows, Ivoire starts with the layout of your keyboard.
 Press **Space** or click **Sustain** to toggle the pedal. A blue line marks each sustained key after release.

@@ -75,11 +75,14 @@ school_shift :: proc() -> int {
 	return school.score.count == 0 ?shift: course.fit_shift(school.score, shift, VISIBLE_LOW)
 }
 
-// Start the computer keys on middle C unless the hand needs a lower note.
-school_place :: proc() -> Place {
-	if school_has_chords(school_exercise()) && !school_chords() do return .Low
-	if school_exercise().kind == .Improvise do return .Middle
-	return school.score.low + school_shift() < KEY_LOWS[.Middle] ? .Low: .Middle
+// Slide the computer keys left or right, so the bottom row starts under the lowest notes of the exercise.
+school_key_low :: proc() -> int {
+	entry := school_exercise()
+	if school.score.count == 0 || (school_has_chords(entry) && !school_chords()) do return KEY_REST
+	low := school.score.low + school_shift()
+	// An improvisation needs room below its example.
+	if entry.kind == .Improvise { low = min(low, 60) }
+	return key_low_for(low)
 }
 
 school_is_answer :: proc(code: int) -> bool {
@@ -136,6 +139,9 @@ school_visit :: proc(lesson, exercise: int) {
 
 school_open :: proc(lesson, exercise: int, reading: bool = false) {
 	halt()
+	// The keys move with the exercise. Let them go first.
+	release_computer()
+	p.octave = 0
 	if lesson != school.lesson || !school.open { school.shift = 0 }
 	school.open     = true
 	school.reading  = reading
@@ -250,6 +256,7 @@ school_is_left_hand :: proc(note, shift: int) -> bool {
 school_transpose :: proc(delta: int) {
 	if !school.open do return
 	halt()
+	release_computer()
 	school.shift = (school.shift + delta + 18) % 12 - 6
 	school_restart()
 }
@@ -520,7 +527,8 @@ school_random :: proc(limit: int) -> int {
 
 school_ask :: proc() {
 	school.previous_choice = school.choice
-	school.choice  = school_random(school.score.count)
+	school.choice = school_random(school.score.count)
+	release_computer()
 	school.root    = school_random(6)
 	school.answer  = -1
 	school.next_at = 0

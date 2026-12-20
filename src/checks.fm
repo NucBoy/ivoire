@@ -630,16 +630,22 @@ test_keys :: proc() -> bool {
 	defer p = before
 	p = {}
 
-	for pref in KEYS_PREFS { config.set_string(&settings.prefs, pref, "") }
+	config.set_string(&settings.prefs, KEYS_PREF, "")
 
 	// Each layout covers the whole keyboard, and no key plays two notes.
 	for azerty in ([2]bool { false, true }) {
 		p.azerty = azerty
 
-		for note in key_low()..=89 {
-			code := mapped_code(note)
-			if code == 0 || code_label(code) == "" || computer_pitch(code) != note do return false
+		for low in ([3]int { 53, 55, 60 }) {
+			p.binding, p.binding_low = true, low
+
+			for note in low..=89 {
+				code := mapped_code(note)
+				if code == 0 || code_label(code) == "" || computer_pitch(code) != note do return false
+			}
 		}
+
+		p.binding = false
 	}
 
 	line := "WXCVBN,;:!AZERTYUIOP^$"
@@ -675,16 +681,19 @@ test_keys :: proc() -> bool {
 	p.binding_note = 53
 	binding_cap(45)
 	if mapped_code(53) != 45 || mapped_code(55) != 30 do return false
-	saved := write_keys(.Low)
-	default_keys(.Low)
-	read_keys(.Low, saved)
-	if mapped_code(53) != 45 || mapped_code(55) != 30 || write_keys(.Low) != saved do return false
-	read_keys(.Low, "53=;x=4;200=3;54=999;=")
-	if write_keys(.Low) != "53=0" do return false
+	saved := write_keys()
+	if saved != "0=45;2=30" do return false
+	read_keys("")
+	read_keys(saved)
+	if mapped_code(53) != 45 || mapped_code(55) != 30 || write_keys() != saved do return false
+	read_keys("0=;x=4;200=3;1=999;=;53=30")
+	if write_keys() != "0=0" do return false
 	activate(.Keys_Default, 0)
-	if mapped_code(53) != 44 || write_keys(.Low) != "" do return false
+	if mapped_code(53) != 44 || write_keys() != "" do return false
 
-	// From middle C, both layouts reach every visible note. Each place keeps its own changes.
+	// From middle C, the white keys still climb in order. A change follows the hand.
+	activate(.Keys_Place, 0)
+	if p.binding_low != 55 do return false
 	activate(.Keys_Place, 0)
 
 	for char, at in "WXCVBN,;:!AZERTYU" {
@@ -695,10 +704,11 @@ test_keys :: proc() -> bool {
 
 	p.binding_note = 60
 	binding_cap(45)
-	if write_keys(.Middle) != "60=45;62=44" || write_keys(.Low) != "" do return false
-	activate(.Keys_Default, 0)
-	if write_keys(.Middle) != "" do return false
+	if write_keys() != "0=45;2=44" do return false
 	activate(.Keys_Place, 0)
+	if p.binding_low != 53 || mapped_code(53) != 45 || mapped_code(55) != 44 do return false
+	activate(.Keys_Default, 0)
+	if write_keys() != "" do return false
 	activate(.Free, 0)
 	if p.binding do return false
 	p.octave = 1

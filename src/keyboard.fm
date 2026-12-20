@@ -7,7 +7,10 @@ fmt :: #import "std:format"
 computer_pitch :: proc(code: int) -> int {
 	if code == 0 do return 0
 
-	for expected, i in key_maps[key_place()] { if expected == code do return key_low() + i + p.octave * 12 }
+	for expected, slot in key_map {
+		if expected != code do continue
+		if note := slot_note(slot, key_low()); note != 0 do return note + p.octave * 12
+	}
 
 	if !lends_spares() do return 0
 	line := melody(practice_step())
@@ -29,8 +32,8 @@ is_spare :: proc(line: jazz.Melody, index: int) -> bool {
 }
 
 mapped_code :: proc(note: int) -> int {
-	index := note - key_low() - p.octave * 12
-	return index >= 0 && index < KEY_COUNT ?key_maps[key_place()][index]: 0
+	slot := note_slot(note - p.octave * 12, key_low())
+	return slot >= 0 ?key_map[slot]: 0
 }
 
 computer_label :: proc(note: int, line: jazz.Melody) -> string {

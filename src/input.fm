@@ -12,34 +12,50 @@ KEY_ROW_COUNTS :: [12, 12, 11, 10]
 AZERTY_ROWS :: ["1234567890)=", "AZERTYUIOP^$", "QSDFGHJKLMÙ", "WXCVBN,;:!"]
 QWERTY_ROWS :: ["1234567890-=", "QWERTYUIOP[]", "ASDFGHJKL;'", "ZXCVBNM,./"]
 
-// The hand starts on the lowest F, or on middle C when a lesson never goes below it.
-Place :: enum { Low, Middle }
-KEY_COUNT :: 41
-KEY_LOWS :: [Place]int {.Low = 53, .Middle = 60}
-
-// The white keys climb the bottom row, then the row of A and Z. The black keys sit just above.
-DEFAULT_KEYS :: [Place][KEY_COUNT]int {
-	.Low = {
-		44, 31, 45, 32, 46, 33, 47, 48, 35, 49, 36, 50, 51, 38, 52, 39, 53, 40,
-		16, 17, 4, 18, 5, 19, 20, 7, 21, 8, 22, 9, 23, 24, 11, 25, 12, 26, 27, 0, 0, 0, 0,
-	},
-	.Middle = {
-		44, 31, 45, 32, 46, 47, 34, 48, 35, 49, 36, 50, 51, 38, 52, 39, 53,
-		16, 3, 17, 4, 18, 5, 19, 20, 7, 21, 8, 22, 23, 10, 24, 11, 25, 12, 26, 27, 0, 0, 0, 0,
-	},
+// A slot is a place under the hand. The even slots are the white keys, from the bottom row to the row
+// of A and Z. Each odd slot is the gap after a white key, where a black key may sit.
+KEY_SLOTS :: 44
+KEY_REST :: 53 // The lowest F, where the hand rests outside the lessons.
+DEFAULT_KEYS :: [KEY_SLOTS]int {
+	44, 31, 45, 32, 46, 33, 47, 34, 48, 35, 49, 36, 50, 37, 51, 38, 52, 39, 53, 40,
+	16, 3, 17, 4, 18, 5, 19, 6, 20, 7, 21, 8, 22, 9, 23, 10, 24, 11, 25, 12, 26, 13, 27, 0,
 }
 // An excerpt can climb above the last mapped key. Lend it three free digits.
 SPARE_CODES :: [2, 3, 6]
-KEYS_PREFS :: [Place]string {.Low = "piano.keys", .Middle = "piano.keys.middle"}
+KEYS_PREF :: "piano.keys"
 
-key_maps: [Place][KEY_COUNT]int
+key_map: [KEY_SLOTS]int
 
-key_place :: proc() -> Place {
-	if p.binding do return p.binding_place
-	return p.course && school.open ?school_place(): .Low
+// The note under the first white key: always C, F or G.
+key_low :: proc() -> int {
+	if p.binding do return p.binding_low
+	return p.course && school.open ?school_key_low(): KEY_REST
 }
 
-key_low :: proc() -> int { return KEY_LOWS[key_place()] }
+// The closest C, F or G at or below a note. At most two white keys stay unused below it.
+key_low_for :: proc(note: int) -> int {
+	low := max(note, KEY_REST)
+
+	for low % 12 != 0 && low % 12 != 5 && low % 12 != 7 { low -= 1 }
+
+	return low
+}
+
+// The note of a slot when the hand starts on `low`, or 0 between two white keys that touch.
+slot_note :: proc(slot, low: int) -> int {
+	steps :: [7]int {0, 2, 4, 5, 7, 9, 11}
+	first  := low % 12 == 0 ?0: low % 12 == 5 ?3: 4
+	degree := first + slot / 2
+	note   := low / 12 * 12 + degree / 7 * 12 + steps[degree % 7]
+	if slot % 2 == 0 do return note
+	return is_black(note + 1) ?note + 1: 0
+}
+
+note_slot :: proc(note, low: int) -> int {
+	for slot in 0..<KEY_SLOTS { if note > 0 && slot_note(slot, low) == note do return slot }
+
+	return -1
+}
 
 // The code of a printed character, or 0.
 character_code :: proc(char: rune) -> int {
@@ -93,30 +109,25 @@ code_label :: proc(code: int) -> string {
 	return ""
 }
 
-default_keys :: proc(place: Place) { key_maps[place] = DEFAULT_KEYS[place] }
-
 // Keep only the changes, so a better default reaches every other key.
-write_keys :: proc(place: Place) -> string {
+write_keys :: proc() -> string {
 	text := ""
 
-	for code, i in DEFAULT_KEYS[place] {
-		if key_maps[place][i] != code {
-			text = fmt.temp("{}{}{}={}", text, text == "" ?"": ";", KEY_LOWS[place] + i, key_maps[place][i])
-		}
+	for code, slot in DEFAULT_KEYS {
+		if key_map[slot] != code { text = fmt.temp("{}{}{}={}", text, text == "" ?"": ";", slot, key_map[slot]) }
 	}
 
 	return text
 }
 
-read_keys :: proc(place: Place, text: string) {
-	default_keys(place)
-	rest := text
-	low  := KEY_LOWS[place]
+read_keys :: proc(text: string) {
+	key_map = DEFAULT_KEYS
+	rest   := text
 
 	for part in strings.split_by_byte_iterator(&rest, ';') {
 		numbers: [2]int
 		side  := 0
-		valid := true
+		valid := len(part) > 0 && part[0] != '='
 
 		for byte in transmute([]u8) part {
 			if byte == '=' && side == 0 { side = 1 }
@@ -124,21 +135,20 @@ read_keys :: proc(place: Place, text: string) {
 			else { valid = false }
 		}
 
-		pitch, code := numbers[0], numbers[1]
-		if !valid || side == 0 || pitch < low || pitch >= low + KEY_COUNT || (code != 0 && code_label(code) == "") do continue
-		key_maps[place][pitch - low] = code
+		slot, code := numbers[0], numbers[1]
+		if !valid || side == 0 || slot >= KEY_SLOTS || (code != 0 && code_label(code) == "") do continue
+		key_map[slot] = code
 	}
 }
 
-// Exchange the two notes when the key is taken, so no note is lost.
+// Exchange the two places when the key is taken, so no note is lost.
 bind_key :: proc(pitch, code: int) -> bool {
-	keys  := &key_maps[key_place()]
-	index := pitch - key_low()
-	if index < 0 || index >= KEY_COUNT || code_label(code) == "" do return false
+	slot := note_slot(pitch, key_low())
+	if slot < 0 || code_label(code) == "" do return false
 
-	for &other in keys { if other == code { other = keys[index] } }
+	for &other in key_map { if other == code { other = key_map[slot] } }
 
-	keys[index] = code
+	key_map[slot] = code
 	return true
 }
 

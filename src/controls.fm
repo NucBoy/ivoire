@@ -56,7 +56,7 @@ activate :: proc(a: Action, v: int) {
 	case .Keys:
 		if p.binding { binding_close() }
 		else { binding_open() }
-	case .Keys_Default: config.set_string(&settings.prefs, KEYS_PREFS[p.binding_place], "")
+	case .Keys_Default: config.set_string(&settings.prefs, KEYS_PREF, "")
 	case .Keys_Place: binding_switch()
 	case .Key_Cap: binding_cap(v)
 	case .Course: school_enter()

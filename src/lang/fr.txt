@@ -9,11 +9,8 @@ fr Touches de l’ordinateur
 en From {}
 fr Depuis {}
 
-en For free play, the workshop and the lessons with low notes.
-fr Pour le jeu libre, l’atelier et les leçons qui ont des notes graves.
-
-en For the lessons that never go below middle C.
-fr Pour les leçons qui ne descendent pas sous le do du milieu.
+en In a lesson, the keys slide to start under its lowest notes. Your changes follow them.
+fr Dans une leçon, les touches se décalent pour commencer sous ses notes les plus graves. Tes changements suivent.
 
 en Note {} of {}
 fr Note {} sur {}
