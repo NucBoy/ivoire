@@ -7,7 +7,7 @@ fmt :: #import "std:format"
 computer_pitch :: proc(code: int) -> int {
 	if code == 0 do return 0
 
-	for expected, i in key_map { if expected == code do return KEY_LOW + i + p.octave * 12 }
+	for expected, i in key_maps[key_place()] { if expected == code do return key_low() + i + p.octave * 12 }
 
 	if !lends_spares() do return 0
 	line := melody(practice_step())
@@ -29,12 +29,15 @@ is_spare :: proc(line: jazz.Melody, index: int) -> bool {
 }
 
 mapped_code :: proc(note: int) -> int {
-	index := note - KEY_LOW - p.octave * 12
-	return index >= 0 && index < len(key_map) ?key_map[index]: 0
+	index := note - key_low() - p.octave * 12
+	return index >= 0 && index < KEY_COUNT ?key_maps[key_place()][index]: 0
 }
 
 computer_label :: proc(note: int, line: jazz.Melody) -> string {
-	if code := mapped_code(note); code != 0 do return code_label(code)
+	if code := mapped_code(note); code != 0 {
+		// In a quiz these digits answer.
+		return !p.binding && school_is_answer(code) ?"": code_label(code)
+	}
 	if lends_spares() {
 		for code, i in SPARE_CODES { if line[i] == note && is_spare(line, i) do return code_label(code) }
 	}

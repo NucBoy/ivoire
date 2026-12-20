@@ -225,7 +225,7 @@ fr Quinte juste
 en Listen without looking at the keys. Sing both notes before you answer. A minor third sounds darker, a fifth sounds hollow and open.
 fr Écoute sans regarder les touches. Chante les deux notes avant de répondre. La tierce mineure est plus sombre, la quinte sonne creuse et ouverte.
 
-en Each question plays two notes, first in turn and then together, in a new key each time. Never count half steps here. The goal is to recognise a colour, as you recognise a voice on the phone.¶A minor third leans inward. A major third opens. A fifth is hollow, like an empty room.¶Sing both notes aloud before you answer, even badly. Singing turns a guess into a memory, and it is the fastest training an improviser can do.
+en Each question plays the low note, the high note, then both together, in a new key each time. Never count half steps here. The goal is to recognise a colour, as you recognise a voice on the phone.¶A minor third leans inward. A major third opens. A fifth is hollow, like an empty room.¶Sing both notes aloud before you answer, even badly. Singing turns a guess into a memory, and it is the fastest training an improviser can do.
 fr Chaque question joue deux notes, l’une après l’autre puis ensemble, dans une tonalité nouvelle à chaque fois. Ne compte pas les demi-tons ici. Il s’agit de reconnaître une couleur, comme on reconnaît une voix au téléphone.¶La tierce mineure se replie. La tierce majeure s’ouvre. La quinte est creuse, comme une pièce vide.¶Chante les deux notes avant de répondre, même mal. Chanter transforme une devinette en souvenir : c’est l’entraînement le plus rapide pour un improvisateur.
 
 en Wider leaps
@@ -387,7 +387,7 @@ fr Joue les notes d’un accord l’une après l’autre : c’est un arpège. 
 en A chain of triads
 fr Une chaîne de triades
 
-en Play third, root, third, fifth, and climb the scale. One small pattern turns seven triads into a long swinging line.
+en Play third, root, third, fifth, and climb the scale. One small pattern turns plain triads into a long swinging line.
 fr Joue tierce, fondamentale, tierce, quinte, et grimpe la gamme. Un petit motif transforme les triades en une longue ligne qui swingue.
 
 en Playing triads from the root up sounds like an exercise. Start on the third, drop to the root, then climb to the fifth: the same notes suddenly move like a phrase. Bebop players use this contour everywhere.¶Each group starts one scale step higher, so the ear follows a staircase. That is a sequence, the simplest way to keep a solo coherent.¶Once the pattern is easy, change one thing: start from the top, skip a step, or stop in the middle. A pattern becomes music when you break it.
@@ -582,8 +582,8 @@ fr Réunis deux idées : les accords de deux notes et le charleston. Te voilà a
 en Two notes, two attacks per bar. This is already professional accompaniment: the harmony is clear, the rhythm moves, and the soloist has all the room in the world.¶Keep the notes short on the second attack. Listen to the bass line under you and fit your chords into its gaps.¶When this feels easy, change the rhythm every four bars. Displace it, double it, leave a bar empty. The notes are so simple that all your attention can go to the time.
 fr Deux notes, deux attaques par mesure. C’est déjà un accompagnement de professionnel : l’harmonie est claire, le rythme avance, et le soliste a toute la place du monde.¶Garde la seconde attaque courte. Écoute la ligne de basse sous toi et glisse tes accords dans ses espaces.¶Quand c’est facile, change de rythme toutes les quatre mesures. Décale-le, double-le, laisse une mesure vide. Les notes sont si simples que toute ton attention peut aller au temps.
 
-en Eight chords, eight small steps
-fr Huit accords, huit petits pas
+en Eight chords, seven small steps
+fr Huit accords, sept petits pas
 
 en A major two-five-one, then its minor twin. Two notes cross the whole phrase and never jump. Say each chord name as you play.
 fr Un deux-cinq-un majeur, puis son jumeau mineur. Deux notes traversent toute la phrase sans jamais sauter. Nomme chaque accord en jouant.
@@ -648,8 +648,8 @@ fr L’autre position
 en Turn the rootless chords around: the seventh goes to the bottom. Learn both positions, and no key will push your hand too high or too low.
 fr Retourne les accords sans fondamentale : la septième passe en bas. Avec les deux positions, aucune tonalité n’envoie ta main trop haut ni trop bas.
 
-en These are the same colours as in the previous exercise, with the seventh or the third at the bottom instead. Pianists call them the A and B positions. Inside each chord two notes now rub a half step apart, [E] against [F], and that small friction is the charm of the voicing.¶Why learn both? The left hand sounds best around the middle of the keyboard. In one key position A fits there, in another key position B does.¶Practise each ii–V–I in both, in all twelve keys. It takes weeks, and it lasts for life.
-fr Ce sont les mêmes couleurs que dans l’exercice précédent, avec la septième ou la tierce en bas. Les pianistes parlent de positions A et B. Deux notes frottent maintenant à un demi-ton, [E] contre [F], et cette petite friction fait tout le charme de l’accord.¶Pourquoi apprendre les deux ? La main gauche sonne mieux vers le milieu du clavier. Selon la tonalité, c’est la position A ou la B qui y tombe.¶Travaille chaque ii–V–I dans les deux, dans les douze tons. Cela prend des semaines et dure toute la vie.
+en These are the same colours as in the previous exercise, with the seventh or the third at the bottom instead. Pianists call them the A and B positions. Inside the first two chords, two notes now rub a half step apart, [E] against [F], and that small friction is the charm of the voicing.¶Why learn both? The left hand sounds best around the middle of the keyboard. In one key position A fits there, in another key position B does.¶Practise each ii–V–I in both, in all twelve keys. It takes weeks, and it lasts for life.
+fr Ce sont les mêmes couleurs que dans l’exercice précédent, avec la septième ou la tierce en bas. Les pianistes parlent de positions A et B. Dans les deux premiers, deux notes frottent à un demi-ton, [E] contre [F], et cette petite friction fait tout le charme de l’accord.¶Pourquoi apprendre les deux ? La main gauche sonne mieux vers le milieu du clavier. Selon la tonalité, c’est la position A ou la B qui y tombe.¶Travaille chaque ii–V–I dans les deux, dans les douze tons. Cela prend des semaines et dure toute la vie.
 
 en Going round again
 fr Repartir pour un tour
@@ -819,8 +819,8 @@ fr Question et réponse
 en One musician calls, another answers. Listen to the call, then give it back with the same swing.
 fr Un musicien appelle, un autre répond. Écoute l’appel, puis rends-le avec le même swing.
 
-en In the churches and fields where this music was born, a leader sang a line and the group replied. Jazz kept that dialogue everywhere: between horns and piano, between two hands, between a phrase and the silence after it.¶This call rises three steps and falls back home. It is tiny, and therefore easy to develop.¶After you repeat it correctly, answer it with a phrase of your own of the same length. Then call again. You are now two musicians.
-fr Dans les églises et les champs où cette musique est née, un meneur chantait une phrase et le groupe répondait. Le jazz a gardé ce dialogue partout : entre les cuivres et le piano, entre les deux mains, entre une phrase et le silence qui suit.¶Cet appel monte de trois notes et rentre à la maison. Il est minuscule, donc facile à développer.¶Après l’avoir bien répété, réponds-lui par une phrase à toi, de la même longueur. Puis relance l’appel. Te voilà deux musiciens.
+en In the churches and fields where this music was born, a leader sang a line and the group replied. Jazz kept that dialogue everywhere: between horns and piano, between two hands, between a phrase and the silence after it.¶This call rises two steps and falls back home. It is tiny, and therefore easy to develop.¶After you repeat it correctly, answer it with a phrase of your own of the same length. Then call again. You are now two musicians.
+fr Dans les églises et les champs où cette musique est née, un meneur chantait une phrase et le groupe répondait. Le jazz a gardé ce dialogue partout : entre les cuivres et le piano, entre les deux mains, entre une phrase et le silence qui suit.¶Cet appel monte de deux degrés et rentre à la maison. Il est minuscule, donc facile à développer.¶Après l’avoir bien répété, réponds-lui par une phrase à toi, de la même longueur. Puis relance l’appel. Te voilà deux musiciens.
 
 en A longer call
 fr Un appel plus long
@@ -984,7 +984,7 @@ fr Deux tonalités, une gamme
 en These two minor chords belong to different keys, but the five green notes fit both. The harmony moves under you. Stay calm and sing.
 fr Ces deux accords mineurs viennent de tonalités différentes, mais les cinq notes vertes vont aux deux. L’harmonie bouge sous toi. Reste calme et chante.
 
-en [Gm7] then [Fm7], a whole step lower. Two keys, and by habit you would change scale. But [Bb], [C], [D], [F] and [G] belong to both, so your melody can stay exactly where it is while the floor moves.¶The example proves it: the same phrase is played twice, then heard over the second chord. The notes are equal and their meaning is not.¶This is a precious skill. Common tones let you float above difficult changes instead of chasing each of them.
+en [Gm7] then [Fm7], a whole step lower. Two keys, and by habit you would change scale. But [Bb], [C], [D], [F] and [G] belong to both, so your melody can stay exactly where it is while the floor moves.¶The example proves it: the same phrase is heard over the first chord, then over the second. The notes are equal and their meaning is not.¶This is a precious skill. Common tones let you float above difficult changes instead of chasing each of them.
 fr [Gm7], puis [Fm7], un ton plus bas. Deux tonalités : par habitude, tu changerais de gamme. Mais [Bb], [C], [D], [F] et [G] appartiennent aux deux, et ta mélodie peut rester exactement où elle est pendant que le sol bouge.¶L’exemple le prouve : la même phrase revient telle quelle sur le second accord. Les notes sont égales, leur sens ne l’est pas.¶C’est un talent précieux. Les notes communes te laissent flotter au-dessus d’une grille difficile au lieu de courir après chaque accord.
 
 en Aiming for notes
@@ -1491,8 +1491,8 @@ fr Une vieille chanson, tout simplement
 en The opening of the Londonderry Air, known as Danny Boy, over three simple chords. Learn the melody well: it changes clothes next.
 fr Le début du Londonderry Air, alias Danny Boy, sur trois accords simples. Apprends bien la mélodie : elle va changer de vêtements.
 
-en This Irish melody belongs to everyone, so we can take it apart freely. Under it lies the plainest harmony: home, a dominant that points to the fourth degree, and that chord itself.¶Notice which notes are long: [E], [A], [G], [A]. In a reharmonisation these are the pillars. Short notes can tolerate almost any chord; long ones must be treated with respect.¶Play the tune until you can sing it without thinking. Nobody can reharmonise a melody that they do not really know.
-fr Cette mélodie irlandaise appartient à tous : nous pouvons donc la démonter librement. Dessous, l’harmonie la plus simple : la maison, une dominante qui désigne le quatrième degré, et cet accord lui-même.¶Repère les notes d’appui : [E], [A], [G], [A]. Dans une réharmonisation, ce sont les piliers. Les notes brèves tolèrent presque n’importe quel accord ; les longues demandent du respect.¶Joue l’air jusqu’à pouvoir le chanter sans y penser. Personne ne peut réharmoniser une mélodie qu’il ne connaît pas vraiment.
+en This Irish melody belongs to everyone, so we can take it apart freely. Under it lies the plainest harmony: home, a dominant that points to the fourth degree, and that chord itself.¶Notice which notes carry the tune: [E], the high [A] and [G], then the low [A]. In a reharmonisation these are the pillars. The notes between them tolerate almost any chord; the pillars must be treated with respect.¶Play the tune until you can sing it without thinking. Nobody can reharmonise a melody that they do not really know.
+fr Cette mélodie irlandaise appartient à tous : nous pouvons donc la démonter librement. Dessous, l’harmonie la plus simple : la maison, une dominante qui désigne le quatrième degré, et cet accord lui-même.¶Repère les notes d’appui : [E], [A], [G], [A]. Dans une réharmonisation, ce sont les piliers. Les notes de passage tolèrent presque n’importe quel accord ; les piliers demandent du respect.¶Joue l’air jusqu’à pouvoir le chanter sans y penser. Personne ne peut réharmoniser une mélodie qu’il ne connaît pas vraiment.
 
 en The same song at midnight
 fr La même chanson à minuit
@@ -1818,7 +1818,7 @@ fr Seize mesures à toi
 en A full form with everything you have learned: home, turnarounds, a trip to the fourth degree and back. Plan little, listen a lot.
 fr Une forme entière avec tout ce que tu as appris : maison, turnarounds, voyage au quatrième degré et retour. Prévois peu, écoute beaucoup.
 
-en The example is an original sixteen-bar solo. Follow its curve. Four bars present a motif and its answer. Bars five and six quicken. Bar nine brings the warmth of [Fmaj7], bar ten the shadow of [Bb7]. Bars thirteen and fourteen are the peak, with altered notes over [G7], and the last note is simply home.¶Before you play, decide one thing: a mood, a rhythm, a place for the summit. Forget the rest.¶Record yourself, wait a day, and listen as a friend would. Keep what sang. That is how a voice of your own begins.
+en The example is an original sixteen-bar solo. Follow its curve. Four bars present a motif and its answer. Bars five and six quicken. Bar nine brings the warmth of [Fmaj7], bar ten the shadow of [Bb7]. Bars thirteen and fourteen are the peak, with altered notes over [G7]. Then the line comes home to [C], and a last [G] opens the next chorus.¶Before you play, decide one thing: a mood, a rhythm, a place for the summit. Forget the rest.¶Record yourself, wait a day, and listen as a friend would. Keep what sang. That is how a voice of your own begins.
 fr L’exemple est un solo original de seize mesures. Suis sa courbe. Quatre mesures présentent un motif et sa réponse. Les mesures cinq et six accélèrent. La neuf apporte la chaleur de [Fmaj7], la dix l’ombre de [Bb7]. Les mesures treize et quatorze sont le sommet, avec des notes altérées sur [G7], et la dernière phrase rentre simplement à la maison.¶Avant de jouer, décide une chose : une humeur, un rythme, l’endroit du sommet. Oublie le reste.¶Enregistre-toi, attends un jour, puis écoute comme un ami. Garde ce qui chantait. C’est ainsi que naît une voix à soi.
 
 en {} note landed on the change

@@ -301,6 +301,8 @@ switching language during a take must never change which key releases a note.
 
 The computer keys cover every visible note. The bottom row climbs the white keys from the lowest F, and the
 row of A and Z continues to the top. The black keys sit on the row above, between their neighbours, as on a piano.
+When a lesson never goes below middle C, the bottom row starts there instead, so the hand rests under the notes
+it needs. Each place keeps its own map, and the player can change both. Outside the lessons the place never moves.
 Store the place of a key, not its letter, so both layouts share one map. A piece that climbs higher borrows
 three free digits. Assign a key on the piano itself: select a note, then press. Trade the two notes when the key
 is taken, because a silent note would look like a fault. Save only the changes. Follow the keyboard on the desk

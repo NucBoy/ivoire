@@ -299,6 +299,11 @@ school_feedback :: proc(entry: course.Exercise) -> (string, u32) {
 		if school.misses == 1 { return i18n.tr("Not this one. Higher or lower?"), wine }
 		return school.cell == 0 ?i18n.tr("The first note is lit. The rest is up to your ear."): i18n.tr("Yes. And then?"), quiet
 	case .Quiz:
+		if school.answer < 0 && p.mode == .Example {
+			count := school.score.cells[school.choice].count
+			if school.playhead >= count do return i18n.tr("All together"), green
+			return fmt.temp(i18n.tr("Note {} of {}"), school.playhead + 1, count), green
+		}
 		if school.answer < 0 { return i18n.tr("Click an answer or press its number."), quiet }
 		if school.answer == school.choice do return i18n.tr("Exactly."), green
 		answer := i18n.tr(school.score.cells[school.choice].symbol)

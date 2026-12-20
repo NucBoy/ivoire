@@ -18,6 +18,7 @@ Step :: struct {
 Request :: struct {
 	count, first, lesson, shift: int,
 	loop, imported, midi_output: bool,
+	whole:  bool, // Play every step once. Otherwise a request without a loop plays one step.
 	hand:   Hand,
 	lookup: proc(request: ^Request, step: int) -> Step,
 }
@@ -256,7 +257,8 @@ advance :: proc(state: ^State, bpm, frames: int) -> (events: Events, span: int) 
 	due := state.phase + TOLERANCE
 	if state.duration <= due {
 		state.phase -= state.duration
-		if state.duration != 0 && !state.request.loop {
+		ended       := !state.request.whole || state.step == state.request.count - 1
+		if state.duration != 0 && !state.request.loop && ended {
 			release_melody(state, &events)
 			play_harmony(state, &events, {})
 			state.active = false

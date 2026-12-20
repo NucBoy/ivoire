@@ -151,3 +151,22 @@ test_demo_pedal_splits_blocks_and_leaves_rests_dry :: proc(t: ^testing.T) {
 		testing.expect_value(t, clicks, 4)
 	}
 }
+
+@(test)
+test_demo_stops_after_one_step_or_after_the_whole_phrase :: proc(t: ^testing.T) {
+	for whole in ([2]bool { false, true }) {
+		state: demo.State
+		demo.start(&state, {count = 3, .whole, lookup = pedal_step, hand = .Both})
+		last := 0
+
+		for frame := 0; frame < 100_000; {
+			_, span := demo.advance(&state, 120, 100_000 - frame)
+			last     = state.step
+			frame   += span
+		}
+
+		testing.expect_value(t, state.active, false)
+		testing.expect_value(t, last, whole ?2: 0)
+		testing.expect_value(t, state.notes, [128]bool {})
+	}
+}

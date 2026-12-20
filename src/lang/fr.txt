@@ -6,6 +6,21 @@ fr Touches
 en Computer keys
 fr Touches de l’ordinateur
 
+en From {}
+fr Depuis {}
+
+en For free play, the workshop and the lessons with low notes.
+fr Pour le jeu libre, l’atelier et les leçons qui ont des notes graves.
+
+en For the lessons that never go below middle C.
+fr Pour les leçons qui ne descendent pas sous le do du milieu.
+
+en Note {} of {}
+fr Note {} sur {}
+
+en All together
+fr Toutes ensemble
+
 en Original keys
 fr Touches d’origine
 

@@ -11,6 +11,7 @@ CAP_HEIGHT :: 42
 
 binding_open :: proc() {
 	halt()
+	p.binding_place = key_place()
 	p.binding, p.binding_note, p.octave = true, 0, 0
 }
 
@@ -25,8 +26,15 @@ binding_key :: proc(code: int) -> bool {
 	if code == 28 { binding_close(); return true }
 	if p.binding_note == 0 || !bind_key(p.binding_note, code) do return false
 	p.binding_note = 0
-	config.set_string(&settings.prefs, KEYS_PREF, write_keys())
+	config.set_string(&settings.prefs, KEYS_PREFS[p.binding_place], write_keys(p.binding_place))
 	return true
+}
+
+// Show the other place of the hand.
+binding_switch :: proc() {
+	halt()
+	p.binding_place = p.binding_place == .Low ? .Middle: .Low
+	p.binding_note  = 0
 }
 
 // A click on a drawn key does the same as the real key, or selects its note.
@@ -40,6 +48,7 @@ full_name :: proc(note: int) -> string { return fmt.temp("{}{}", pitch_name(note
 binding_page :: proc(w: int) {
 	score_frame(w, BINDING_DROP)
 	inscription(48, 74, 27, 0xe6b464, i18n.tr("Computer keys"), .Brass, face = serif)
+	button(w - 571, 72, 140, fmt.temp(i18n.tr("From {}"), full_name(key_low())), .Keys_Place)
 	button(w - 423, 72, 100, p.azerty ?"AZERTY": "QWERTY", .Keyboard)
 	button(w - 315, 72, 160, i18n.tr("Original keys"), .Keys_Default)
 	button(w - 147, 72, 100, i18n.tr("Done"), .Keys)
@@ -52,7 +61,10 @@ binding_page :: proc(w: int) {
 	if p.binding_note != 0 {
 		text = fmt.temp(i18n.tr("{}: press its new key."), full_name(p.binding_note))
 	}
-	_ = paragraph(48, next + 14, width, 19, 23, wine, text)
+	next  = paragraph(48, next + 10, width, 19, 23, wine, text)
+	rule := i18n.tr("For free play, the workshop and the lessons with low notes.")
+	if p.binding_place == .Middle { rule = i18n.tr("For the lessons that never go below middle C.") }
+	_ = paragraph(48, next + 6, width, 16, 20, quiet, rule)
 
 	for row in 0..<4 {
 		// Each row of a real keyboard starts a little further right.
@@ -68,7 +80,7 @@ binding_page :: proc(w: int) {
 binding_key_cap :: proc(x, y, w, code: int) {
 	note := 0
 
-	for expected, i in key_map { if expected == code { note = KEY_LOW + i } }
+	for expected, i in key_maps[p.binding_place] { if expected == code { note = key_low() + i } }
 
 	hover    := inside(x, y, w, CAP_HEIGHT)
 	black    := note != 0 && is_black(note)

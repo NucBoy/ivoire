@@ -1,6 +1,7 @@
 #module main
 
 #import "audio"
+#import "audio/demo"
 #import "course"
 fmt :: #import "std:format"
 #import "std:os"
@@ -78,6 +79,7 @@ test_school :: proc() -> bool {
 
 	if !test_school_mistakes() || !test_school_quiz() || !test_school_rhythm() || !test_school_improvisation() { return failed() }
 
+	if !test_school_listen() || !test_school_question() || !test_school_place() do return failed()
 	if !test_school_reading() do return failed()
 	if !test_school_sound() || !test_school_accompaniment() do return failed()
 
@@ -288,6 +290,98 @@ test_school_accompaniment :: proc() -> bool {
 	return school_chords()
 }
 
+// Every example must reach its last note, then stop.
+test_school_listen :: proc() -> bool {
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			school_open(lesson, exercise)
+			halt()
+			state: demo.State
+			demo.start(&state, school_demo(false))
+			frames := 0
+
+			for state.active && frames < 300 * 48_000 {
+				_, span := demo.advance(&state, p.tempo, 4096)
+				frames  += span
+			}
+
+			if state.active || state.step != school_example_count() - 1 || state.notes != {} do return failed()
+			if abs(frames / 48 - school_example_ms()) > 200 do return failed()
+		}
+	}
+
+	return true
+}
+
+// The player must hear each note alone, then all of them at once.
+test_school_question :: proc() -> bool {
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			if course.exercise(lesson, exercise).kind != .Quiz do continue
+			school_open(lesson, exercise)
+
+			for choice in 0..<school.score.count {
+				school.choice = choice
+				cell         := school.score.cells[choice]
+				shift        := school_shift()
+				state: demo.State
+				demo.start(&state, school_demo(false))
+				alone    := 0
+				together := false
+
+				for state.active {
+					events, _ := demo.advance(&state, p.tempo, 4096)
+					if events.count == 0 do continue
+					down := 0
+
+					for sounding in state.notes { if sounding do down += 1 }
+
+					if down == 1 && alone < cell.count && state.notes[cell.notes[alone].pitch + shift] { alone += 1 }
+					if down == cell.count {
+						together = true
+
+						for note in cell.notes[:cell.count] { if !state.notes[note.pitch + shift] do return failed() }
+					}
+				}
+
+				if alone != cell.count || !together do return failed()
+			}
+		}
+	}
+
+	// A key lets the question finish.
+	school_seek("Name that interval")
+	key(46, true)
+	key(46, false)
+	return p.mode == .Example
+}
+
+// The computer keys start under the notes of each exercise.
+test_school_place :: proc() -> bool {
+	school_seek("Your first echo")
+	if school_place() != .Middle || computer_pitch(44) != 60 do return failed()
+	school_seek("The shell")
+	if school_place() != .Low || computer_pitch(44) != 53 do return failed()
+
+	for lesson in 0..<course.lesson_count() {
+		for exercise in 0..<len(course.lesson(lesson).exercises) {
+			for shift in -6..=5 {
+				school_open(lesson, exercise)
+				halt()
+				school.shift = shift
+				moved       := school_shift()
+				if school_exercise().kind == .Improvise do continue
+
+				for cell in school.score.cells[:school.score.count] {
+					for note in cell.notes[:cell.count] { if mapped_code(note.pitch + moved) == 0 do return failed() }
+				}
+			}
+		}
+	}
+
+	return true
+}
+
 test_school_quiz :: proc() -> bool {
 	school_seek("Name that interval")
 	if p.mode != .Example || school.answer != -1 do return failed()
@@ -322,7 +416,7 @@ test_school_rhythm :: proc() -> bool {
 
 			for onset in score.onsets[:score.onset_count] {
 				if bar == 0 || onset / course.QUARTER != beat do continue
-				school_strike(60, at + onset % course.QUARTER * beat_ms / course.QUARTER + (bar == 1 ?30: 0))
+				school_strike(67, at + onset % course.QUARTER * beat_ms / course.QUARTER + (bar == 1 ?30: 0))
 			}
 		}
 	}
@@ -336,9 +430,9 @@ test_school_rhythm :: proc() -> bool {
 
 	for beat in 0..=4 { school_beat(beat, beat * beat_ms) }
 
-	school_strike(60, 4 * beat_ms)
+	school_strike(67, 4 * beat_ms)
 	if school.hits != 1 do return failed()
-	school_strike(60, 4 * beat_ms + beat_ms / 2)
+	school_strike(67, 4 * beat_ms + beat_ms / 2)
 	if school.hits != 0 || school.last_error > -TIMING_WINDOW_MS do return failed()
 
 	// Silence costs points but never goes below zero. A key does not stop the band.

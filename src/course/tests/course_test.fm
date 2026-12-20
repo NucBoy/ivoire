@@ -250,9 +250,9 @@ test_theory :: proc(t: ^testing.T) {
 
 	for note, i in shape.cells[0].notes[:shape.cells[0].count] { testing.expect_value(t, shape.cells[1].notes[i].pitch - note.pitch, 3) }
 
-	// The cycle visits all twelve notes by fifths.
+	// The cycle visits all twelve notes by fifths, then comes home.
 	cycle := course.read_score(find("The cycle of fifths"))
-	testing.expect_value(t, cycle.count, 12)
+	testing.expect_value(t, cycle.count, 13)
 
 	for i in 1..<cycle.count {
 		testing.expect_value(t, (cycle.cells[i].notes[0].pitch - cycle.cells[i - 1].notes[0].pitch + 24) % 12, 5)

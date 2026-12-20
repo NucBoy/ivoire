@@ -19,8 +19,9 @@ Piano :: struct {
 	piano_cursor:    Maybe(int),
 	suggested_tempo: bool,
 	free, course, pedal, matched, licence, menu, full: bool,
-	binding:      bool, // The sheet that assigns the computer keys is open.
-	binding_note: int, // The note that waits for a key.
+	binding:       bool, // The sheet that assigns the computer keys is open.
+	binding_note:  int, // The note that waits for a key.
+	binding_place: Place,
 	held, ringing, computer, automatic: [128]bool,
 	ports, listen, output, exporting:   bool,
 	in_french, azerty, metronome:       bool,
@@ -363,6 +364,8 @@ blur :: proc() {
 interrupt :: proc() {
 	// The player improvises over the running band.
 	if school_running() do return
+	// A key must not cut a question short. The player may look for its notes.
+	if p.course && school.open && p.mode == .Example && school_exercise().kind == .Quiz do return
 	if p.mode != .Idle && p.mode != .Record { halt() }
 }
 

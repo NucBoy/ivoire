@@ -21,7 +21,7 @@ wine :: 0x822f35
 button :: proc(x, y, w: int, text: string, a: Action, v: int = 0, on: bool = false) {
 	material: Cap_Material = switch a {
 	case .Menu, .Export: .Brass
-	case .Tempo, .Shift, .Octave, .Back, .Close, .Output, .Listen, .Keyboard, .Keys, .Keys_Default, .Language: .Ivory
+	case .Tempo, .Shift, .Octave, .Back, .Close, .Output, .Listen, .Keyboard, .Keys, .Keys_Default, .Keys_Place, .Language: .Ivory
 	case: .Ebony
 	}
 	hover := inside(x, y, w, 34) && (material != .Ebony || !(p.menu || p.licence || p.ports))

@@ -11,7 +11,7 @@
 Action :: enum {
 	Free, Guide, Voice, Volume, Pedal, Octave, Record, Replay, Menu, Lesson,
 	Shift, Tempo, Step, Back, Example, Sequence, Licence, Close,
-	Ports, Output, Listen, Export, Language, Keyboard, Keys, Keys_Default, Key_Cap, Hand, Metronome,
+	Ports, Output, Listen, Export, Language, Keyboard, Keys, Keys_Default, Keys_Place, Key_Cap, Hand, Metronome,
 	Review, Course, School, School_Card, School_Step, School_Answer,
 }
 Hit :: struct {
@@ -43,7 +43,7 @@ activate :: proc(a: Action, v: int) {
 	if play_blocked() && a != .Language && a != .Licence do return
 	if p.binding {
 		#partial switch a {
-		case .Keyboard, .Keys, .Keys_Default, .Key_Cap, .Language, .Metronome, .Pedal:
+		case .Keyboard, .Keys, .Keys_Default, .Keys_Place, .Key_Cap, .Language, .Metronome, .Pedal:
 		case: binding_close()
 		}
 	}
@@ -56,7 +56,8 @@ activate :: proc(a: Action, v: int) {
 	case .Keys:
 		if p.binding { binding_close() }
 		else { binding_open() }
-	case .Keys_Default: config.set_string(&settings.prefs, KEYS_PREF, "")
+	case .Keys_Default: config.set_string(&settings.prefs, KEYS_PREFS[p.binding_place], "")
+	case .Keys_Place: binding_switch()
 	case .Key_Cap: binding_cap(v)
 	case .Course: school_enter()
 	case .School: school_action(School_Action(v))

@@ -75,6 +75,17 @@ school_shift :: proc() -> int {
 	return school.score.count == 0 ?shift: course.fit_shift(school.score, shift, VISIBLE_LOW)
 }
 
+// Start the computer keys on middle C unless the hand needs a lower note.
+school_place :: proc() -> Place {
+	if school_has_chords(school_exercise()) && !school_chords() do return .Low
+	if school_exercise().kind == .Improvise do return .Middle
+	return school.score.low + school_shift() < KEY_LOWS[.Middle] ? .Low: .Middle
+}
+
+school_is_answer :: proc(code: int) -> bool {
+	return p.course && school.open && !school.reading && school_exercise().kind == .Quiz && code >= 2 && code < 2 + school.score.count
+}
+
 school_running :: proc() -> bool {
 	return p.course && school.open && p.mode == .Sequence
 }
@@ -209,6 +220,8 @@ school_action :: proc(action: School_Action) {
 
 // Leave the chords to the player, or take them back. The bass always stays.
 school_switch_chords :: proc() {
+	// The left hand moves the keys. Let them go first.
+	release_computer()
 	config.set_bool(&settings.prefs, CHORDS_PREF, !school_chords())
 	if school_running() {
 		halt()
@@ -289,7 +302,7 @@ school_key :: proc(code: int) -> bool {
 		else if school.solved { school_next() }
 		return true
 	}
-	if !school.reading && school_exercise().kind == .Quiz && code >= 2 && code < 2 + school.score.count {
+	if school_is_answer(code) {
 		school_answer(code - 2)
 		return true
 	}
@@ -582,12 +595,16 @@ school_start :: proc(mode: Mode) {
 	}
 	school.playhead = 0
 	update_metronome()
-	p.demo_id = audio.start_demo({
-			count = loop ?school.score.bar_count * 4: school_example_count(),
-			// The band leaves the chords out on request. The example keeps them.
-			lesson = school_request_id() + (loop && !school_chords() ?1: 0), shift = school_shift(), .loop,
-			midi_output = p.output, hand = .Both, lookup = loop ?school_backing: school_example,
-		})
+	p.demo_id = audio.start_demo(school_demo(loop))
+}
+
+school_demo :: proc(loop: bool) -> audio.Demo_Request {
+	return {
+		count = loop ?school.score.bar_count * 4: school_example_count(),
+		// The band leaves the chords out on request. The example keeps them.
+		lesson = school_request_id() + (loop && !school_chords() ?1: 0), shift = school_shift(), .loop,
+		whole = true, midi_output = p.output, hand = .Both, lookup = loop ?school_backing: school_example,
+	}
 }
 
 school_tick :: proc(at: int) {
@@ -685,14 +702,18 @@ school_example :: proc(request: ^audio.Demo_Request, step: int) -> audio.Demo_St
 	case .Quiz:
 		// Play the notes one by one, then together.
 		cell := score.cells[choice]
+		// Two notes need more time than an arpeggio.
+		length := cell.count == 2 ?2: 1
 		if step < cell.count {
-			result.phrase = school_melody(cell.notes[step].pitch + request.shift, 80)
+			result.quarters = f64(length)
+			result.phrase   = school_melody(cell.notes[step].pitch + request.shift, 88)
 		} else {
-			result.quarters = 3
+			result.quarters         = 4
+			result.harmony_velocity = {80, 80, 80, 80}
 
 			for note, i in cell.notes[:cell.count] { result.harmony[i] = note.pitch + request.shift }
 		}
-		result.bar_offset = f64(step % 4)
+		result.bar_offset = f64(step * length % 4)
 	case .Rhythm:
 		bar   := step / 4 % score.bar_count
 		result = school_backing(request, step)
